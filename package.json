@@ -1,0 +1,16 @@
+{
+  "name": "flow",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace apps/web run dev",
+    "build:web": "npm --workspace apps/web run build",
+    "dev:api": "cd apps/api && go run ./cmd/api",
+    "build:api": "cd apps/api && go build ./...",
+    "migrate": "cd apps/api && go run ./cmd/migrate",
+    "check": "npm run build:api && npm run build:web"
+  }
+}

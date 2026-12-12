@@ -1,0 +1,380 @@
+# Flow — Project Context
+
+This file is the shared memory for Flow. Read it before you work on the code.
+Update it when a decision changes.
+
+---
+
+## 1. What Flow is
+
+Flow is an AI-native, agentic ERP.
+
+A normal ERP waits for a person to open a form and type. Flow is different:
+
+- It is **proactive**. It watches the data and starts work by itself.
+- It **does tasks**. It does not only show screens. It runs the work.
+- It is **agentic**. An AI agent acts inside limits. A person can see and undo every action.
+
+The agent is as capable as a real employee. It can prepare a full pay run,
+post a journal entry, or fix a bad record. Guardrails and approvals decide
+what it may do alone.
+
+### First modules
+
+1. HR and payroll
+2. Accounting and finance
+
+More modules come later. The platform must accept new modules without a rewrite.
+
+### Target users
+
+Companies in many countries. Tax and payroll rules differ by country, region,
+and company. So **rules are data, not code**. Nothing about a country, a tax
+rate, or a policy is hardcoded.
+
+Customers can:
+
+- use the rules we ship,
+- change and extend them with no code,
+- describe a new rule in words and let the agent write and test it.
+
+---
+
+## 2. Decisions (do not change without a note here)
+
+| Area | Decision |
+|---|---|
+| Product shape | Agentic ERP. Proactive, does tasks. Not a form-first SaaS. |
+| Frontend | Next.js (App Router) + TypeScript |
+| Backend | Go. Owns business logic, database access, agent runs, long jobs. |
+| Database | Neon Postgres |
+| Hosting | Vercel for the web app; Go API runs as a container service |
+| Email | Resend |
+| Agent runs / jobs | Trigger.dev |
+| Auth | Custom identity in Go. Email + password, plus Google/Microsoft OIDC. API keys and agent identities are ours. No Clerk. |
+| Tenancy | One shared schema. `tenant_id` on every table. Postgres row-level security (RLS). |
+| Money movement (v1) | Compute only. We calculate pay, tax, and invoices. We do not move funds. |
+| Rules | Data-driven rule engine. No hardcoded country logic. Agent can author rules. |
+| Flexibility | Nothing in the core is specific to one country, industry, or company. Variation is data. |
+| First milestone | Full skeleton: auth, tenancy, DB, both modules stubbed, agent runtime. Then go deep. |
+
+### Why custom auth
+
+- The Go API needs machine credentials anyway: agents, API keys, service accounts.
+- No per-seat vendor cost.
+- No lock-in. SAML and SCIM can be added later in one small layer.
+
+---
+
+## 3. The flexibility model (how we serve every business)
+
+No ERP covers every company on day one. That is not possible and not needed.
+What we promise is **no hard ceiling**: any need is met by configure, compose,
+or extend, without a rewrite of the core.
+
+### Split the world in two
+
+**The same for every business.** Fixed, deep, strong:
+
+- People (who works, who approves)
+- Money (accounts, debits, credits, balances)
+- Time (dates, periods, calendars)
+- Documents (create, send, store)
+- Permissions and audit (who did what, when)
+- Events (every change is recorded)
+
+**Different for every business.** Data, never code:
+
+- Fields on an object
+- Rules (tax, pay, approval limits)
+- Workflows (states and steps)
+- Documents and templates
+- Chart of accounts
+- Pay items and deduction types
+- Approval matrix
+- Country and industry packs
+
+### Three layers of flexibility
+
+Every customer need must fit one of these:
+
+1. **Configure (no code).** Add a field, edit a rule, change a workflow, edit a template.
+2. **Compose (no code).** The agent builds it. The user says "we pay overtime after
+   9 pm at 1.5x." The agent writes the rule, tests it, and submits it for approval.
+3. **Extend (code).** A webhook, an API, or a small function in Trigger.dev.
+   This is the escape hatch for the rare true custom need.
+
+Rule: a customer need should never require a change to our core. If it does,
+the framework is wrong. Fix the framework once.
+
+### How one system serves all businesses
+
+**Meta-model.** Every object is described by data: fields, types, links,
+validation. Core objects ship with us (employee, invoice, pay run). A customer
+can add fields, and can create new objects (for example "equipment", "job site").
+Custom fields are stored in JSONB and checked against field definitions. No
+schema change is needed per customer.
+
+**Engines, not screens.** Four engines carry the variation:
+
+- **Rules engine** — all math. Versioned, dated, scoped, sandboxed.
+  The agent can write rules.
+- **Workflow engine** — any process = states + steps + guards + actions.
+  Pay run approval, invoice approval, onboarding. The customer edits the flow.
+- **Document engine** — templates with variables. Payslips and invoices differ
+  by country. The customer edits the template.
+- **Permission engine** — roles, plus policy limits for what the agent may do alone.
+
+**Packs.** A country pack = rules + templates + chart of accounts + pay items +
+legal checks. An industry pack = extra objects + workflows + rules. Packs are
+data, not forks. We add packs over time. Customers can copy and edit them.
+
+**The agent as implementer.** Onboarding is a conversation:
+
+> "What do you sell? Where do you operate? How do you pay people? Who approves what?"
+
+The agent turns the answers into configuration: fields, rules, workflows,
+accounts, approval limits. Then it shows a test run. A human approves. The
+customer gets their own ERP shape without a consultant.
+
+When a customer hits a gap later, the agent fills it: new field, new rule,
+new workflow, new template, or a small function. If many customers need the
+same gap, it becomes a pack, then a platform feature.
+
+### How we stay mature and never "miss something"
+
+1. **Capability registry.** One list of everything the system can do, per module.
+   Each item has a test that proves it.
+2. **Gap loop.** Every "we can't" is logged, classified (configure / compose /
+   extend / core bug), and fixed. We review gaps weekly. A gap that repeats
+   becomes a pack.
+3. **Coverage tests.** Packs are tested against real cases per country and
+   industry. No rule pack ships without tests. Payroll math is deterministic
+   and tested. The model never does the math.
+4. **Audit and undo from day one.** Every action, human or agent, is recorded
+   and reversible where possible.
+
+---
+
+## 4. Core principles
+
+1. **Every action is auditable.** Actor, time, before, after. Agent actions too.
+2. **Every agent action is reversible where possible.** Prefer draft + approve.
+3. **Rules are data.** A rule has an expression, a rate, dates, and a scope.
+4. **Tenant isolation is enforced by the database**, not only by app code.
+5. **The agent uses the same tools as a human.** No hidden back door.
+6. **Modules are plugins.** A module registers tables, tools, rules, screens,
+   and agent skills. The core does not know "payroll" by name.
+7. **Compute is deterministic.** The agent proposes. The engine calculates.
+   Payroll math runs in code that we test, never in the model.
+8. **No hard ceiling.** A customer need is met by configure, compose, or extend.
+9. **The framework is the product.** Packs are the content. Depth grows by pack.
+10. **The agent is the implementer.** Setup is a conversation, not a project.
+
+---
+
+## 5. Architecture
+
+```
+apps/
+  web/            Next.js + TypeScript (UI only; calls the API)
+  api/            Go service (business logic, DB, auth, agent runtime)
+packages/
+  ui/             shared UI components
+  contracts/      shared types / OpenAPI client
+db/
+  migrations/     SQL migrations (Neon)
+docs/
+FLOW.md
+```
+
+### Request path
+
+```
+Browser -> Next.js (Vercel) -> Go API (JWT/session) -> Neon Postgres
+                                     |
+                                     +-> Trigger.dev (agent runs, long jobs)
+                                     +-> Resend (email)
+```
+
+- Next.js holds no business logic. It renders and calls the Go API.
+- The Go API is the only writer of business data.
+- Long or scheduled work goes to Trigger.dev. Trigger.dev calls back into the Go API.
+
+### Agent runtime
+
+- A **run** is one agent task. It has a goal, a set of tools, and a transcript.
+- Tools are typed and registered. Each tool declares its risk level.
+- Risk levels:
+  - `read` — runs at once.
+  - `write_draft` — creates a pending action. Needs approval if the policy says so.
+  - `write_direct` — runs at once, but only inside the tenant's policy limits
+    (amount caps, allow-lists, working hours).
+- Every tool call writes an `agent_actions` row. Every run writes an `agent_runs` row.
+- Policy is per tenant and per module. Default is safe: agents draft, humans approve.
+
+### Rules engine
+
+- A rule = `{ code, scope (country/region/company), effective_from, effective_to,
+  expression, params, version }`.
+- Expression language: small, safe, sandboxed. No network, no loops over unbounded data.
+- Examples: income tax bands, social insurance caps, overtime multipliers,
+  approval thresholds, account mappings.
+- Rule changes are versioned and audited. Old pay runs keep the rule version
+  they used.
+- The agent can draft a rule, test it against sample inputs, and submit it for approval.
+
+---
+
+## 6. Domain model (first pass)
+
+All tables carry `tenant_id` and `created_at`, plus RLS policy.
+
+**Identity and tenancy**
+- `tenants` (company)
+- `users`
+- `memberships` (user in tenant, role)
+- `sessions`
+- `api_keys`
+- `agent_identities`
+- `audit_log`
+
+**Meta-model (flexibility)**
+- `object_defs` (core and custom objects)
+- `field_defs` (fields, types, validation)
+- `custom_objects` support via `object_defs` + JSONB on rows
+- `modules` (installed modules per tenant)
+
+**Engines**
+- `rules`, `rule_versions`
+- `workflow_defs`, `workflow_instances`, `workflow_steps`
+- `document_templates`
+- `policies` (agent limits per tenant)
+- `capabilities` (capability registry, with test refs)
+
+**HR and payroll**
+- `employees`
+- `employment_terms` (salary, hours, start/end)
+- `pay_cycles`
+- `pay_runs`
+- `pay_run_lines` (per employee, per run)
+- `payslips`
+- `time_entries`, `leave_requests`
+
+**Accounting and finance**
+- `accounts` (chart of accounts)
+- `journals`
+- `journal_lines` (debit/credit)
+- `invoices`
+- `bills`
+- `payments` (records only in v1)
+- `periods` (accounting periods, open/closed)
+
+**Agents and approvals**
+- `agent_runs`
+- `agent_actions` (pending, approved, rejected, executed)
+- `approvals`
+
+**Packs**
+- `packs` (country / industry bundles)
+- `pack_items` (rules, templates, accounts, objects, workflows in a pack)
+
+---
+
+## 7. Security
+
+- Postgres RLS on every tenant table. The API sets `app.tenant_id` per request.
+- Passwords hashed with Argon2id.
+- Sessions: short-lived access token + rotating refresh token.
+- API keys: hashed at rest, scoped, revocable.
+- All writes go through one guarded path that checks tenant and role.
+- Agent actions never bypass policy. The same guard applies to them.
+- Custom fields and rules are validated against their definitions before save.
+- Secrets stay in env vars. Never commit them. Never print them in chat.
+
+---
+
+## 8. Roadmap
+
+**Milestone 0 — Foundation (current)**
+- Monorepo, tooling, env template
+- Neon schema + RLS + migrations
+- Go API: config, DB, auth, tenancy guard, audit log
+- Meta-model: object and field definitions, custom fields in JSONB
+- Workflow engine (states, steps, guards, actions)
+- Document template engine
+- Policy engine (agent limits)
+- Capability registry
+- Rules engine v0 (versioned rules, safe evaluator)
+- Agent runtime v0 (runs, tools, actions, approvals)
+- Next.js shell: login, dashboard, employees, approvals queue
+- Trigger.dev and Resend wired as stubs
+
+**Milestone 1 — Payroll vertical slice**
+- Employees and contracts
+- One pay run end to end with configurable rules
+- Payslip output, email via Resend
+- Agent drafts a pay run; human approves
+- First country pack (rules + templates + accounts)
+
+**Milestone 2 — Accounting vertical slice**
+- Chart of accounts, journals, double-entry
+- Invoices and bills
+- Period close
+- Agent drafts journal entries from events
+
+**Milestone 3 — Proactivity**
+- Agent watches events and starts work (missing data, due dates, anomalies)
+- Policy presets per tenant and per industry
+- Undo and rollback for agent actions
+- Onboarding conversation that generates a tenant configuration
+
+**Milestone 4 — Scale and enterprise**
+- SAML, SCIM
+- Per-tenant isolation path for large customers
+- Module SDK and pack authoring tools
+
+---
+
+## 9. Current state
+
+- Repo has `FLOW.md` only.
+- Go is **not installed** on the dev machine yet. Install it before building `apps/api`.
+- No database yet. Need a Neon project and `DATABASE_URL`.
+- No Trigger.dev project yet. Need keys.
+- No Resend key yet.
+
+### Env vars (planned)
+
+```
+DATABASE_URL=            # Neon pooled connection
+DATABASE_URL_UNPOOLED=   # Neon direct connection for migrations
+JWT_SECRET=
+RESEND_API_KEY=
+TRIGGER_SECRET_KEY=
+NEXT_PUBLIC_API_URL=
+API_INTERNAL_URL=
+```
+
+---
+
+## 10. Open questions
+
+1. Which country and state rules ship first in Milestone 1?
+2. What is the first proactive job the agent should own? (Candidate: "flag a pay run
+   that will be late or wrong, then draft the fix.")
+3. Approval matrix defaults: who approves pay runs and journal entries?
+4. Do we need a mobile view in v1?
+5. Which expression syntax do we use for rules? (Candidate: CEL, safe and testable.)
+
+---
+
+## 11. Notes for the agent working on this repo
+
+- Edit existing files before you create new ones.
+- Keep business logic in Go, never in Next.js.
+- Never hardcode a country, tax rate, or policy. Put it in `rules`.
+- Every new tenant table needs RLS and a `tenant_id`.
+- Every new capability needs a row in `capabilities` and a test.
+- A customer need that does not fit configure/compose/extend is a framework bug.
+- Update this file when a decision changes.

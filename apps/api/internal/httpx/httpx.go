@@ -1,0 +1,194 @@
+package httpx
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+)
+
+type ctxKey int
+
+const (
+	keyRequestID ctxKey = iota
+	keyTenantID
+	keyUserID
+	keyRole
+	keyActorType
+)
+
+// WithRequestID stores the request ID.
+func WithRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, keyRequestID, id)
+}
+
+// RequestID returns the request ID, if any.
+func RequestID(ctx context.Context) string {
+	if v, ok := ctx.Value(keyRequestID).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// WithAuth stores the verified identity.
+func WithAuth(ctx context.Context, tenantID, userID, role, actorType string) context.Context {
+	ctx = context.WithValue(ctx, keyTenantID, tenantID)
+	ctx = context.WithValue(ctx, keyUserID, userID)
+	ctx = context.WithValue(ctx, keyRole, role)
+	return context.WithValue(ctx, keyActorType, actorType)
+}
+
+// TenantID returns the tenant from the verified session. Never from a header.
+func TenantID(ctx context.Context) string {
+	if v, ok := ctx.Value(keyTenantID).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// UserID returns the verified user ID.
+func UserID(ctx context.Context) string {
+	if v, ok := ctx.Value(keyUserID).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// Role returns the verified role.
+func Role(ctx context.Context) string {
+	if v, ok := ctx.Value(keyRole).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// ActorType returns "user", "agent", or "system".
+func ActorType(ctx context.Context) string {
+	if v, ok := ctx.Value(keyActorType).(string); ok {
+		return v
+	}
+	return "user"
+}
+
+// NewRequestID makes a random request ID.
+func NewRequestID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "req-unknown"
+	}
+	return "req-" + hex.EncodeToString(b)
+}
+
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Status  int    `json:"-"`
+}
+
+func (e *Error) Error() string { return e.Message }
+
+func BadRequest(msg string) *Error   { return &Error{Code: "bad_request", Message: msg, Status: 400} }
+func Unauthorized(msg string) *Error { return &Error{Code: "unauthorized", Message: msg, Status: 401} }
+func Forbidden(msg string) *Error    { return &Error{Code: "forbidden", Message: msg, Status: 403} }
+func NotFound(msg string) *Error     { return &Error{Code: "not_found", Message: msg, Status: 404} }
+func Conflict(msg string) *Error     { return &Error{Code: "conflict", Message: msg, Status: 409} }
+func Unprocessable(msg string) *Error {
+	return &Error{Code: "unprocessable", Message: msg, Status: 422}
+}
+func Internal(msg string) *Error { return &Error{Code: "internal", Message: msg, Status: 500} }
+
+// WriteError writes a structured error. It never leaks a stack trace.
+func WriteError(w http.ResponseWriter, err error) {
+	var e *Error
+	if errors.As(err, &e) {
+		writeBody(w, e.Status, map[string]any{
+			"error": map[string]string{"code": e.Code, "message": e.Message},
+		})
+		return
+	}
+	writeBody(w, 500, map[string]any{
+		"error": map[string]string{"code": "internal", "message": "internal error"},
+	})
+}
+
+// WriteJSON writes a success body.
+func WriteJSON(w http.ResponseWriter, status int, v any) {
+	writeBody(w, status, v)
+}
+
+func writeBody(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// DecodeJSON reads a JSON body with a hard size limit.
+func DecodeJSON(r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(nil, r.Body, 1<<20) // 1 MiB
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return BadRequest("invalid JSON body")
+	}
+	return nil
+}
+
+// HasRole checks a role at or above the required rank.
+func HasRole(role, need string) bool {
+	rank := map[string]int{"viewer": 1, "member": 2, "manager": 3, "admin": 4, "owner": 5}
+	return rank[role] >= rank[need]
+}
+
+// RequireRole returns an error if the role is too low.
+func RequireRole(ctx context.Context, need string) error {
+	if !HasRole(Role(ctx), need) {
+		return Forbidden("insufficient role")
+	}
+	return nil
+}
+
+// ParsePagination reads offset/limit with safe defaults and caps.
+func ParsePagination(r *http.Request) (limit, offset int) {
+	limit, offset = 50, 0
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := parseInt(v)
+		if err == nil && n > 0 && n <= 200 {
+			limit = n
+		}
+	}
+	if v := r.URL.Query().Get("offset"); v != "" {
+		n, err := parseInt(v)
+		if err == nil && n >= 0 {
+			offset = n
+		}
+	}
+	return limit, offset
+}
+
+func parseInt(s string) (int, error) {
+	var n int
+	_, err := scanInt(s, &n)
+	return n, err
+}
+
+func scanInt(s string, n *int) (int, error) {
+	s = strings.TrimSpace(s)
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, errors.New("not a number")
+		}
+	}
+	v := 0
+	for _, c := range s {
+		v = v*10 + int(c-'0')
+	}
+	*n = v
+	return v, nil
+}
+
+// NowUTC is a small helper for timestamps.
+func NowUTC() time.Time { return time.Now().UTC() }

@@ -1,0 +1,215 @@
+# Flow — Complete Build Todo (A to G)
+
+Production grade. Launch grade. No toy code. No tutorial code.
+Work in order. A phase is done only when its exit check passes.
+Update this file as items finish. The agent does not stop at a stub.
+
+Stack (fixed): Next.js + TypeScript (web, UI only) · Go (all business logic) ·
+Neon Postgres (shared schema, `tenant_id`, forced RLS) · Vercel (web) ·
+Go container service · Resend · Trigger.dev · CEL rules (data, never code).
+
+Money rule: all amounts are integer minor units (cents) in Go and SQL.
+No float ever touches money. Payroll math is deterministic tested code.
+The model (LLM) proposes. The engine calculates. The engine decides.
+
+---
+
+## Phase A — Bootstrap and tooling
+
+- [ ] Repo is a git repo with a clean main branch and a documented branch flow.
+- [ ] Pin versions: Node LTS, Go 1.27.x, npm. Document them in README + CI.
+- [ ] Monorepo layout: `apps/web`, `apps/api`, `packages/contracts`.
+- [ ] Root scripts: build, test, lint, typecheck, migrate, seed, dev.
+- [ ] CI (GitHub Actions): format check, `go vet`, `go test`, `next build`,
+      typecheck, migration check on a throwaway Postgres. Red CI blocks merge.
+- [ ] `.env.example` complete. Real `.env` git-ignored and never printed.
+- [ ] Go toolchain: CI and Docker use official Go. Local `tools/` stays out of git.
+- [ ] Neon project created. Pooled URL (runtime) + unpooled URL (migrations) set.
+- [ ] Migration runner verified on an empty database. Advisory lock held.
+- [ ] Forward-fix rollback procedure written (no destructive down-migrations in prod).
+
+Exit check: fresh clone → `go build`, `next build`, and migrations on an empty
+database all pass, in CI and locally.
+
+## Phase B — Core platform: identity, tenancy, security
+
+- [ ] Tables: `tenants`, `users`, `memberships`, `sessions`, `api_keys`,
+      `agent_identities`, `audit_log`, `outbox` (email + jobs).
+- [ ] Forced RLS on every tenant table. `app.tenant_id` / `app.user_id` per tx.
+- [ ] Tenant comes from the verified session membership, never from a client header.
+- [ ] Signup: create company + owner + first membership in one transaction.
+- [ ] Passwords: Argon2id, tuned cost, rehash-on-login. Never logged.
+- [ ] Sessions: short access token + rotating refresh token, reuse detection,
+      revoke-all on password change.
+- [ ] Email verify + password reset: hashed, single-use, expiring tokens.
+- [ ] Invites + membership admin: roles owner/admin/manager/member/viewer.
+- [ ] API keys: hashed at rest, scoped, revocable, `last_used_at` tracked.
+- [ ] Audit writer: every mutation writes actor, action, before, after, request id.
+- [ ] HTTP hardening: CORS allow-list, security headers, body size limit,
+      timeouts, rate limit on auth endpoints, structured error format.
+- [ ] Request ID on every request and log line. Structured JSON logs.
+- [ ] Web: login, signup, verify, reset, protected app shell, tenant switcher.
+- [ ] Tests: RLS cross-tenant isolation (must fail to read another tenant),
+      auth flows, session rotation + reuse, role guards, audit rows written.
+
+Exit check: two tenants exist side by side. No API path leaks data across them.
+Tests prove it. (This is the Phase A→B gate from PLAN.md.)
+
+## Phase C — Flexible core (the maturity engine)
+
+- [ ] Meta-model tables: `object_defs`, `field_defs`, `modules`.
+- [ ] Core objects registered as data: employee, pay run, invoice, journal.
+- [ ] Custom fields on any object: JSONB + validation against `field_defs`.
+- [ ] Custom objects per tenant (e.g. equipment, job site) with no schema change.
+- [ ] Rules engine: `rules` + `rule_versions`, effective dates, scope
+      (global / country / region / tenant), status draft→approved→archived.
+- [ ] CEL evaluator: sandboxed, timeout, no I/O, typed inputs. Test harness:
+      give inputs, get outputs, compare with expected. Every rule ships a test.
+- [ ] Workflow engine: `workflow_defs`, instances, steps, guards, transitions,
+      history. Pay-run approval and invoice approval run on it.
+- [ ] Document engine: `document_templates`, versioned, variable substitution,
+      safe escaping. Payslip and invoice templates are data.
+- [ ] Policy engine: `policies` per tenant/module/tool — amount caps,
+      allow-lists, hours, auto-approve thresholds for the agent.
+- [ ] Packs: `packs`, `pack_items`. Install copies data into the tenant.
+      First pack: US (federal tax bands, FICA, FUTA seed, chart of accounts,
+      payslip template, pay elements). Pack data carries source + effective year.
+- [ ] Capability registry: `capabilities`, each row links its proving test.
+- [ ] Admin UI: fields, rules (with test runner), workflows, templates,
+      policies, packs.
+- [ ] Gap log: every "we can't" is recorded and classified
+      (configure / compose / extend / core bug).
+
+Exit check: a custom field and a custom rule are added through the API/UI
+with zero code change and zero deploy, and the rule test passes.
+
+## Phase D — HR and payroll (US pack as data)
+
+- [ ] Employees: profile, contact, start/end dates, status. Custom fields work.
+- [ ] Employment terms: salary or hourly rate, hours, FTE, pay frequency.
+- [ ] Bank details: stored protected, masked in UI, redacted in audit and logs.
+- [ ] Pay elements: earnings, deductions, employer costs — all data-driven.
+- [ ] Pay cycles: schedule per tenant (weekly/biweekly/semimonthly/monthly).
+- [ ] Time entries and adjustments: overtime hours, bonuses, corrections.
+- [ ] Proration: mid-period hire, exit, unpaid leave. Tested edge cases.
+- [ ] Pay run states: draft → calculated → pending approval → approved →
+      posted → paid (record) / voided. Lock after posting.
+- [ ] Calculation engine: gross → pre-tax → tax (CEL rules) → post-tax →
+      net; employer costs. Snapshot of rule versions per run. Integer cents.
+- [ ] US tax data in the pack only: federal bands, Social Security wage base
+      and rate, Medicare rate, FUTA. State withholding via tenant rules.
+      No tax constant in Go code. Rates carry effective dates.
+- [ ] Payslip: rendered from template, PDF-ready, per employee per run.
+- [ ] Email payslips via Resend through the outbox (retry, no duplicate send).
+- [ ] Correction runs: reverse a posted run with a compensating run.
+- [ ] Payroll journal mapping: rules map pay elements to accounts (Phase E).
+- [ ] UI: employees list/detail/create, pay cycles, pay runs, payslip view.
+- [ ] Tests: golden payroll cases (full month, mid-period start, overtime,
+      cap hit on Social Security), rounding, void/reverse, tenant isolation.
+
+Exit check: a real pay run calculates correct, rounded, tested numbers,
+posts a balanced journal, and emails payslips (or queues them in the outbox).
+
+## Phase E — Accounting and finance
+
+- [ ] Chart of accounts: codes, types, normal balance, hierarchy, per tenant.
+- [ ] US starter chart of accounts in the pack. Customer can edit freely.
+- [ ] Periods: open/close/lock. Posting into a locked period is rejected.
+- [ ] Journals: draft → posted → reversed. Per-tenant/per-period numbering.
+- [ ] Double-entry invariant: sum(debits) = sum(credits), enforced in the
+      transaction and by tests. Unbalanced postings cannot exist.
+- [ ] Idempotent posting keys: a retry never double-posts.
+- [ ] Invoices (AR): customer, lines, tax via rules, due date, states
+      draft → sent → paid/partial → void. Numbering per tenant.
+- [ ] Bills (AP): vendor, lines, due date, approval via workflow.
+- [ ] Payments: allocation to invoices/bills, partial payments, overpay guard.
+      Records only in v1 — no money movement.
+- [ ] Credit notes. Opening balances. Manual journal entry UI.
+- [ ] Payroll posting: approved pay run creates the journal automatically.
+- [ ] Reports, all as-of a date and tied to journal lines:
+      trial balance, general ledger, profit & loss, balance sheet,
+      AR aging, AP aging. Totals must reconcile with the ledger.
+- [ ] Period close checklist: balanced, no draft journals, reports run.
+- [ ] UI: accounts, journals, invoices, bills, payments, reports, periods.
+- [ ] Tests: balance invariant, locked-period rejection, payment allocation,
+      report totals vs journal sums, reversal correctness.
+
+Exit check: the ledger balances after every flow (manual, invoice, payroll).
+Reports reconcile to the journal to the cent.
+
+## Phase F — Agentic layer (the muscles)
+
+- [ ] Agent identities per tenant (service accounts with their own audit actor).
+- [ ] `agent_runs`: goal, status, transcript reference, cost/latency tracked.
+- [ ] `agent_actions`: pending → approved/rejected → executed/undone, with
+      evidence snapshot (before/after) on every action.
+- [ ] Tool registry: typed tools, each declares risk read / write_draft /
+      write_direct. Tools: read employees, draft pay run, execute pay run,
+      draft journal, draft invoice, send payslip email, add custom field,
+      draft rule, run rule test.
+- [ ] Policy gate before every write: tenant limit, amount cap, role.
+      Same guard for human and agent. No back door.
+- [ ] Approval queue UI: evidence, diff (before/after), approve / edit /
+      reject, expiry. One click for the common path.
+- [ ] Undo: compensating reversal for journals and pay runs; void for drafts.
+- [ ] LLM adapter behind an interface (key in env only): model proposes a
+      tool call; Go validates; the engine calculates. PII minimization,
+      secret redaction in transcripts, output schema validation.
+- [ ] Trigger.dev jobs (signature-verified callbacks, idempotent, retry):
+      pay-date detector, missing bank details, overdue invoice chase draft,
+      unbalanced draft journal flag, period-close reminder.
+- [ ] Proactive loop: Detect → Decide → Do → Approve → Learn.
+      Human corrections logged as learning signals.
+- [ ] Onboarding conversation: answers → draft configuration (fields, rules,
+      accounts, policies) → test run shown → human approves.
+- [ ] Agent kill switch per tenant. Default policy: draft + approve.
+- [ ] Tests: policy blocks an over-cap action, approval executes the draft,
+      undo restores state, agent can never cross tenant boundary.
+
+Exit check: agent drafts a pay run and a journal, a human approves in the
+queue, the ledger updates, every step is audited, and undo reverses it.
+
+## Phase G — Production and launch hardening
+
+- [ ] Full test suite green in CI: unit, DB integration (RLS, ledger, payroll),
+      end-to-end golden flow. No skipped tests hiding failures.
+- [ ] Security pass: authz matrix tested per role, tenant isolation fuzzed,
+      dependency audit clean, secret scan clean, secrets rotation documented.
+- [ ] Performance: indexes on every tenant query path, pagination everywhere,
+      connection pool sized for Neon, query budgets, load smoke test.
+- [ ] Observability: structured logs with request/trace IDs, health (`/healthz`)
+      and readiness endpoints, error tracking wired, uptime check, alerts.
+- [ ] Backups: Neon PITR enabled. Restore drill executed and timed.
+- [ ] Deploy: Vercel (web, preview + prod), Go multi-stage Dockerfile,
+      non-root container, healthcheck, custom domains, TLS.
+- [ ] Resend production sender: domain verified, SPF/DKIM set.
+- [ ] Trigger.dev production project + keys in env only.
+- [ ] Env parity: dev / preview / prod documented. No secret in git, ever.
+- [ ] OpenAPI spec generated from the Go API; typed client in
+      `packages/contracts`. API versioned (`/v1/`).
+- [ ] Seed: demo company with employees, accounts, one posted pay run.
+- [ ] Docs: README (run locally), runbooks (deploy, rollback, restore,
+      incident), pack authoring guide, capability guide, `FLOW.md` current.
+- [ ] Rate limits, timeouts, and graceful shutdown verified under load smoke.
+- [ ] Legal/launch surface: privacy + terms pages, data export and delete
+      (tenant offboarding), status/support contact.
+- [ ] Feature flags / kill switches for agent actions in production.
+- [ ] Launch checklist executed on production: signup → company → employee →
+      rule pack active → agent drafts pay run → approve → journal balanced →
+      payslip emailed → invoice created → payment recorded → reports tie.
+- [ ] Rollback rehearsed once. Restore rehearsed once. Sign-off recorded.
+
+Exit check: production passes the launch checklist. A fresh clone runs the
+system with the documented steps. Monitoring, backups, and rollback are real.
+
+---
+
+## Standing rules (every phase)
+
+- Business logic in Go only. Next.js renders and calls the API.
+- No hardcoded country, tax rate, or policy. Rules are data with dates.
+- Every tenant table: `tenant_id`, forced RLS, indexes, audit on mutation.
+- Every capability: a registry row and a passing test.
+- Money: integer cents. Deterministic. Tested. Never the model.
+- A phase gate that fails stops the next phase. Fix the cause, rerun the gate.
+- Update `FLOW.md` and this file when a decision or status changes.

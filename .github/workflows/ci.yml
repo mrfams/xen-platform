@@ -1,0 +1,32 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: flow
+          POSTGRES_DB: flow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
+      DATABASE_URL_UNPOOLED: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
+      JWT_SECRET: ci-secret-at-least-32-characters-long-xx
+      ENV: development
+      RUN_MIGRATIONS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: npm install --no-audit --no-fund
+      - run: cd apps/api && go vet ./...
+      - run: cd apps/api && go test ./... -count=1
+      - run: cd apps/api && go run ./cmd/migrate
+      - run: npm run build:web

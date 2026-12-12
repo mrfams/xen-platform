@@ -1,0 +1,939 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"flow/api/internal/accounting"
+	"flow/api/internal/agents"
+	"flow/api/internal/app"
+	"flow/api/internal/audit"
+	"flow/api/internal/db"
+	"flow/api/internal/hr"
+	"flow/api/internal/httpx"
+	"flow/api/internal/meta"
+	"flow/api/internal/outbox"
+	"flow/api/internal/pack"
+	"flow/api/internal/payroll"
+	"flow/api/internal/rulcalc"
+	"flow/api/internal/rules"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Server wires every service.
+type Server struct {
+	Store   *db.Store
+	App     *app.Service
+	HR      *hr.Service
+	Payroll *payroll.Service
+	Acct    *accounting.Service
+	Rules   *rules.Service
+	Meta    *meta.Service
+	Agents  *agents.Service
+	Resend  string // API key; empty = outbox only
+	From    string
+}
+
+// Routes returns the full mux. Auth middleware is applied by the caller.
+func (s *Server) Routes() http.Handler {
+	mux := http.NewServeMux()
+	s.app(mux)
+	s.hr(mux)
+	s.pay(mux)
+	s.acct(mux)
+	s.flex(mux)
+	s.agent(mux)
+	s.ops(mux)
+	return mux
+}
+
+func (s *Server) tenant(ctx context.Context, fn func(pgx.Tx) error) error {
+	return s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), fn)
+}
+
+func (s *Server) app(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/auth/signup", func(w http.ResponseWriter, r *http.Request) {
+		var in app.SignupInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.App.Signup(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("POST /v1/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.App.Login(r.Context(), in.Email, in.Password)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/auth/refresh", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Refresh string `json:"refresh"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.App.Refresh(r.Context(), in.Refresh)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/auth/forgot", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Email string `json:"email"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		_ = s.App.ForgotPassword(r.Context(), in.Email)
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/auth/reset", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Token    string `json:"token"`
+			Password string `json:"password"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.App.ResetPassword(r.Context(), in.Token, in.Password); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/me", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, map[string]string{
+			"user_id": httpx.UserID(r.Context()), "tenant_id": httpx.TenantID(r.Context()),
+			"role": httpx.Role(r.Context()), "actor": httpx.ActorType(r.Context()),
+		})
+	})
+	mux.HandleFunc("GET /v1/tenants", func(w http.ResponseWriter, r *http.Request) {
+		rows, err := s.App.ListMemberships(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, rows)
+	})
+	mux.HandleFunc("POST /v1/api-keys", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name   string   `json:"name"`
+			Scopes []string `json:"scopes"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, raw, err := s.App.CreateAPIKey(r.Context(), in.Name, in.Scopes)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id, "key": raw})
+	})
+	mux.HandleFunc("POST /v1/packs/us/install", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			return pack.Install(r.Context(), tx, httpx.TenantID(r.Context()), pack.DefaultUS2024())
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		_ = s.Meta.EnsureCore(r.Context())
+		httpx.WriteJSON(w, 200, map[string]string{"status": "installed", "pack": "us-2024"})
+	})
+}
+
+func (s *Server) hr(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/employees", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.CreateEmployeeInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.CreateEmployee(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/employees", func(w http.ResponseWriter, r *http.Request) {
+		limit, offset := httpx.ParsePagination(r)
+		rows, total, err := s.HR.ListEmployees(r.Context(), r.URL.Query().Get("q"), limit, offset)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"items": rows, "total": total})
+	})
+	mux.HandleFunc("GET /v1/employees/{id}", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.GetEmployee(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/employees/terms", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.CreateTermInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.CreateTerm(r.Context(), in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/employees/{id}/bank", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Holder       string `json:"holder"`
+			RoutingLast4 string `json:"routing_last4"`
+			AccountLast4 string `json:"account_last4"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.SetBank(r.Context(), r.PathValue("id"), in.Holder, in.RoutingLast4, in.AccountLast4); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/time-entries", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string `json:"employee_id"`
+			WorkDate   string `json:"work_date"`
+			Kind       string `json:"kind"`
+			Hours      string `json:"hours"`
+			Note       string `json:"note"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/leave-requests", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string `json:"employee_id"`
+			Kind       string `json:"kind"`
+			StartDate  string `json:"start_date"`
+			EndDate    string `json:"end_date"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.CreateLeave(r.Context(), in.EmployeeID, in.Kind, in.StartDate, in.EndDate); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+}
+
+func (s *Server) pay(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/pay-runs", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Label       string `json:"label"`
+			PeriodStart string `json:"period_start"`
+			PeriodEnd   string `json:"period_end"`
+			PayDate     string `json:"pay_date"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreateRun(r.Context(), in.Label, in.PeriodStart, in.PeriodEnd, in.PayDate)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /v1/pay-runs/{id}/calculate", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.Calculate(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/pay-runs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.GetRun(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/pay-runs", func(w http.ResponseWriter, r *http.Request) {
+		limit, offset := httpx.ParsePagination(r)
+		out, err := s.Payroll.ListRuns(r.Context(), limit, offset)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/pay-runs/{id}/approve", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Payroll.Approve(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "approved"})
+	})
+	mux.HandleFunc("POST /v1/pay-runs/{id}/post", func(w http.ResponseWriter, r *http.Request) {
+		// Post the payroll journal from totals, then queue payslip emails.
+		run, err := s.Payroll.GetRun(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if run.Status != "approved" {
+			httpx.WriteError(w, httpx.Conflict("run must be approved before posting"))
+			return
+		}
+		var totals map[string]int64 = map[string]int64{}
+		if b, ok := run.Totals.(map[string]any); ok {
+			for k, v := range b {
+				if f, ok := v.(float64); ok {
+					totals[k] = int64(f)
+				}
+			}
+		}
+		if len(totals) == 0 {
+			// Recompute from lines.
+			totals = map[string]int64{}
+			for _, l := range run.Lines {
+				totals["gross_cents"] += l.GrossCents
+				totals["federal_tax_cents"] += l.FederalCents
+				totals["fica_cents"] += l.FICACents
+				totals["net_cents"] += l.NetCents
+				totals["employer_cost_cents"] += l.EmployerCents
+			}
+		}
+		// Dr 5010 Wages (gross) + Dr 5020 Payroll Tax Expense (employer)
+		// Cr 2110 Wages Payable (net) + Cr 2100 Payroll Tax Payable (rest).
+		// Balanced by construction: credits are computed from debits so the
+		// residual lands in payroll tax payable.
+		debitsCents := totals["gross_cents"] + totals["employer_cost_cents"]
+		taxPayable := debitsCents - totals["net_cents"]
+		lines := []accounting.JournalLineInput{
+			{AccountCode: "5010", DebitCents: totals["gross_cents"]},
+			{AccountCode: "5020", DebitCents: totals["employer_cost_cents"]},
+			{AccountCode: "2110", CreditCents: totals["net_cents"]},
+			{AccountCode: "2100", CreditCents: taxPayable},
+		}
+		jid, num, err := s.Acct.PostJournal(r.Context(), run.PayDate, "Payroll "+run.Label, "pay_run", run.ID, "payrun:"+run.ID+":"+run.PeriodStart, lines)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		_ = s.tenant(r.Context(), func(tx pgx.Tx) error {
+			_, err := tx.Exec(r.Context(), `update pay_runs set status='posted', journal_id=$2 where id=$1`, run.ID, jid)
+			if err == nil {
+				err = audit.Write(r.Context(), tx, httpx.TenantID(r.Context()), "payroll.run.post", "pay_run", run.ID, nil, map[string]any{"journal": num})
+			}
+			return err
+		})
+		_ = s.Payroll.QueuePayslipEmails(r.Context(), run.ID, run.Lines)
+		httpx.WriteJSON(w, 200, map[string]any{"status": "posted", "journal_id": jid, "journal_number": num})
+	})
+	mux.HandleFunc("POST /v1/pay-runs/{id}/void", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Payroll.VoidRun(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "voided"})
+	})
+}
+
+func (s *Server) acct(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/accounts", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListAccounts(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/accounts", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Code   string `json:"code"`
+			Name   string `json:"name"`
+			Type   string `json:"type"`
+			Normal string `json:"normal"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Acct.CreateAccount(r.Context(), in.Code, in.Name, in.Type, in.Normal); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/periods", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListPeriods(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/periods", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Label string `json:"label"`
+			Start string `json:"start_date"`
+			End   string `json:"end_date"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Acct.CreatePeriod(r.Context(), in.Label, in.Start, in.End); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/periods/{id}/lock", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Acct.ClosePeriod(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "locked"})
+	})
+	mux.HandleFunc("POST /v1/journals", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Date        string                        `json:"date"`
+			Memo        string                        `json:"memo"`
+			SourceType  string                        `json:"source_type"`
+			SourceID    string                        `json:"source_id"`
+			Idempotency string                        `json:"idempotency_key"`
+			Lines       []accounting.JournalLineInput `json:"lines"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, num, err := s.Acct.PostJournal(r.Context(), in.Date, in.Memo, in.SourceType, in.SourceID, in.Idempotency, in.Lines)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id, "number": num})
+	})
+	mux.HandleFunc("POST /v1/journals/{id}/reverse", func(w http.ResponseWriter, r *http.Request) {
+		rev, err := s.Acct.ReverseJournal(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"reversal_id": rev})
+	})
+	mux.HandleFunc("GET /v1/journals", func(w http.ResponseWriter, r *http.Request) {
+		limit, offset := httpx.ParsePagination(r)
+		out, err := s.Acct.ListJournals(r.Context(), limit, offset)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/invoices", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Number   string                    `json:"number"`
+			Customer string                    `json:"customer_name"`
+			Email    string                    `json:"customer_email"`
+			Issue    string                    `json:"issue_date"`
+			Due      string                    `json:"due_date"`
+			Memo     string                    `json:"memo"`
+			Send     bool                      `json:"send"`
+			Lines    []accounting.DocLineInput `json:"lines"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Acct.CreateInvoice(r.Context(), in.Number, in.Customer, in.Email, in.Issue, in.Due, in.Memo, in.Lines, in.Send)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /v1/bills", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Number string                    `json:"number"`
+			Vendor string                    `json:"vendor_name"`
+			Issue  string                    `json:"issue_date"`
+			Due    string                    `json:"due_date"`
+			Memo   string                    `json:"memo"`
+			Lines  []accounting.DocLineInput `json:"lines"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Acct.CreateBill(r.Context(), in.Number, in.Vendor, in.Issue, in.Due, in.Memo, in.Lines)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /v1/payments", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			InvoiceID string `json:"invoice_id"`
+			Amount    int64  `json:"amount_cents"`
+			Date      string `json:"date"`
+			Method    string `json:"method"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Acct.RecordInvoicePayment(r.Context(), in.InvoiceID, in.Amount, in.Date, in.Method); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/reports/trial-balance", func(w http.ResponseWriter, r *http.Request) {
+		asOf := r.URL.Query().Get("as_of")
+		if asOf == "" {
+			asOf = time.Now().UTC().Format("2006-01-02")
+		}
+		rows, td, tc, err := s.Acct.TrialBalance(r.Context(), asOf)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"rows": rows, "total_debit_cents": td, "total_credit_cents": tc, "balanced": td == tc})
+	})
+	mux.HandleFunc("GET /v1/reports/aging", func(w http.ResponseWriter, r *http.Request) {
+		asOf := r.URL.Query().Get("as_of")
+		if asOf == "" {
+			asOf = time.Now().UTC().Format("2006-01-02")
+		}
+		ar, err := s.Acct.Aging(r.Context(), "ar", asOf)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		ap, err := s.Acct.Aging(r.Context(), "ap", asOf)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ar": ar, "ap": ap})
+	})
+	mux.HandleFunc("GET /v1/reports/pl", func(w http.ResponseWriter, r *http.Request) {
+		asOf := r.URL.Query().Get("as_of")
+		if asOf == "" {
+			asOf = time.Now().UTC().Format("2006-01-02")
+		}
+		rows, _, _, err := s.Acct.TrialBalance(r.Context(), asOf)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var revenue, expense int64
+		for _, row := range rows {
+			switch row.Type {
+			case "income":
+				revenue += row.Credit - row.Debit
+			case "expense":
+				expense += row.Debit - row.Credit
+			}
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"revenue_cents": revenue, "expense_cents": expense, "net_cents": revenue - expense})
+	})
+	mux.HandleFunc("GET /v1/reports/balance-sheet", func(w http.ResponseWriter, r *http.Request) {
+		asOf := r.URL.Query().Get("as_of")
+		if asOf == "" {
+			asOf = time.Now().UTC().Format("2006-01-02")
+		}
+		rows, _, _, err := s.Acct.TrialBalance(r.Context(), asOf)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var assets, liab, equity, revenue, expense int64
+		for _, row := range rows {
+			switch row.Type {
+			case "asset":
+				assets += row.Debit - row.Credit
+			case "liability":
+				liab += row.Credit - row.Debit
+			case "equity":
+				equity += row.Credit - row.Debit
+			case "income":
+				revenue += row.Credit - row.Debit
+			case "expense":
+				expense += row.Debit - row.Credit
+			}
+		}
+		retained := revenue - expense
+		httpx.WriteJSON(w, 200, map[string]any{
+			"assets_cents": assets, "liabilities_cents": liab,
+			"equity_cents": equity + retained, "retained_earnings_cents": retained,
+			"balanced": assets == liab+equity+retained,
+		})
+	})
+}
+
+func (s *Server) flex(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/meta/objects", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Meta.ListObjects(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/meta/fields", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ObjectKey string `json:"object_key"`
+			Key       string `json:"key"`
+			Label     string `json:"label"`
+			Type      string `json:"type"`
+			Required  bool   `json:"required"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Meta.AddField(r.Context(), in.ObjectKey, in.Key, in.Label, in.Type, in.Required); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/rules", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Rules.List(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/rules", func(w http.ResponseWriter, r *http.Request) {
+		var in rules.CreateInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Rules.Create(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("POST /v1/rules/test", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Expression string             `json:"expression"`
+			Cases      []rulcalc.TestCase `json:"cases"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Rules.Test(in.Expression, in.Cases); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "pass"})
+	})
+	mux.HandleFunc("POST /v1/rules/{id}/approve", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Rules.Approve(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "approved"})
+	})
+	mux.HandleFunc("GET /v1/capabilities", func(w http.ResponseWriter, r *http.Request) {
+		var out []map[string]any
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			rows, err := tx.Query(r.Context(), `
+				select module, capability, description, test_ref from capabilities
+				where tenant_id=$1 or tenant_id is null order by module, capability`, httpx.TenantID(r.Context()))
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var m, c, d, t string
+				_ = rows.Scan(&m, &c, &d, &t)
+				out = append(out, map[string]any{"module": m, "capability": c, "description": d, "test_ref": t})
+			}
+			return rows.Err()
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+}
+
+func (s *Server) agent(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/agents/tools", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, agents.Registry)
+	})
+	mux.HandleFunc("POST /v1/agents/runs", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			AgentID string `json:"agent_id"`
+			Goal    string `json:"goal"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Agents.StartRun(r.Context(), in.AgentID, in.Goal)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /v1/agents/actions", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			RunID       string `json:"run_id"`
+			ToolKey     string `json:"tool_key"`
+			Payload     any    `json:"payload"`
+			AmountCents int64  `json:"amount_cents"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Agents.Propose(r.Context(), in.RunID, in.ToolKey, in.Payload, in.AmountCents)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/agents/actions/pending", func(w http.ResponseWriter, r *http.Request) {
+		limit, offset := httpx.ParsePagination(r)
+		out, err := s.Agents.ListPending(r.Context(), limit, offset)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/actions/{id}/decide", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Approve bool `json:"approve"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Agents.Decide(r.Context(), r.PathValue("id"), in.Approve); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/agents/identities", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name string `json:"name"`
+			Role string `json:"role"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Agents.CreateIdentity(r.Context(), in.Name, in.Role)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /v1/agents/identities/{id}/kill-switch", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Enabled bool `json:"enabled"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Agents.SetKillSwitch(r.Context(), r.PathValue("id"), in.Enabled); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/agents/detectors", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.RunDetectors(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/onboard", func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]any
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, agents.OnboardDraft(in))
+	})
+}
+
+func (s *Server) ops(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /openapi.json", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, OpenAPI())
+	})
+	mux.HandleFunc("GET /v1/outbox/pending", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var out []map[string]any
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			rows, err := tx.Query(r.Context(), `
+				select id, kind, status, attempts, created_at::text from outbox
+				where tenant_id=$1 order by created_at desc limit 50`, httpx.TenantID(r.Context()))
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var m map[string]any = map[string]any{}
+				var id, kind, status, created string
+				var att int
+				_ = rows.Scan(&id, &kind, &status, &att, &created)
+				m["id"], m["kind"], m["status"], m["attempts"], m["created_at"] = id, kind, status, att, created
+				out = append(out, m)
+			}
+			return rows.Err()
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+}
+
+// ProcessOutbox sends due emails via Resend when a key exists; otherwise it
+// marks rows sent locally (dev). Retries use MarkRetry backoff.
+func (s *Server) ProcessOutbox(ctx context.Context) (int, error) {
+	var processed int
+	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+		claimed, err := outbox.ClaimDue(ctx, tx, 20)
+		if err != nil {
+			return err
+		}
+		for _, c := range claimed {
+			processed++
+			var payload struct {
+				To      string `json:"to"`
+				Subject string `json:"subject"`
+				Body    string `json:"body"`
+			}
+			_ = json.Unmarshal(c.Payload, &payload)
+			if s.Resend != "" && payload.To != "" {
+				if err := sendResend(ctx, s.Resend, s.From, payload.To, payload.Subject, payload.Body); err != nil {
+					_ = outbox.MarkRetry(ctx, tx, c.ID, err.Error())
+					continue
+				}
+			}
+			if err := outbox.MarkSent(ctx, tx, c.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return processed, err
+}
+
+func sendResend(ctx context.Context, key, from, to, subject, body string) error {
+	payload, _ := json.Marshal(map[string]any{
+		"from": from, "to": []string{to}, "subject": subject, "text": body,
+	})
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://api.resend.com/emails", strings.NewReader(string(payload)))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		b, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("resend %d: %s", resp.StatusCode, string(b))
+	}
+	return nil
+}
+
+// OpenAPI returns a minimal spec for the typed client.
+func OpenAPI() map[string]any {
+	return map[string]any{
+		"openapi": "3.1.0",
+		"info":    map[string]any{"title": "Flow API", "version": "1.0.0"},
+		"paths":   map[string]any{},
+	}
+}
