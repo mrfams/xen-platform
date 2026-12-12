@@ -104,7 +104,7 @@ export default function AgentsPage() {
 
         <section className="card">
           <h3 style={{ marginTop: 0 }}>Memory ({memories.length})</h3>
-          {memories.length === 0 ? <p className="muted">No memories. Teach the agent in Chat with “remember: …”.</p> : memories.map((m) => (
+          {memories.length === 0 ? <p className="muted">No memories yet. Tell the agent how your company works in Chat, in normal words, and it will learn.</p> : memories.map((m) => (
             <div key={m.id} className="row spread" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
               <span><span className="badge">{m.kind}</span> {m.body}{m.subject ? <span className="muted"> ({m.subject})</span> : null}</span>
               <button className="danger" disabled={busy} onClick={() => run(() => api.deleteMemory(m.id), "Memory deleted.")}>Delete</button>

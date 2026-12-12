@@ -62,7 +62,7 @@ export default function Chat() {
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>Chat</h1>
-      <p className="muted">Ask the agent to prepare work. It drafts first. You approve money moves in <Link href="/approvals">Approvals</Link>. Try: “remember: bonuses need manager sign-off”.</p>
+      <p className="muted">Ask the agent to prepare work. It drafts first. You approve money moves in <Link href="/approvals">Approvals</Link>. Just tell it how your company works, in normal words. For example: “Bonuses always need manager sign-off first.” It learns, checks today’s work, and answers from memory and your documents.</p>
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok" style={{ margin: "10px 0" }}>{msg}</div>}
       <div className="grid" style={{ gridTemplateColumns: "240px 1fr", alignItems: "start" }}>
@@ -104,7 +104,7 @@ export default function Chat() {
           <form onSubmit={send} className="row" style={{ marginTop: 12, alignItems: "end" }}>
             <div style={{ flex: 1 }}>
               <label>Message</label>
-              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Ask the agent… (start with “remember:” to teach it)" />
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Ask, or tell the agent how your company works…" />
             </div>
             <button className="primary" type="submit" disabled={busy || !active}>{busy ? "Sending…" : "Send"}</button>
           </form>

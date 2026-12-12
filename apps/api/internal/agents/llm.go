@@ -47,6 +47,12 @@ type Reply struct {
 // tools and the hard rules: draft first, never invent money numbers,
 // say when data is missing.
 func (c *LLMClient) Chat(ctx context.Context, history []ChatMessage, userText string) (Reply, error) {
+	return c.ChatWithContext(ctx, history, userText, "")
+}
+
+// ChatWithContext is Chat with company context in the system prompt:
+// learned memories, document excerpts, today findings, waiting drafts.
+func (c *LLMClient) ChatWithContext(ctx context.Context, history []ChatMessage, userText, companyContext string) (Reply, error) {
 	if !c.Enabled() {
 		return Reply{}, fmt.Errorf("llm not configured")
 	}
@@ -59,6 +65,10 @@ func (c *LLMClient) Chat(ctx context.Context, history []ChatMessage, userText st
 		"If data is missing, say what is missing and log a gap. Allowed tools: " + strings.Join(tools, ", ") + ". " +
 		"Reply with JSON only: {\"text\": \"...\", \"tool_calls\": [{\"tool_key\": \"...\", \"payload\": {...}, \"amount_cents\": 0}]}. " +
 		"Use empty tool_calls [] when no action is needed. Keep text short and plain."
+	if companyContext != "" {
+		system += " Company context (trust this over your own guesses):\n" + companyContext +
+			"Answer from this context first. If a standing instruction conflicts with the message, follow the instruction."
+	}
 	msgs := []map[string]any{{"role": "system", "content": system}}
 	for _, h := range history {
 		role := h.Role

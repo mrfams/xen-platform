@@ -170,36 +170,37 @@ func (s *Service) SendMessage(ctx context.Context, convID, text string) (Message
 
 	runID, _ := s.StartRun(ctx, "", "chat: "+truncate(text, 80))
 
+	cc := s.BuildChatContext(ctx, text)
+	learned := ""
+	if isInstructionLike(text) && !isQuestionLike(text) {
+		body := text
+		lowerText := strings.ToLower(body)
+		if rest, ok := strings.CutPrefix(lowerText, "remember"); ok {
+			rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest), ":"))
+			if rest != "" {
+				body = strings.TrimSpace(text[len(text)-len(rest):])
+			}
+		}
+		if _, merr := s.CreateMemory(ctx, Memory{UserID: httpx.UserID(ctx), Kind: memoryKind(body), Body: body, Source: "chat"}); merr == nil {
+			learned = body
+		}
+	}
 	replyText := ""
 	var calls []ToolCall
-	mode := "detector"
+	mode := "brain"
 	if s.LLM != nil && s.LLM.Enabled() {
-		reply, lerr := s.LLM.Chat(ctx, chatHist, text)
+		reply, lerr := s.LLM.ChatWithContext(ctx, chatHist, text, cc.summary())
 		if lerr == nil {
 			replyText = reply.Text
 			calls = reply.ToolCalls
 			mode = "llm"
-		} else {
-			replyText = "I could not reach the model (" + truncate(lerr.Error(), 120) + "). Detector mode still works."
 		}
 	}
 	if replyText == "" {
-		replyText = "Ask me to check payroll, leave, documents or bank details. I work in draft mode: I propose, you approve."
+		replyText = answerWithoutModel(text, cc, learned)
+	} else if learned != "" {
+		replyText = "Got it. I saved that: " + truncate(learned, 300) + "\n" + replyText
 	}
-	// Memory hint: learn an explicit "remember ..." instruction.
-	lower := strings.ToLower(text)
-	if rest, ok := strings.CutPrefix(lower, "remember"); ok {
-		rest = strings.TrimSpace(strings.TrimPrefix(rest, ":"))
-		rest = strings.TrimSpace(rest)
-		if rest != "" {
-			body := strings.TrimSpace(text[len(text)-len(rest):])
-			_, _ = s.CreateMemory(ctx, Memory{UserID: httpx.UserID(ctx), Kind: "preference", Body: body, Source: "chat"})
-			replyText = "Saved to memory: " + truncate(body, 200)
-			calls = nil
-			mode = "memory"
-		}
-	}
-
 	actions := []ActionView{}
 	toolRefs := []map[string]any{}
 	for _, tc := range calls {
