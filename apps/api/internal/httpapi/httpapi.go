@@ -176,6 +176,21 @@ func (s *Server) app(mux *http.ServeMux) {
 		_ = s.Meta.EnsureCore(r.Context())
 		httpx.WriteJSON(w, 200, map[string]string{"status": "installed", "pack": "us-2024"})
 	})
+	mux.HandleFunc("POST /v1/packs/uk/install", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			return pack.InstallUK(r.Context(), tx, httpx.TenantID(r.Context()), pack.DefaultUK2024())
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		_ = s.Meta.EnsureCore(r.Context())
+		httpx.WriteJSON(w, 200, map[string]string{"status": "installed", "pack": "uk-2024"})
+	})
 }
 
 func (s *Server) hr(mux *http.ServeMux) {

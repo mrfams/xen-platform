@@ -38,3 +38,36 @@ func TestUS2024RuleExpressions(t *testing.T) {
 		}
 	}
 }
+
+// TestUK2024RuleExpressions proves the UK pack expressions run in the
+// allow-list evaluator: cumulative PAYE on tytd_after_cents, per-period NIC.
+func TestUK2024RuleExpressions(t *testing.T) {
+	p := DefaultUK2024()
+	cases := []struct {
+		name string
+		expr string
+		test []rulcalc.TestCase
+	}{
+		{"uk_paye", p.Federal.Expression, []rulcalc.TestCase{
+			{Input: rulcalc.Input{"tytd_after_cents": 300000, "period_number": 1}, Expected: 39050},
+			{Input: rulcalc.Input{"tytd_after_cents": 1000000, "period_number": 12}, Expected: 0},
+			{Input: rulcalc.Input{"tytd_after_cents": 1500000, "period_number": 6}, Expected: 174300},
+			{Input: rulcalc.Input{"tytd_after_cents": 12000000, "period_number": 12}, Expected: 3543200},
+		}},
+		{"uk_employee_nic", p.FICA.Expression, []rulcalc.TestCase{
+			{Input: rulcalc.Input{"gross_cents": 300000}, Expected: 22064},
+			{Input: rulcalc.Input{"gross_cents": 500000}, Expected: 33198},
+			{Input: rulcalc.Input{"gross_cents": 20000}, Expected: 0},
+		}},
+		{"uk_employer_nic", p.FUTA.Expression, []rulcalc.TestCase{
+			{Input: rulcalc.Input{"gross_cents": 300000}, Expected: 30940},
+			{Input: rulcalc.Input{"gross_cents": 75000}, Expected: 0},
+			{Input: rulcalc.Input{"gross_cents": 500000}, Expected: 58540},
+		}},
+	}
+	for _, c := range cases {
+		if err := rulcalc.RunTests(c.expr, c.test); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+	}
+}

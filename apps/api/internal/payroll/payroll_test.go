@@ -139,6 +139,90 @@ func TestYearToDateCaps(t *testing.T) {
 	}
 }
 
+func ukInput() CalcInput {
+	p := pack.DefaultUK2024()
+	return CalcInput{
+		Kind:                   "salary",
+		AmountCents:            3600000,
+		FTEHundredths:          100,
+		Freq:                   "monthly",
+		StartDate:              "2024-04-06",
+		PeriodStart:            "2024-04-06",
+		PeriodEnd:              "2024-05-05",
+		OvertimeMultiplierX100: 150,
+		FedExpr:                p.Federal.Expression,
+		FicaExpr:               p.FICA.Expression,
+		FutaExpr:               p.FUTA.Expression,
+		CumFed:                 true,
+		PeriodNo:               1,
+	}
+}
+
+func TestUKFirstMonthPAYE(t *testing.T) {
+	in := ukInput()
+	checkLine(t, "UK month 1", in, 300000, 39050, 22064, 238886)
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.EmployerCents != 53004 { // employee NIC 22064 + employer NIC 30940
+		t.Errorf("UK employer cost: got %d, want 53004", line.EmployerCents)
+	}
+}
+
+func TestUKLaterMonthPAYE(t *testing.T) {
+	// Month 6 at GBP 3,000/mo: annualised taxable 2343000*... due since
+	// 6 April = 234300 (period 6 of 12). Paid months 1-5 = 195250.
+	// This month PAYE = 234300-195250 = 39050. NIC is per period: 22064.
+	in := ukInput()
+	in.PeriodNo = 6
+	in.TYTDBeforeCents = 1500000
+	in.TYDTaxPaidBeforeCents = 195250
+	checkLine(t, "UK month 6", in, 300000, 39050, 22064, 238886)
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.EmployerCents != 53004 {
+		t.Errorf("UK employer cost month 6: got %d, want 53004", line.EmployerCents)
+	}
+}
+
+func TestUKHighEarnerNICRates(t *testing.T) {
+	in := ukInput()
+	in.AmountCents = 6000000
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.FICACents != 33198 {
+		t.Errorf("UK employee NIC high: got %d, want 33198", line.FICACents)
+	}
+	if line.EmployerCents != 91738 { // 33198 + 58540
+		t.Errorf("UK employer cost high: got %d, want 91738", line.EmployerCents)
+	}
+}
+
+func TestTaxYearStart(t *testing.T) {
+	cases := []struct {
+		date string
+		m, d int
+		want string
+	}{
+		{"2024-05-01", 4, 6, "2024-04-06"},
+		{"2024-04-06", 4, 6, "2024-04-06"},
+		{"2024-04-05", 4, 6, "2023-04-06"},
+		{"2024-02-10", 4, 6, "2023-04-06"},
+		{"2024-02-10", 1, 1, "2024-01-01"},
+	}
+	for _, c := range cases {
+		got := taxYearStart(c.date, c.m, c.d)
+		if got != c.want {
+			t.Errorf("taxYearStart(%s,%d,%d): got %s, want %s", c.date, c.m, c.d, got, c.want)
+		}
+	}
+}
+
 func TestMissingTaxRuleFails(t *testing.T) {
 	in := baseInput()
 	in.FedExpr = ""

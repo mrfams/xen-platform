@@ -74,6 +74,8 @@ Tests prove it. (This is the Phase A→B gate from PLAN.md.)
 - [x] Packs: `packs`, `pack_items`. Install copies data into the tenant.
       First pack: US (federal tax bands, FICA, FUTA seed, chart of accounts,
       payslip template, pay elements). Pack data carries source + effective year.
+      Second pack: UK 2024/25 (cumulative PAYE, employee/employer NIC,
+      6 April tax year) installed via POST /v1/packs/uk/install.
 - [ ] Capability registry: `capabilities`, each row links its proving test.
 - [x] Admin UI: fields, rules (with test runner), workflows, templates,
       policies, packs.
@@ -105,9 +107,20 @@ with zero code change and zero deploy, and the rule test passes.
       wage base, FUTA wage base) charge only the part of pay left under the
       cap. YTD sums prior runs in the calendar year (voided/reversed
       originals excluded, corrections count negative), proven live.
+      Tax-year-to-date (`tytd_*_cents`) uses rule `tax_year_start`
+      (month/day as data; UK = 6 April). Cumulative rules (UK PAYE)
+      annualise pay (x12/period_number), apply bands, x period/12,
+      minus tax already paid this tax year. `period_number` counts
+      pay periods since the tax year start incl. this period.
 - [x] US tax data in the pack only: federal bands, Social Security wage base
       and rate, Medicare rate, FUTA. State withholding via tenant rules.
       No tax constant in Go code. Rates carry effective dates.
+- [x] UK tax data in the pack only (2024/25, England, 1257L): cumulative
+      PAYE (allowance 1257000c, 20%/40%/45%), employee NIC per period
+      (8% above 24200c/mo, 2% above 418900c/mo), employer NIC 13.8% above
+      75800c/mo. Golden test: GBP 36,000 salary, month 1 and month 6
+      PAYE 39050c each, employer cost 53004c. Proven live on a fresh GB
+      tenant (signup country/currency self-serve) via `tools/ukcheck.mjs`.
 - [x] Payslip: rendered from template, PDF-ready, per employee per run.
 - [x] Email payslips via Resend through the outbox (retry, no duplicate send).
       Payload carries employee `to`; live-send still needs a Resend key.

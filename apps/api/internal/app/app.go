@@ -121,6 +121,10 @@ type SignupInput struct {
 	Email       string `json:"email"`
 	Password    string `json:"password"`
 	Name        string `json:"name"`
+	// Country and Currency are optional self-serve choices at signup.
+	// Empty keeps the defaults (US / USD). No country is forced.
+	Country  string `json:"country"`
+	Currency string `json:"currency"`
 }
 
 type AuthOutput struct {
@@ -170,11 +174,19 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 			}
 			return qerr
 		}
+		country := strings.ToUpper(strings.TrimSpace(in.Country))
+		if country == "" {
+			country = "US"
+		}
+		currency := strings.ToUpper(strings.TrimSpace(in.Currency))
+		if currency == "" {
+			currency = "USD"
+		}
 		slug := auth.Slugify(in.CompanyName)
 		qerr = tx.QueryRow(ctx, `
-			insert into tenants (name, slug) values ($1,$2)
+			insert into tenants (name, slug, country, currency) values ($1,$2,$3,$4)
 			on conflict (slug) do update set slug = tenants.slug || '-' || substr(gen_random_uuid()::text,1,8)
-			returning id`, in.CompanyName, slug).Scan(&tenantID)
+			returning id`, in.CompanyName, slug, country, currency).Scan(&tenantID)
 		if qerr != nil {
 			return qerr
 		}

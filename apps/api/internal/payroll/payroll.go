@@ -107,10 +107,31 @@ type CalcInput struct {
 	// rules that ignore it keep working unchanged.
 	YTDTaxableBeforeCents int64
 
+	// TYTDBeforeCents is taxable pay already paid since the tax year start
+	// that is set in the tenant rule `tax_year_start` (month/day as data).
+	// It is 0 for the US calendar year. UK rules use it for PAYE:
+	// tax due year-to-date minus tax already paid. Runs before the tax
+	// year start still count from that start date.
+	TYTDBeforeCents int64
+
+	// Tax already paid since the tax year start (federal column and FICA
+	// column). Cumulative rules return tax due to date; calcLine subtracts
+	// what was already paid and floors at zero.
+	TYDTaxPaidBeforeCents  int64
+	TYDFicaPaidBeforeCents int64
+
 	FedExpr   string
 	FicaExpr  string
 	FutaExpr  string
 	StateExpr string // "" = no state tax rule for this tenant
+	// CumFed makes the federal rule return tax due since the tax year
+	// start (UK PAYE); calcLine subtracts prior paid tax. CumFica is the
+	// same for the FICA slot; UK NIC is per-period, so it stays false.
+	CumFed  bool
+	CumFica bool
+	// PeriodNo is the count of periods in this tax year including this
+	// one (UK PAYE month number). 0 = not set; rule may ignore it.
+	PeriodNo int
 }
 
 // Calculate computes every employee line using tenant rules (packs).
@@ -129,8 +150,20 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			return httpx.Conflict("run in status " + status + " cannot be recalculated")
 		}
 		fedExpr, fedVer, _ := loadRule(ctx, tx, s, "us_federal_tax")
+		cumFed := false
+		if fedExpr == "" {
+			fedExpr, fedVer, _ = loadRule(ctx, tx, s, "uk_paye")
+			cumFed = fedExpr != ""
+		}
 		ficaExpr, _, _ := loadRule(ctx, tx, s, "us_fica")
+		if ficaExpr == "" {
+			// UK employee NIC is per-period, never cumulative.
+			ficaExpr, _, _ = loadRule(ctx, tx, s, "uk_employee_nic")
+		}
 		futaExpr, _, _ := loadRule(ctx, tx, s, "us_futa")
+		if futaExpr == "" {
+			futaExpr, _, _ = loadRule(ctx, tx, s, "uk_employer_nic")
+		}
 		stateExpr, _, _ := loadRule(ctx, tx, s, "us_state_tax") // optional; missing = 0
 		_ = fedVer
 		otMult := s.overtimeMultiplier(ctx, tx)
@@ -197,7 +230,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				Freq: e.freq, StartDate: e.start, EndDate: e.end,
 				PeriodStart: ps, PeriodEnd: pe,
 				OvertimeMultiplierX100: otMult,
-				FedExpr: fedExpr, FicaExpr: ficaExpr, FutaExpr: futaExpr, StateExpr: stateExpr,
+				FedExpr: fedExpr, FicaExpr: ficaExpr, FutaExpr: futaExpr, StateExpr: stateExpr, CumFed: cumFed,
 			}
 			// Time entries in the period.
 			var regH, otH string
@@ -233,6 +266,46 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			}
 			if in.YTDTaxableBeforeCents < 0 {
 				in.YTDTaxableBeforeCents = 0
+			}
+			// Tax-year-to-date before this period. The start month/day come
+			// from rule `tax_year_start` params ({start_month,start_day});
+			// no start rule means the calendar year (same as YTD above).
+			sm, sd := s.taxYearStartMD(ctx, tx)
+			tyStart := taxYearStart(ps, sm, sd)
+			// Tax period number: pay periods since the tax year start,
+			// including this one (UK PAYE month 1..12). Counted from
+			// prior runs since the tax year start, so a mid-year joiner
+			// gets the right allowance slice for the months that pass.
+			var priorPeriods int
+			_ = tx.QueryRow(ctx, `
+				select count(*) from pay_runs pr
+				join pay_run_lines prl on prl.pay_run_id=pr.id and prl.employee_id=$2
+				where pr.tenant_id=$1 and pr.id <> $5::uuid
+				  and pr.period_start >= $3::date and pr.period_start < $4::date
+				  and pr.status in ('calculated','pending_approval','approved','posted','paid')`,
+				tenantID, e.id, tyStart, ps, runID).Scan(&priorPeriods)
+			in.PeriodNo = priorPeriods + 1
+			qerr = tx.QueryRow(ctx, `
+				select coalesce(sum(prl.gross_cents - prl.pretax_cents),0),
+				       coalesce(sum(prl.federal_tax_cents),0),
+				       coalesce(sum(prl.fica_cents),0)
+				from pay_run_lines prl join pay_runs pr on pr.id=prl.pay_run_id
+				where prl.tenant_id=$1 and prl.employee_id=$2
+				  and pr.tenant_id=$1 and pr.id <> $5::uuid
+				  and pr.period_start >= $3::date and pr.period_start < $4::date
+				  and pr.status in ('calculated','pending_approval','approved','posted','paid')`,
+				tenantID, e.id, tyStart, ps, runID).Scan(&in.TYTDBeforeCents, &in.TYDTaxPaidBeforeCents, &in.TYDFicaPaidBeforeCents)
+			if qerr != nil {
+				return qerr
+			}
+			if in.TYTDBeforeCents < 0 {
+				in.TYTDBeforeCents = 0
+			}
+			if in.TYDTaxPaidBeforeCents < 0 {
+				in.TYDTaxPaidBeforeCents = 0
+			}
+			if in.TYDFicaPaidBeforeCents < 0 {
+				in.TYDFicaPaidBeforeCents = 0
 			}
 			// Approved unpaid leave days inside the worked window.
 			qerr = tx.QueryRow(ctx, `
@@ -337,6 +410,41 @@ func nullIfEmpty(s string) any {
 	}
 	return s
 }
+
+// taxYearStartMD reads rule tax_year_start params ({start_month,start_day}).
+// Missing rule or bad params mean the calendar year (1 January).
+func (s *Service) taxYearStartMD(ctx context.Context, tx pgx.Tx) (int, int) {
+	_, params, _, err := s.Rules.ActiveExpression(ctx, tx, "tax_year_start")
+	if err != nil || len(params) == 0 {
+		return 1, 1
+	}
+	var p struct {
+		StartMonth int `json:"start_month"`
+		StartDay   int `json:"start_day"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.StartMonth < 1 || p.StartMonth > 12 || p.StartDay < 1 || p.StartDay > 31 {
+		return 1, 1
+	}
+	return p.StartMonth, p.StartDay
+}
+
+// taxYearStart returns the most recent tax year start (month/day) on or
+// before date. Pure date math, like PeriodForDate.
+func taxYearStart(date string, month int, day int) string {
+	t, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return date
+	}
+	start := time.Date(t.Year(), time.Month(month), day, 0, 0, 0, 0, time.UTC)
+	if t.Before(start) {
+		start = time.Date(t.Year()-1, time.Month(month), day, 0, 0, 0, 0, time.UTC)
+	}
+	return start.Format("2006-01-02")
+}
+
+// cumulativeRules reports whether the federal or FICA rule is a cumulative
+// tax-year rule (UK PAYE / NIC). Kept for tests and future rule kinds.
+func cumulativeRules(fedUK, ficaUK bool) bool { return fedUK || ficaUK }
 
 func fteHundredths(s string) int64 {
 	v := parseHundredths(s, 100)
@@ -475,6 +583,17 @@ func calcLine(in CalcInput) (LineView, error) {
 		"ytd_taxable_cents":  float64(in.YTDTaxableBeforeCents),
 		"ytd_before_cents":   float64(in.YTDTaxableBeforeCents),
 		"ytd_after_cents":    float64(in.YTDTaxableBeforeCents + taxable),
+		// Tax-year-to-date. Cumulative rules (UK PAYE) compute tax due
+		// since the tax year start from these; calcLine subtracts the
+		// tax already paid (tytd_tax_paid_cents) and floors at zero.
+		"tytd_before_cents":  float64(in.TYTDBeforeCents),
+		"tytd_after_cents":   float64(in.TYTDBeforeCents + taxable),
+		"tytd_gross_cents":   float64(in.TYTDBeforeCents + taxable),
+		"tytd_tax_cents":     float64(in.TYDTaxPaidBeforeCents),
+		"tytd_tax_paid_cents": float64(in.TYDTaxPaidBeforeCents),
+		"tytd_fica_paid_cents": float64(in.TYDFicaPaidBeforeCents),
+		"period_number":        float64(in.PeriodNo),
+		"periods":              float64(in.PeriodNo),
 	}
 	if in.FedExpr == "" {
 		return LineView{}, fmt.Errorf("federal tax rule is not installed; install a tax pack first")
@@ -483,12 +602,24 @@ func calcLine(in CalcInput) (LineView, error) {
 	if err != nil {
 		return LineView{}, fmt.Errorf("federal tax rule failed: %w", err)
 	}
+	if in.CumFed {
+		federal -= in.TYDTaxPaidBeforeCents
+		if federal < 0 {
+			federal = 0
+		}
+	}
 	if in.FicaExpr == "" {
 		return LineView{}, fmt.Errorf("FICA rule is not installed; install a tax pack first")
 	}
 	fica, err := rulcalc.EvalCents(in.FicaExpr, taxInput)
 	if err != nil {
 		return LineView{}, fmt.Errorf("FICA rule failed: %w", err)
+	}
+	if in.CumFica {
+		fica -= in.TYDFicaPaidBeforeCents
+		if fica < 0 {
+			fica = 0
+		}
 	}
 	futa := int64(0)
 	if in.FutaExpr != "" {
@@ -534,6 +665,12 @@ func calcLine(in CalcInput) (LineView, error) {
 		"taxable_cents":           taxable,
 		"ytd_before_cents":        in.YTDTaxableBeforeCents,
 		"ytd_after_cents":         in.YTDTaxableBeforeCents + taxable,
+		"tytd_before_cents":       in.TYTDBeforeCents,
+		"tytd_after_cents":        in.TYTDBeforeCents + taxable,
+		"tytd_tax_paid_before_cents": in.TYDTaxPaidBeforeCents,
+		"tytd_fica_paid_before_cents": in.TYDFicaPaidBeforeCents,
+		"period_number":               in.PeriodNo,
+		"cumulative":              in.CumFed,
 		"base_pay_cents":          base,
 	}
 	return line, nil
