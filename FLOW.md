@@ -273,13 +273,23 @@ All tables carry `tenant_id` and `created_at`, plus RLS policy.
   depreciation is integer-cents and idempotent per month. Bank lines
   auto-match posted journals by amount. Reports: trial balance, general
   ledger, cash flow, AR/AP aging (AR aging subtracts issued credit notes).
-- Verification: a local factory (`tools/factory.mjs`) creates seeded
-  companies (US/UK, many industries/sizes/frequencies) with known-correct
-  answers and checks payroll, documents, depreciation, locks and reports
-  against independent math (6 companies × 2 months = 375 checks, green).
-  It caught two real bugs: AR aging ignoring credit notes, and same-name
-  signup returning an existing tenant id. Signup now always creates a new
-  tenant (slug conflict retries with a suffixed slug in a savepoint).
+- Verification: a local factory (`tools/factory.mjs`) creates six very
+  different company types (US clinic with on-call doctor, US firm with
+  tenant state tax + bonus run, UK cumulative PAYE, staffless firm
+  driven by agent/detectors, joiner/leaver churn, and a brand-new country
+  with no pack — its own rules and its own chart of accounts) and checks
+  every worker-month to the exact cent against an independent JS oracle
+  (gross, pretax, federal, state, FICA/NIC, employer, garnishment, net,
+  bank file, trial balance, tax export) plus accounting traps: 1393
+  checks passed, 0 failed. It caught four real bugs across versions: AR
+  aging ignoring credit notes, same-name signup returning an existing
+  tenant, benefit/garnishment yearly caps never applying (a query ran
+  while enrollment rows were still open), and depreciation hardcoding
+  account codes so a custom-chart firm could not depreciate (defaults
+  now come from the tenant journal mapping). Known honest gap: one
+  tenant uses one tax rule set for all workers — a differently-taxed
+  worker class (e.g. Social-Security-exempt expat) needs per-worker tax
+  profiles; this is logged as a platform gap, not faked.
 
 **Agents and approvals**
 - `agent_runs`

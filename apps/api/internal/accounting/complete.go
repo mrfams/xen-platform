@@ -982,14 +982,18 @@ func (s *Service) CreateAsset(ctx context.Context, in AssetInput) (AssetView, er
 	if in.Name == "" || in.CostCents < 0 || in.UsefulLifeMonths <= 0 || in.AcquiredDate == "" {
 		return AssetView{}, httpx.BadRequest("name, cost_cents, useful_life_months and acquired_date required")
 	}
+	// Account defaults come from the tenant journal mapping (its own chart
+	// of accounts), never from fixed codes, so a firm with custom codes
+	// can depreciate without naming accounts on every asset.
+	m, _ := s.MappingPublic(ctx)
 	if in.AssetAccount == "" {
-		in.AssetAccount = "1510"
+		in.AssetAccount = codeOr(m, "asset", "1510")
 	}
 	if in.AccumAccount == "" {
-		in.AccumAccount = "1520"
+		in.AccumAccount = codeOr(m, "accum", "1520")
 	}
 	if in.ExpenseAccount == "" {
-		in.ExpenseAccount = "5040"
+		in.ExpenseAccount = codeOr(m, "depreciation", "5040")
 	}
 	var out AssetView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {

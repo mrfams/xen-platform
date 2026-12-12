@@ -625,17 +625,23 @@ func (s *Service) loadBenefits(ctx context.Context, tx pgx.Tx, tenantID, employe
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
 	var out []BenefitInput
 	for rows.Next() {
 		var b BenefitInput
 		if err := rows.Scan(&b.Code, &b.Kind, &b.CalcType, &b.EmployeeCents, &b.EmployeeBPS, &b.EmployerCents, &b.EmployerBPS, &b.AnnualCapCents); err != nil {
+			rows.Close()
 			return nil
 		}
-		var paid int64
-		b.PaidToDateCents = paidToDate(ctx, tx, tenantID, employeeID, ps, "benefits", b.Code, "employee_cents")
-		_ = paid
 		out = append(out, b)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil
+	}
+	// paidToDate runs new queries on this connection, so it must run only
+	// after the enrollment rows above are closed.
+	for i := range out {
+		out[i].PaidToDateCents = paidToDate(ctx, tx, tenantID, employeeID, ps, "benefits", out[i].Code, "employee_cents")
 	}
 	return out
 }
@@ -671,15 +677,23 @@ func (s *Service) loadGarnishments(ctx context.Context, tx pgx.Tx, tenantID, emp
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
 	var out []GarnInput
 	for rows.Next() {
 		var g GarnInput
 		if err := rows.Scan(&g.Code, &g.Creditor, &g.Priority, &g.CalcType, &g.AmountCents, &g.PctBPS, &g.PerPeriodCapCents, &g.TotalCapCents); err != nil {
+			rows.Close()
 			return nil
 		}
-		g.PaidToDateCents = paidToDate(ctx, tx, tenantID, employeeID, ps, "garnishments", g.Code, "taken_cents")
 		out = append(out, g)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil
+	}
+	// paidToDate runs new queries on this connection, so it must run only
+	// after the garnishment rows above are closed.
+	for i := range out {
+		out[i].PaidToDateCents = paidToDate(ctx, tx, tenantID, employeeID, ps, "garnishments", out[i].Code, "taken_cents")
 	}
 	return out
 }
@@ -690,12 +704,14 @@ func paidToDate(ctx context.Context, tx pgx.Tx, tenantID, employeeID, periodStar
 	var total int64
 	qerr := tx.QueryRow(ctx, fmt.Sprintf(`
 		select coalesce(sum((elem->>'%s')::bigint),0)
-		from pay_run_lines prl join pay_runs pr on pr.id=prl.pay_run_id
+		from pay_run_lines prl
+		join pay_runs pr on pr.id=prl.pay_run_id
+		join lateral jsonb_array_elements(prl.breakdown->'%s') elem on true
 		where prl.tenant_id=$1 and prl.employee_id=$2 and pr.tenant_id=$1
+		  and elem->>'code'=$4
 		  and pr.period_start >= date_trunc('year', $3::date)::date and pr.period_start < $3::date
 		  and pr.status in ('calculated','pending_approval','approved','posted','paid')
-		  and jsonb_typeof(prl.breakdown->'%s')='array'
-		  and exists (select 1 from jsonb_array_elements(prl.breakdown->'%s') elem where elem->>'code'=$4)`, amountKey, arrayKey, arrayKey),
+		  and jsonb_typeof(prl.breakdown->'%s')='array'`, amountKey, arrayKey, arrayKey),
 		tenantID, employeeID, periodStart, code).Scan(&total)
 	if qerr != nil {
 		return 0

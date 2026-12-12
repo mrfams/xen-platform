@@ -206,18 +206,44 @@ Exit check: the ledger balances after every flow (manual, invoice, payroll).
 Reports reconcile to the journal to the cent.
 
 - [x] Factory (`tools/factory.mjs`, local-only like other check scripts):
-      seeded deterministic companies across US/UK, industries, sizes,
-      frequencies, salary/hourly/part-time. Each company: payroll
-      calculate→approve→post, invoices/bills/payments/credit notes, asset
-      depreciation, period lock. Known-correct oracle checks (gross, net,
-      trial balance, cash-flow opening+net=closing, AR aging sums incl.
-      issued credit notes) plus traps (overpay rejected, credit reduces
-      remaining, locked-period posting rejected, duplicate depreciation
-      409, double pay-run post rejected, cross-tenant empty read).
-      Full run 6 companies × 2 months: 375 passed, 0 failed, ~70s/company.
-      The factory found and proved two bugs: AR aging ignored issued
-      credit notes (fixed), and same-name signup returned the existing
-      tenant (fixed, see Phase B). Parallel two-run retest: both pass.
+      v2 = six truly different company types, each with *exact* known
+      answers to the cent. A JS oracle mirrors the Go integer math
+      (proration, hourly, overtime, % benefits/components, garnishment
+      priority/caps/floors, US federal/FICA/FUTA, UK cumulative PAYE+
+      NIC, and a no-pack new-country rule set). Types: (0) US clinic —
+      on-call doctor paid per shift with meal allowance/break deduction,
+      nurse with capped pretax benefit (cap binds month 3), coordinator
+      with two garnishments, custom fields + unknown-field rejection;
+      (1) US firm — tenant 5% state tax rule ON, expat-pattern worker,
+      bonus run at 22% supplemental; (2) UK PAYE months 1–3 cumulative,
+      three income bands; (3) staffless firm — agent onboard draft,
+      detectors, today; (4) churn — mid-period joiner/leaver, approved
+      vs pending unpaid leave; (5) new country ZZ with NO pack — own
+      rules (tenant scope), own 6xxx chart of accounts, SEPA file.
+      Every worker-month checks gross, pretax, federal, state, FICA/NIC,
+      employer, other, garnishment, net + totals, bank file, trial
+      balance (wages/tax expense, payables), tax export, traps (overpay,
+      locked period, double-post, duplicate depreciation 409,
+      cross-tenant). Result: 1393 passed, 0 failed (runs: arch0 287,
+      arch1 242, arch2 233, arch3 201, arch4 208, arch5 222 checks;
+      ~90–160s/company due to pack install; full 6×3 single process
+      exceeds the 10-min tool cap, so arch5 was verified standalone).
+      Bugs found and fixed by v2: (a) benefit/garnishment yearly caps
+      never applied — `paidToDate` ran a new query while the enrollment
+      rows were still open on the same connection, always returning 0;
+      rows are now closed first. (b) fixed-asset depreciation hardcoded
+      accounts 1510/1520/5040 — a firm with a custom chart got
+      "account not found: 5040"; defaults now come from the tenant
+      journal mapping. Earlier v1 bugs (AR aging credit notes,
+      same-name signup tenant) stay fixed.
+      Honest gaps logged via /v1/agents/gaps during runs:
+      `payroll.per_worker_tax_profile` (extend — one tenant = one tax
+      rule set; a Social-Security-exempt expat worker needs worker-level
+      profiles), `rules.country_scoping` (extend — rule lookup prefers
+      tenant scope and ignores country, so per-country scoping inside
+      one tenant is not yet honored), agent onboarding draft hardcodes
+      the us-2024 pack. Regressions after fixes: acctcheck 37/37,
+      agentcheck 34/34, livecheck ALL CHECKS PASSED.
 
 ## Phase F — Agentic layer (the muscles)
 
