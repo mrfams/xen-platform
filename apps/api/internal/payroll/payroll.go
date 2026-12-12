@@ -95,6 +95,14 @@ type CalcInput struct {
 	OvertimeHoursHundredths int64
 	OvertimeMultiplierX100  int64 // 150 = 1.5x
 
+	// Planned shift hours in the period (from the roster). Used for
+	// hourly staff when no clocked time entries exist. Kinds split the
+	// same way as time entries: overtime at the overtime rate, every
+	// other kind at the regular rate.
+	HasShifts              bool
+	ShiftRegularHundredths int64
+	ShiftOvertimeHundredths int64
+
 	AdjEarning   int64
 	AdjPretax    int64
 	AdjDeduction int64
@@ -248,6 +256,24 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				in.HasTime = true
 				in.RegularHoursHundredths = parseHundredths(regH, 0)
 				in.OvertimeHoursHundredths = parseHundredths(otH, 0)
+			}
+			// Planned shift hours in the period. Used when the employee
+			// has no clocked time entries (see calcLine priority order).
+			var sRegH, sOtH string
+			var scount int
+			qerr = tx.QueryRow(ctx, `
+				select count(*),
+				       coalesce(sum(hours) filter (where kind <> 'overtime'),0)::text,
+				       coalesce(sum(hours) filter (where kind = 'overtime'),0)::text
+				from shifts where tenant_id=$1 and employee_id=$2
+				  and work_date between $3::date and $4::date`, tenantID, e.id, ps, pe).Scan(&scount, &sRegH, &sOtH)
+			if qerr != nil {
+				return qerr
+			}
+			if scount > 0 {
+				in.HasShifts = true
+				in.ShiftRegularHundredths = parseHundredths(sRegH, 0)
+				in.ShiftOvertimeHundredths = parseHundredths(sOtH, 0)
 			}
 			// Year-to-date taxable pay before this period, for rules with
 			// year caps. Voided and reversed originals are excluded;
@@ -545,6 +571,13 @@ func calcLine(in CalcInput) (LineView, error) {
 			regH = in.RegularHoursHundredths
 			otH = in.OvertimeHoursHundredths
 			base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH)) + overtimeCents(in.AmountCents, otH, in.OvertimeMultiplierX100)
+		} else if in.HasShifts {
+			// Planned hours from the roster. Prorated by worked days like
+			// the terms fallback, so a mid-period starter is not overpaid.
+			regH = in.ShiftRegularHundredths
+			otH = in.ShiftOvertimeHundredths
+			base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH)) + overtimeCents(in.AmountCents, otH, in.OvertimeMultiplierX100)
+			base = int64(money.Prorate(money.Cents(base), worked, periodDays))
 		} else {
 			regH = in.HoursScheduledHundredths
 			if regH <= 0 {
@@ -655,6 +688,7 @@ func calcLine(in CalcInput) (LineView, error) {
 		"worked_days":             worked,
 		"unpaid_leave_days":       in.UnpaidDays,
 		"has_time_entries":        in.HasTime,
+		"has_shifts":              in.HasShifts,
 		"regular_hours_hundredths":  regH,
 		"overtime_hours_hundredths": otH,
 		"overtime_multiplier_x100":  in.OvertimeMultiplierX100,

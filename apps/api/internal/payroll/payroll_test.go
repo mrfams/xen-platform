@@ -223,6 +223,62 @@ func TestTaxYearStart(t *testing.T) {
 	}
 }
 
+func TestPlannedShiftsHourly(t *testing.T) {
+	// No clocked hours. Planned roster: 80 regular + 10 overtime hours
+	// at $25.00. Same gross as clocked hours (237500), prorated full month.
+	in := baseInput()
+	in.Kind = "hourly"
+	in.AmountCents = 2500
+	in.HasShifts = true
+	in.ShiftRegularHundredths = 8000
+	in.ShiftOvertimeHundredths = 1000
+	in.OvertimeMultiplierX100 = 150
+	checkLine(t, "planned shifts", in, 237500, 11967, 18169, 207364)
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.EmployerCents != 19594 {
+		t.Errorf("employer cost planned: got %d, want 19594", line.EmployerCents)
+	}
+}
+
+func TestClockedHoursBeatShifts(t *testing.T) {
+	// Clocked hours exist, so the roster is ignored even when larger.
+	in := baseInput()
+	in.Kind = "hourly"
+	in.AmountCents = 2500
+	in.HasTime = true
+	in.RegularHoursHundredths = 8000
+	in.OvertimeHoursHundredths = 1000
+	in.OvertimeMultiplierX100 = 150
+	in.HasShifts = true
+	in.ShiftRegularHundredths = 16000
+	in.ShiftOvertimeHundredths = 2000
+	checkLine(t, "clocked beats shifts", in, 237500, 11967, 18169, 207364)
+}
+
+func TestPlannedShiftsProrated(t *testing.T) {
+	// Mid-period start (15 of 29 days). Planned hours scale down with
+	// the worked window, same proration as the terms fallback.
+	in := baseInput()
+	in.Kind = "hourly"
+	in.AmountCents = 2500
+	in.StartDate = "2024-02-15"
+	in.HasShifts = true
+	in.ShiftRegularHundredths = 8000
+	in.ShiftOvertimeHundredths = 1000
+	in.OvertimeMultiplierX100 = 150
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 237500 * 15/29 = 122845 (half-up).
+	if line.GrossCents != 122845 {
+		t.Errorf("planned prorated gross: got %d, want 122845", line.GrossCents)
+	}
+}
+
 func TestMissingTaxRuleFails(t *testing.T) {
 	in := baseInput()
 	in.FedExpr = ""

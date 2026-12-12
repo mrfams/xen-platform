@@ -91,6 +91,11 @@ with zero code change and zero deploy, and the rule test passes.
 - [x] Employment terms: salary or hourly rate, hours, FTE, pay frequency.
 - [x] Bank details: stored protected, masked in UI, redacted in audit and logs.
 - [x] Pay elements: earnings, deductions, employer costs — all data-driven.
+- [x] Shifts (roster): planned hours per employee per day, kind is data
+      (regular/overtime/night/weekend/on_call). Hourly pay priority:
+      clocked time entries, then planned shifts, then terms fallback.
+      Planned hours prorate by worked days. Golden Go tests + live proof
+      (80h + 10h overtime at $25.00 = 237500c from plan, 200000c clocked).
 - [x] Pay cycles: schedule per tenant (weekly/biweekly/semimonthly/monthly).
       Preview (`PeriodForDate`) proven live and in Go tests.
 - [x] Time entries and adjustments: overtime hours, bonuses, corrections.

@@ -462,6 +462,66 @@ func (s *Service) ListLeaveBalances(ctx context.Context, employeeID string, year
 	return out, err
 }
 
+// AddShift plans hours for one day. Kind is free text data
+// (regular, overtime, night, weekend, on_call). Upsert on
+// (employee, date, kind), same shape as time entries.
+func (s *Service) AddShift(ctx context.Context, employeeID, workDate, kind string, hours string, note string) error {
+	if hours == "" {
+		return httpx.BadRequest("hours required")
+	}
+	if kind == "" {
+		kind = "regular"
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			insert into shifts (tenant_id, employee_id, work_date, hours, kind, note)
+			values ($1,$2,$3,$4::numeric,$5,nullif($6,''))
+			on conflict (tenant_id, employee_id, work_date, kind) do update set hours=excluded.hours, note=excluded.note`,
+			httpx.TenantID(ctx), employeeID, workDate, hours, kind, note)
+		if err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "shift.create", "employee", employeeID, nil,
+			map[string]any{"work_date": workDate, "kind": kind, "hours": hours})
+	})
+}
+
+// ShiftView is the API shape for a planned shift.
+type ShiftView struct {
+	ID         string `json:"id"`
+	EmployeeID string `json:"employee_id"`
+	WorkDate   string `json:"work_date"`
+	Hours      string `json:"hours"`
+	Kind       string `json:"kind"`
+	Note       string `json:"note,omitempty"`
+}
+
+// ListShifts returns planned shifts in a date range, optionally for one employee.
+func (s *Service) ListShifts(ctx context.Context, employeeID, from, to string) ([]ShiftView, error) {
+	out := []ShiftView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, work_date::text, hours::text, kind, coalesce(note,'')
+			from shifts where tenant_id=$1
+			  and ($2='' or employee_id=$2::uuid)
+			  and ($3='' or work_date >= $3::date) and ($4='' or work_date <= $4::date)
+			order by work_date, employee_id limit 500`, httpx.TenantID(ctx), employeeID, from, to)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v ShiftView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.WorkDate, &v.Hours, &v.Kind, &v.Note); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 // TimeEntryView is the API shape for a time entry.
 type TimeEntryView struct {
 	ID         string `json:"id"`

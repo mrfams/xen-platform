@@ -270,6 +270,32 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("POST /v1/shifts", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string `json:"employee_id"`
+			WorkDate   string `json:"work_date"`
+			Kind       string `json:"kind"`
+			Hours      string `json:"hours"`
+			Note       string `json:"note"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.AddShift(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/shifts", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListShifts(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/leave-requests", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			EmployeeID string `json:"employee_id"`
