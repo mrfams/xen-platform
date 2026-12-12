@@ -22,10 +22,14 @@ func TestUS2024RuleExpressions(t *testing.T) {
 			{Input: rulcalc.Input{"annual_gross_cents": 6000000, "pay_periods": 12}, Expected: 43467},
 		}},
 		{"fica", p.FICA.Expression, []rulcalc.TestCase{
-			{Input: rulcalc.Input{"gross_cents": 1000000}, Expected: 76500},
+			{Input: rulcalc.Input{"gross_cents": 1000000, "ytd_before_cents": 0}, Expected: 76500},
+			{Input: rulcalc.Input{"gross_cents": 100000, "ytd_before_cents": 16800000}, Expected: 5170},
+			{Input: rulcalc.Input{"gross_cents": 100000, "ytd_before_cents": 17000000}, Expected: 1450},
 		}},
 		{"futa", p.FUTA.Expression, []rulcalc.TestCase{
-			{Input: rulcalc.Input{"gross_cents": 1000000}, Expected: 4200},
+			{Input: rulcalc.Input{"gross_cents": 1000000, "ytd_before_cents": 0}, Expected: 4200},
+			{Input: rulcalc.Input{"gross_cents": 100000, "ytd_before_cents": 690000}, Expected: 60},
+			{Input: rulcalc.Input{"gross_cents": 100000, "ytd_before_cents": 700000}, Expected: 0},
 		}},
 	}
 	for _, c := range cases {

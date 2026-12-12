@@ -103,6 +103,42 @@ func TestPretaxAndBonus(t *testing.T) {
 	}
 }
 
+func TestYearToDateCaps(t *testing.T) {
+	in := baseInput()
+	in.AmountCents = 20000000 // $200,000 a year, monthly period $16,666.67
+	// 10 prior months: $166,666.70 already paid this year.
+	in.YTDTaxableBeforeCents = 16666670
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Gross: 20000000/12 = 1666666 (integer division) prorated full month.
+	// FICA: only 193330c of SS wage base left (16860000-16666670)
+	// = 111990c... compute: 193330*0.062=11986.46->11986; Medicare 1666666*0.0145=24166.66->24167.
+	if line.GrossCents != 1666666 {
+		t.Errorf("gross: got %d, want 1666666", line.GrossCents)
+	}
+	if line.FICACents != 36153 {
+		t.Errorf("fica at cap straddle: got %d, want 36153", line.FICACents)
+	}
+	// FUTA: base used up months ago, so employer cost = FICA only.
+	if line.EmployerCents != 36153 {
+		t.Errorf("employer (FUTA 0 past base): got %d, want 36153", line.EmployerCents)
+	}
+	// Fully past the SS cap: FICA is Medicare only.
+	in.YTDTaxableBeforeCents = 20000000
+	line, err = calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.FICACents != 24167 {
+		t.Errorf("fica past cap (Medicare only): got %d, want 24167", line.FICACents)
+	}
+	if line.EmployerCents != 24167 {
+		t.Errorf("employer past caps: got %d, want 24167", line.EmployerCents)
+	}
+}
+
 func TestMissingTaxRuleFails(t *testing.T) {
 	in := baseInput()
 	in.FedExpr = ""

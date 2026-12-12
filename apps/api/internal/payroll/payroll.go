@@ -101,6 +101,12 @@ type CalcInput struct {
 	AdjEmployer  int64
 	UnpaidDays   int // approved unpaid leave days inside the worked window
 
+	// YTDTaxableBeforeCents is taxable pay already paid this calendar year,
+	// before this period. Rules use it for year caps (e.g. Social Security
+	// wage base, FUTA wage base). Zero for the first run of the year. Old
+	// rules that ignore it keep working unchanged.
+	YTDTaxableBeforeCents int64
+
 	FedExpr   string
 	FicaExpr  string
 	FutaExpr  string
@@ -209,6 +215,24 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				in.HasTime = true
 				in.RegularHoursHundredths = parseHundredths(regH, 0)
 				in.OvertimeHoursHundredths = parseHundredths(otH, 0)
+			}
+			// Year-to-date taxable pay before this period, for rules with
+			// year caps. Voided and reversed originals are excluded;
+			// correction runs carry negated lines and count negative.
+			qerr = tx.QueryRow(ctx, `
+				select coalesce(sum(prl.gross_cents - prl.pretax_cents),0)
+				from pay_run_lines prl join pay_runs pr on pr.id=prl.pay_run_id
+				where prl.tenant_id=$1 and prl.employee_id=$2
+				  and pr.tenant_id=$1 and pr.id <> $4::uuid
+				  and pr.period_start >= date_trunc('year', $3::date)::date
+				  and pr.period_start < $3::date
+				  and pr.status in ('calculated','pending_approval','approved','posted','paid')`,
+				tenantID, e.id, ps, runID).Scan(&in.YTDTaxableBeforeCents)
+			if qerr != nil {
+				return qerr
+			}
+			if in.YTDTaxableBeforeCents < 0 {
+				in.YTDTaxableBeforeCents = 0
 			}
 			// Approved unpaid leave days inside the worked window.
 			qerr = tx.QueryRow(ctx, `
@@ -445,6 +469,12 @@ func calcLine(in CalcInput) (LineView, error) {
 		"gross_cents":        float64(taxable),
 		"taxable_cents":      float64(taxable),
 		"pay_periods":        float64(periods),
+		// Year-to-date taxable pay before this period (and after it).
+		// Year-cap rules: max(min(ytd_before+gross,cap)-ytd_before,0)*rate.
+		"ytd_gross_cents":    float64(in.YTDTaxableBeforeCents),
+		"ytd_taxable_cents":  float64(in.YTDTaxableBeforeCents),
+		"ytd_before_cents":   float64(in.YTDTaxableBeforeCents),
+		"ytd_after_cents":    float64(in.YTDTaxableBeforeCents + taxable),
 	}
 	if in.FedExpr == "" {
 		return LineView{}, fmt.Errorf("federal tax rule is not installed; install a tax pack first")
@@ -502,6 +532,8 @@ func calcLine(in CalcInput) (LineView, error) {
 		"adj_deduction_cents":     in.AdjDeduction,
 		"adj_employer_cents":      in.AdjEmployer,
 		"taxable_cents":           taxable,
+		"ytd_before_cents":        in.YTDTaxableBeforeCents,
+		"ytd_after_cents":         in.YTDTaxableBeforeCents + taxable,
 		"base_pay_cents":          base,
 	}
 	return line, nil

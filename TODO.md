@@ -100,6 +100,11 @@ with zero code change and zero deploy, and the rule test passes.
       posted → paid (record) / voided. Lock after posting.
 - [x] Calculation engine: gross → pre-tax → tax (CEL rules) → post-tax →
       net; employer costs. Snapshot of rule versions per run. Integer cents.
+      Year-to-date (YTD) taxable pay feeds every tax rule as
+      `ytd_before_cents` / `ytd_after_cents`; year-cap rules (Social Security
+      wage base, FUTA wage base) charge only the part of pay left under the
+      cap. YTD sums prior runs in the calendar year (voided/reversed
+      originals excluded, corrections count negative), proven live.
 - [x] US tax data in the pack only: federal bands, Social Security wage base
       and rate, Medicare rate, FUTA. State withholding via tenant rules.
       No tax constant in Go code. Rates carry effective dates.
@@ -113,8 +118,9 @@ with zero code change and zero deploy, and the rule test passes.
 - [ ] UI: employees list/detail/create, pay cycles, pay runs, payslip view.
 - [x] Tests: golden payroll cases (full month, mid-period start, overtime,
       cap hit on Social Security), rounding, void/reverse, tenant isolation.
-      Golden Go tests in `payroll_test.go`; tenant-isolation DB test still open
-      (Phase B item). SS cap expression lives in `us_fica` pack rule.
+      Golden Go tests in `payroll_test.go` incl. `TestYearToDateCaps`
+      (straddle + past cap, FUTA 0 past base); pack rule tests cover the
+      same cases. Tenant-isolation DB test still open (Phase B item).
 
 Exit check: a real pay run calculates correct, rounded, tested numbers,
 posts a balanced journal, and emails payslips (or queues them in the outbox).

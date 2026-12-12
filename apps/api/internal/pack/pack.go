@@ -119,11 +119,16 @@ func DefaultUS2024() USPack {
 		FICA: FICARule{
 			SSRateBPS: 620, MedicareRateBPS: 145,
 			SSWageBaseCents: 16860000, // $168,600 (2024)
-			Expression:      "if(gross_cents > 16860000, 16860000, gross_cents) * 0.062 + gross_cents * 0.0145",
+						// Year-capped: Social Security applies only to taxable pay up to
+			// the wage base for the whole year. ytd_before_cents is taxable
+			// pay already paid this year. Medicare has no cap.
+			Expression: "max(min(ytd_before_cents+gross_cents,16860000)-ytd_before_cents,0)*0.062+gross_cents*0.0145",
 		},
 		FUTA: FUTARule{
 			RateBPS: 60, WageBaseCents: 700000, // 0.6% net on first $7,000 (2024)
-			Expression: "min(gross_cents, 700000) * 0.006",
+						// Year-capped the same way: only pay up to the $7,000 base,
+			// counting pay already made this year.
+			Expression: "max(min(ytd_before_cents+gross_cents,700000)-ytd_before_cents,0)*0.006",
 		},
 		PayslipTemplate: "default_payslip",
 	}
@@ -160,12 +165,20 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 		return err
 	}
 	if err := installRule(ctx, tx, tenantID, "us_fica", "fica", p.FICA.Expression, p.FICA, []map[string]any{
-		{"input": map[string]any{"gross_cents": 1000000, "ss_wage_base_cents": 16860000}, "expected": 76500},
+		{"input": map[string]any{"gross_cents": 1000000, "ytd_before_cents": 0}, "expected": 76500},
+		// Straddles the $168,600 cap: only $600 of this $1,000 is SS-taxable.
+		{"input": map[string]any{"gross_cents": 100000, "ytd_before_cents": 16800000}, "expected": 5170},
+		// Past the cap: Social Security 0, Medicare still applies.
+		{"input": map[string]any{"gross_cents": 100000, "ytd_before_cents": 17000000}, "expected": 1450},
 	}); err != nil {
 		return err
 	}
 	if err := installRule(ctx, tx, tenantID, "us_futa", "futa", p.FUTA.Expression, p.FUTA, []map[string]any{
-		{"input": map[string]any{"gross_cents": 1000000, "futa_wage_base_cents": 700000}, "expected": 4200},
+		{"input": map[string]any{"gross_cents": 1000000, "ytd_before_cents": 0}, "expected": 4200},
+		// Only $100 of wage base left this year.
+		{"input": map[string]any{"gross_cents": 100000, "ytd_before_cents": 690000}, "expected": 60},
+		// Base used up: no FUTA on later pay.
+		{"input": map[string]any{"gross_cents": 100000, "ytd_before_cents": 700000}, "expected": 0},
 	}); err != nil {
 		return err
 	}
