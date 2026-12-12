@@ -449,3 +449,21 @@ API_INTERNAL_URL=
 - Detectors: absence_pattern and late_pattern name the employee.
 - Regressions: agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean.
 - Not done: web screens for Phase 3 APIs. New-tenant leave type seeding at signup. Parity not claimed.
+
+## Phase 4 parity update (2026-12-12)
+
+- Migration 0017: pay groups, pension schemes and enrollments, employee loans, statutory leave kinds, equity events, pay line splits, accrual fields on runs, worker type and date of birth on employees.
+- Pay groups: a run pins one group. Workers match by pin first, else by entity, frequency, worker type (empty means any). Weekly hourly proof: 3 weekly runs pay only the floor worker, gross topped 56000 to 58000 each week (rule 725c per hour, topup mode).
+- Costing splits: assignment segments end the day before the next one starts. Jan split posts 241935 to OPS and 258065 to HR (prorate 15 of 31 days, remainder to last segment). Sums tie exact.
+- Pensions: schemes are data (bps, sacrifice flag). Manual sacrifice 5 percent prices 25000 pretax and 15000 employer. Auto-enrol runs inside calculate: age 30 enrolled, age 17 not, opted-out never re-enrolled. Pension file sums tie (SACRIFICE 25000/15000 count 1, AUTO same).
+- Contractor: withholding is one rule expression (10 percent of taxable). FICA, FUTA, employer go to zero. Contractor totals report 1600000 gross, 160000 withholding, 1440000 net for Jan to Apr.
+- Tax-free pay: excluded from taxable wage AND from employer FICA base AND from YTD taxable. Year-to-date now sums the stored taxable amount from each line breakdown, so year caps count only taxable pay (Feb employer tax-free line exact after this fix).
+- Loans: fixed 10000 per month on 25000 principal recovers 10000, 10000, 5000; balance endpoint exact 0. Recovery caps by balance and by room above protected pay.
+- Benefit waiting: 31-day waiting from Jan 1 pays zero in January, exact 5000 from February.
+- Equity: vest 100000 on Jan 15 taxed at rule 22 percent = 22000 in other, January only; consumed flag set; event consumed once.
+- Accrual: accrue posts the same legs at the accrual date; posting reverses it first (reversal carries the accrual date), so month-end accrual then pay leaves gross once. Trial balance April total 17794000 exact.
+- Trial balance fixed: reversed originals and their mirrors both count, so pairs net to zero instead of leaving phantom entries. General ledger got the same status fix.
+- Reports: payroll cost by snapshot codes, tax remittance ties to tax export, garnishment remittance, contractor totals, new hires (10), pension file. Payslip PDF for the worker's own line carries exact net 398195.
+- Proof: factory arch10 565 passed 0 failed. Regressions: agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37, arch9 255/0, arch0 222/0. Vet clean.
+- Not proven: multi-entity per-worker country tax rules inside one tenant (Phase 7), Gambia payroll (Phase 7; a statutory kind row stored as data is not Gambia proof), multi-currency report blending stays open, weekly group periods use caller-supplied dates. Web screens for Phase 4 are Phase 8. Parity not claimed.
+

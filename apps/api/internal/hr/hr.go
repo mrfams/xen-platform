@@ -41,6 +41,9 @@ type EmployeeView struct {
 	ProjectID    string         `json:"project_id,omitempty"`
 	PositionID   string         `json:"position_id,omitempty"`
 	ManagerID    string         `json:"manager_id,omitempty"`
+	WorkerType   string         `json:"worker_type,omitempty"`
+	DateOfBirth  string         `json:"date_of_birth,omitempty"`
+	PayGroupID   string         `json:"pay_group_id,omitempty"`
 	Status       string         `json:"status"`
 	StartDate    string         `json:"start_date"`
 	EndDate      string         `json:"end_date,omitempty"`
@@ -78,6 +81,9 @@ type CreateEmployeeInput struct {
 	ProjectID      string         `json:"project_id"`
 	PositionID     string         `json:"position_id"`
 	ManagerID      string         `json:"manager_id"`
+	WorkerType     string         `json:"worker_type"`
+	DateOfBirth    string         `json:"date_of_birth,omitempty"`
+	PayGroupID     string         `json:"pay_group_id,omitempty"`
 	Status         string         `json:"status"`
 	StartDate      string         `json:"start_date"` // YYYY-MM-DD
 	CustomFields   map[string]any `json:"custom_fields"`
@@ -120,15 +126,16 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 			return err
 		}
 		qerr := tx.QueryRow(ctx, `
-			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, cost_center_id, project_id, position_id)
-			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12,nullif($13,'')::uuid,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid)
-			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID).Scan(&out.ID)
+			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, cost_center_id, project_id, position_id, worker_type, date_of_birth, pay_group_id)
+			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12,nullif($13,'')::uuid,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid,$17,nullif($18,'')::date,nullif($19,'')::uuid)
+			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.WorkerType, in.DateOfBirth, in.PayGroupID).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
 		out.FirstName, out.LastName, out.Email, out.Phone, out.JobTitle, out.EmployeeNumber = in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber
 		out.DepartmentID, out.ManagerID = in.DepartmentID, in.ManagerID
 		out.LegalEntityID, out.CostCenterID, out.ProjectID, out.PositionID = in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID
+		out.WorkerType, out.DateOfBirth, out.PayGroupID = in.WorkerType, in.DateOfBirth, in.PayGroupID
 		out.Status, out.StartDate = in.Status, in.StartDate
 		out.CustomFields = in.CustomFields
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.create", "employee", out.ID, nil,

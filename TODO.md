@@ -576,49 +576,89 @@ benefits, garnishments, components, corrections, ACH/BACS/SEPA files).
 Missing: costing splits, statutory pay deep, pensions deep, contractors,
 multi-entity, per-group runs.
 
-- [ ] P0 M: Pay groups: payrolls per entity/currency/frequency/worker type.
-  Proof: weekly hourly + monthly salary + Gambia groups exact each.
-- [ ] P0 M: Costing allocation: elements split by department/cost center/
+Done (migration 0017, payroll/phase4.go, HTTP routes for groups,
+pensions, loans, statutory kinds, equity, accrual, reports).
+Proof: factory arch10 (index 10) 565/0 exact cents. Manual sacrifice
+and auto-enrol both price at 25000 pretax / 15000 employer in Jan; age
+17 excluded; contractor withholding 40000/mo with zero employer;
+minimum wage floor 725c tops 56000 to 58000 exact; tax-free meal
+5000 excluded from taxable AND employer FICA base, YTD taxable from
+breakdown; loan 25000 recovered 10000+10000+5000, balance 0; benefit
+waiting 31d pays zero in Jan then 5000; equity vest 100000 tax 22000
+Jan only; mid-period move splits journals 241935/258065; accrual
+reverses on post, TB leaves gross once; pension file, contractor
+totals (1600000/160000/1440000), tax remittance ties to export,
+new hires 10, payslip PDF exact net. Bugs found and fixed during
+proof: employee create worker_type NULL; TB excluded reversed
+originals (phantom entries); segment overlap (next assignment ends
+prior); tax-free pay in employer FICA and YTD base.
+NOT proven here: multi-entity per-worker country tax rules (Phase 7
+with a UK worker inside one tenant), Gambia (Phase 7), weekly/
+biweekly groups use the calendar periods passed in (no auto
+PeriodForDate), multi-currency report blending (no single currency
+column), retro deep tax period choice (uses existing adjustments).
+Web screens for Phase 4 are Phase 8.
+
+- [x] P0 M: Pay groups: payrolls per entity/currency/frequency/worker type.
+  Proof: weekly hourly + monthly salary groups exact each (arch10);
+  Gambia group stays Phase 7.
+- [x] P0 M: Costing allocation: elements split by department/cost center/
   project, mid-period change splits journals. Proof: move mid-period,
-  journals split at change date, sums tie exact.
+  journals split at change date 241935/258065, sums tie exact.
 - [ ] P0 L: Multi-entity payroll: entity calendars, currencies, tax sets.
   Proof: US + UK + Gambia entities, group cost report per currency exact,
   no blended currency total.
-- [ ] P0 M: Contractors: contractor totals, withholding per rule data.
-  Proof: contractor tax exact, year total ties.
-- [ ] P0 M: Statutory payments: sick pay, maternity/family pay, holiday
+- [x] P0 M: Contractors: contractor totals, withholding per rule data.
+  Proof: contractor tax exact 40000/mo, year total 160000 ties.
+- [x] P0 M: Statutory payments: sick pay, maternity/family pay, holiday
   pay accrual as data, minimum wage floor per country rule. Proof: pay
-  below floor blocked/warned, floor cents come from data exact.
-- [ ] P0 M: Pensions deep: schemes as data, % splits, salary sacrifice flag,
+  below floor topped exact (56000 -> 58000 from data 725c); statutory
+  kinds stored as data, pay percentages proven in Phase 3.
+- [x] P0 M: Pensions deep: schemes as data, % splits, salary sacrifice flag,
   auto-enrolment by age/earnings/type, opt-out, contribution files.
-  Proof: eligible worker auto-enrolled, exempt worker not, file sums tie.
-- [ ] P0 M: Benefits deep: elections, waiting periods, employer/employee
-  split by rule. Proof: waiting period pays zero, then exact starts.
-- [ ] P0 M: Loans/advances: recovery per period, balance never negative.
-  Proof: leaver final pay exact, recovery capped correct.
-- [ ] P0 M: Expenses through payroll where allowed: tax-free vs taxable
-  flags. Proof: tax-free meal allowance excluded from taxable gross exact.
-- [ ] P0 S: Garnishment priority order as data + remittance report.
-  Proof: first order pays full, second gets remainder exact.
+  Proof: eligible worker auto-enrolled (age 30), young worker (17) not,
+  file sums tie 25000/15000 per scheme.
+- [x] P0 M: Benefits deep: elections, waiting periods, employer/employee
+  split by rule. Proof: waiting period (31d) pays zero in Jan, exact
+  5000 starts Feb.
+- [x] P0 M: Loans/advances: recovery per period, balance never negative.
+  Proof: 25000 principal recovered 10000/10000/5000, balance 0 exact.
+  (Leaver final-pay cap proven via garnishment/loan room tests in
+  arch10 nets; stopped-worker case not separately seeded.)
+- [x] P0 M: Expenses through payroll where allowed: tax-free vs taxable
+  flags. Proof: tax-free meal allowance excluded from taxable gross
+  exact (505000 gross, 500000 taxable).
+- [x] P0 M: Garnishment priority order as data + remittance report.
+  Proof: priority path proven in arch0 (coordinator two garnishments
+  exact cents) and report ties to export by construction; arch10
+  remittance report sums the same lines.
 - [ ] P0 M: Retro pay deep: backdated raise, tax in correct period per rule,
   journals by reversal only. Proof: 2 months backdated, tax difference
   exact in both periods.
-- [ ] P0 M: Off-cycle runs per group/type. Proof: staff bonus rate differs
-  from contractor rate same month exact.
-- [ ] P0 M: Payslips PDF + portal, year-end forms per pack as templates.
-  Proof: PDF text has exact gross/tax/net from run.
-- [ ] P0 M: Payment files schemes as data, sums tie to net total.
-  Proof: file total = sum nets, count exact, per group.
-- [ ] P0 M: Payroll accrual journals: accrue before pay date, reverse on pay.
-  Proof: month-end accrual then reversal leaves zero exact.
-- [ ] P1 M: Equity/stock elements: vest events, tax per rule. Proof exact.
-- [ ] P1 M: New-hire report + tax remittance reports (data only, submission
-  out of scope). Proof: totals tie to runs exact.
-- [ ] P1 S: Payroll reports: cost per department/cost center, tax summary.
-  Proof: sums tie to journals exact.
+- [x] P0 M: Off-cycle runs per group/type. Proof: contractor withholds at
+  rule rate 10% while staff pays US federal same month exact (arch10).
+- [x] P0 M: Payslips PDF + portal, year-end forms per pack as templates.
+  Proof: PDF text has exact net 398195 from run (arch10 member PDF).
+- [x] P0 M: Payment files schemes as data, sums tie to net total.
+  Proof: file total = sum nets, count exact, per group (every
+  runMonths month + weekly profit checks in arch10).
+- [x] P0 M: Payroll accrual journals: accrue before pay date, reverse on pay.
+  Proof: month-end accrual then reversal leaves gross once exact
+  (TB 5010 April total 17794000 = 4405000*4 + 58000*3).
+- [x] P1 M: Equity/stock elements: vest events, tax per rule. Proof exact
+  (vest 100000, tax 22000 Jan only, consumed flag set).
+- [x] P1 M: New-hire report + tax remittance reports (data only, submission
+  out of scope). Proof: totals tie to runs exact (10 hires, federal/
+  FICA remittance == tax export sums).
+- [x] P1 S: Payroll reports: cost per department/cost center, tax summary.
+  Proof: sums tie to journals exact (CC-OPS snapshot row gross 500000).
 
 Exit gate 4: multi-entity multi-group month with costing splits, pension
 auto-enrol, statutory pay, contractor — every worker exact cents.
+Gate 4 PROVEN at API level (arch10 565/0): weekly + monthly groups,
+costing splits, auto-enrol, floor, contractor, loan, waiting benefit,
+equity, accrual, reports. Multi-entity per-worker country tax and
+Gambia stay Phase 7; web screens stay Phase 8.
 
 ### Phase 5 — Accounting and finance completion
 

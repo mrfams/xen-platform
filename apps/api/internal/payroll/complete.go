@@ -81,6 +81,7 @@ type EnrollmentInput struct {
 	EmployerCents    int64  `json:"employer_cents"`
 	EmployerBPS      int64  `json:"employer_bps"`
 	AnnualCapCents   int64  `json:"annual_cap_cents"`
+	WaitingDays      int    `json:"waiting_days,omitempty"`
 	EffectiveFrom    string `json:"effective_from"`
 	EffectiveTo      string `json:"effective_to"`
 }
@@ -117,11 +118,11 @@ func (s *Service) CreateEnrollment(ctx context.Context, in EnrollmentInput) (Enr
 	var out EnrollmentView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into benefit_enrollments (tenant_id, employee_id, plan_id, calc_type, employee_cents, employee_bps, employer_cents, employer_bps, annual_cap_cents, effective_from, effective_to)
-			select $1,$2,p.id,$3,$4,$5,$6,$7,$8,$9::date,nullif($10,'')::date
+			insert into benefit_enrollments (tenant_id, employee_id, plan_id, calc_type, employee_cents, employee_bps, employer_cents, employer_bps, annual_cap_cents, waiting_days, effective_from, effective_to)
+			select $1,$2,p.id,$3,$4,$5,$6,$7,$8,$12,$9::date,nullif($10,'')::date
 			from benefit_plans p where p.tenant_id=$1 and p.code=$11
 			returning id`, httpx.TenantID(ctx), in.EmployeeID, in.CalcType, in.EmployeeCents, in.EmployeeBPS,
-			in.EmployerCents, in.EmployerBPS, in.AnnualCapCents, in.EffectiveFrom, in.EffectiveTo, in.PlanCode).Scan(&out.ID)
+			in.EmployerCents, in.EmployerBPS, in.AnnualCapCents, in.EffectiveFrom, in.EffectiveTo, in.PlanCode, in.WaitingDays).Scan(&out.ID)
 		if qerr != nil {
 			return httpx.BadRequest("benefit plan not found: " + in.PlanCode)
 		}
@@ -297,6 +298,7 @@ type ComponentCreateInput struct {
 	CalcType       string `json:"calc_type"` // fixed|pct_gross|pct_base
 	AmountCents    int64  `json:"amount_cents"`
 	PctBPS         int64  `json:"pct_bps"`
+	TaxFree        bool   `json:"tax_free,omitempty"`
 	EffectiveFrom  string `json:"effective_from"`
 	EffectiveTo    string `json:"effective_to"`
 	Note           string `json:"note"`
@@ -338,9 +340,9 @@ func (s *Service) CreateComponent(ctx context.Context, in ComponentCreateInput) 
 	var out ComponentView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into pay_components (tenant_id, employee_id, code, kind, calc_type, amount_cents, pct_bps, effective_from, effective_to, note)
-			values ($1,$2,$3,$4,$5,$6,$7,$8::date,nullif($9,'')::date,nullif($10,''))
-			returning id`, httpx.TenantID(ctx), in.EmployeeID, in.Code, in.Kind, in.CalcType, in.AmountCents, in.PctBPS, in.EffectiveFrom, in.EffectiveTo, in.Note).Scan(&out.ID)
+			insert into pay_components (tenant_id, employee_id, code, kind, calc_type, amount_cents, pct_bps, tax_free, effective_from, effective_to, note)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,nullif($10,'')::date,nullif($11,''))
+			returning id`, httpx.TenantID(ctx), in.EmployeeID, in.Code, in.Kind, in.CalcType, in.AmountCents, in.PctBPS, in.TaxFree, in.EffectiveFrom, in.EffectiveTo, in.Note).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}

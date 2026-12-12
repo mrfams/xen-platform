@@ -282,6 +282,7 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 			}
 		}
 		_, _ = tx.Exec(ctx, `update journals set status='reversed' where id=$1`, journalID)
+		_, _ = tx.Exec(ctx, `update journals set status='reversed' where id=$1`, revID)
 		return audit.Write(ctx, tx, tenantID, "journal.reverse", "journal", journalID, nil, map[string]any{"reversal_id": revID})
 	})
 	return revID, err
@@ -525,7 +526,7 @@ func (s *Service) TrialBalance(ctx context.Context, asOf string) ([]ReportRow, i
 			select a.code, a.name, a.type, coalesce(sum(jl.debit_cents),0), coalesce(sum(jl.credit_cents),0)
 			from accounts a
 			left join journal_lines jl on jl.account_id=a.id and jl.tenant_id=a.tenant_id
-				and jl.journal_id in (select id from journals where tenant_id=a.tenant_id and status='posted' and journal_date <= $2::date)
+				and jl.journal_id in (select id from journals where tenant_id=a.tenant_id and status in ('posted','reversed') and journal_date <= $2::date)
 			where a.tenant_id=$1
 			group by a.code, a.name, a.type order by a.code`, tenantID, asOf)
 		if err != nil {
@@ -560,7 +561,7 @@ func (s *Service) TrialBalanceFiltered(ctx context.Context, asOf, entityCode, co
 			select a.code, a.name, a.type, coalesce(sum(jl.debit_cents),0), coalesce(sum(jl.credit_cents),0)
 			from accounts a
 			left join journal_lines jl on jl.account_id=a.id and jl.tenant_id=a.tenant_id
-				and jl.journal_id in (select id from journals where tenant_id=a.tenant_id and status='posted' and journal_date <= $2::date)
+				and jl.journal_id in (select id from journals where tenant_id=a.tenant_id and status in ('posted','reversed') and journal_date <= $2::date)
 				and ($3='' or jl.entity_code=$3) and ($4='' or jl.cost_center_code=$4) and ($5='' or jl.project_code=$5)
 			where a.tenant_id=$1
 			group by a.code, a.name, a.type order by a.code`, tenantID, asOf, entityCode, costCenterCode, projectCode)
@@ -603,7 +604,7 @@ func (s *Service) IntercompanyElimination(ctx context.Context, date, entityCode,
 			join accounts a on a.id=jl.account_id
 			join journal_lines jl2 on jl2.journal_id=j.id and jl2.tenant_id=j.tenant_id
 			join accounts a2 on a2.id=jl2.account_id
-			where j.tenant_id=$1 and j.status='posted' and a.code=$2
+			where j.tenant_id=$1 and j.status in ('posted','reversed') and a.code=$2
 			  and jl.entity_code=$3 and jl.memo like '%intercompany%'
 			order by j.id, jl2.id`, tenantID, accountCode, entityCode)
 		if err != nil {

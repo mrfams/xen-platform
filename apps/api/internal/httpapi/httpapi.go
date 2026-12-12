@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"flow/api/internal/hr"
 	"flow/api/internal/httpx"
 	"flow/api/internal/meta"
+	"flow/api/internal/money"
 	"flow/api/internal/outbox"
 	"flow/api/internal/pack"
 	"flow/api/internal/payroll"
@@ -1203,12 +1205,13 @@ func (s *Server) pay(mux *http.ServeMux) {
 			PeriodEnd   string `json:"period_end"`
 			PayDate     string `json:"pay_date"`
 			RunType     string `json:"run_type"`
+			PayGroupID  string `json:"pay_group_id,omitempty"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		id, err := s.Payroll.CreateRun(r.Context(), in.Label, in.PeriodStart, in.PeriodEnd, in.PayDate, in.RunType)
+		id, err := s.Payroll.CreateRunForGroup(r.Context(), in.Label, in.PeriodStart, in.PeriodEnd, in.PayDate, in.PayGroupID, in.RunType)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -1337,16 +1340,45 @@ func (s *Server) pay(mux *http.ServeMux) {
 		}
 		groups := map[string]*grp{}
 		order := []string{}
-		for _, l := range run.Lines {
-			key := l.EntityID + "|" + l.CostCenterID + "|" + l.ProjectID
+		// Mid-period assignment splits: a line with split rows posts
+		// per-segment debit legs (Prorate by segment days, last segment
+		// takes the remainder so cents tie exact). Lines without splits
+		// use their snapshot group. Credit legs stay at run level.
+		splitsByLine, _ := s.Payroll.RunSplits(r.Context(), run.ID)
+		addGrp := func(entity, cc, proj string, gross, employer int64) {
+			key := entity + "|" + cc + "|" + proj
 			g, ok := groups[key]
 			if !ok {
-				g = &grp{entity: codeOf[l.EntityID], cc: codeOf[l.CostCenterID], proj: codeOf[l.ProjectID]}
+				g = &grp{entity: entity, cc: cc, proj: proj}
 				groups[key] = g
 				order = append(order, key)
 			}
-			g.gross += l.GrossCents
-			g.employer += l.EmployerCents
+			g.gross += gross
+			g.employer += employer
+		}
+		for _, l := range run.Lines {
+			segs := splitsByLine[l.ID]
+			if len(segs) == 0 {
+				addGrp(codeOf[l.EntityID], codeOf[l.CostCenterID], codeOf[l.ProjectID], l.GrossCents, l.EmployerCents)
+				continue
+			}
+			totalDays := 0
+			for _, sg := range segs {
+				totalDays += sg.Days
+			}
+			grossLeft, empLeft := l.GrossCents, l.EmployerCents
+			for i, sg := range segs {
+				var gAmt, eAmt int64
+				if i == len(segs)-1 {
+					gAmt, eAmt = grossLeft, empLeft
+				} else if totalDays > 0 {
+					gAmt = int64(money.Prorate(money.Cents(l.GrossCents), sg.Days, totalDays))
+					eAmt = int64(money.Prorate(money.Cents(l.EmployerCents), sg.Days, totalDays))
+					grossLeft -= gAmt
+					empLeft -= eAmt
+				}
+				addGrp(codeOf[sg.Entity], codeOf[sg.CC], codeOf[sg.Project], gAmt, eAmt)
+			}
 		}
 		lines := []accounting.JournalLineInput{}
 		for _, key := range order {
@@ -1368,6 +1400,16 @@ func (s *Server) pay(mux *http.ServeMux) {
 		}
 		if taxPayable != 0 {
 			lines = append(lines, mk(taxPayable, false, mapping["payroll_tax_payable"]))
+		}
+		// Accrual netting: an accrued run posts the reversal of its
+		// accrual journal first, so month-end accrual then pay leaves
+		// exactly one expense. The reversal carries the accrual date.
+		if accID, accDate, _ := s.Payroll.AccrualJournal(r.Context(), run.ID); accID != "" {
+			_ = accDate
+			if _, rerr := s.Acct.ReverseJournal(r.Context(), accID); rerr != nil {
+				httpx.WriteError(w, rerr)
+				return
+			}
 		}
 		jid, num, err := s.Acct.PostJournal(r.Context(), run.PayDate, "Payroll "+run.Label, "pay_run", run.ID, "payrun:"+run.ID+":"+run.PeriodStart, lines)
 		if err != nil {
@@ -1424,6 +1466,393 @@ func (s *Server) pay(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /v1/pay-runs/{id}/payslips", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Payroll.ListPayslips(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/pay-runs/{id}/accrue", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			AccrualDate string `json:"accrual_date"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		run, err := s.Payroll.GetRun(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if run.Status != "approved" && run.Status != "calculated" {
+			httpx.WriteError(w, httpx.Conflict("run must be calculated or approved before accrual"))
+			return
+		}
+		var totals map[string]int64 = map[string]int64{}
+		if b, ok := run.Totals.(map[string]any); ok {
+			for k, v := range b {
+				if f, ok := v.(float64); ok {
+					totals[k] = int64(f)
+				}
+			}
+		}
+		if len(totals) == 0 {
+			for _, l := range run.Lines {
+				totals["gross_cents"] += l.GrossCents
+				totals["employer_cost_cents"] += l.EmployerCents
+				totals["net_cents"] += l.NetCents
+			}
+		}
+		mapping, _ := s.Payroll.JournalMapping(r.Context())
+		debitsCents := totals["gross_cents"] + totals["employer_cost_cents"]
+		taxPayable := debitsCents - totals["net_cents"]
+		mk := func(amount int64, debit bool, code string) accounting.JournalLineInput {
+			l := accounting.JournalLineInput{AccountCode: code}
+			if debit {
+				l.DebitCents = amount
+			} else {
+				l.CreditCents = amount
+			}
+			return l
+		}
+		memo := "payroll accrual " + run.PeriodStart
+		codeOf := map[string]string{}
+		_ = s.tenant(r.Context(), func(tx pgx.Tx) error {
+			for _, q := range []string{
+				`select id::text, code from legal_entities where tenant_id=$1`,
+				`select id::text, code from cost_centers where tenant_id=$1`,
+				`select id::text, code from projects where tenant_id=$1`,
+			} {
+				rws, qerr := tx.Query(r.Context(), q, httpx.TenantID(r.Context()))
+				if qerr != nil {
+					return qerr
+				}
+				for rws.Next() {
+					var id, code string
+					if err := rws.Scan(&id, &code); err != nil {
+						rws.Close()
+						return err
+					}
+					codeOf[id] = code
+				}
+				err := rws.Err()
+				rws.Close()
+				if err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		type grp struct {
+			entity, cc, proj string
+			gross, employer int64
+		}
+		groups := map[string]*grp{}
+		order := []string{}
+		splitsByLine, _ := s.Payroll.RunSplits(r.Context(), run.ID)
+		addGrp := func(entity, cc, proj string, gross, employer int64) {
+			key := entity + "|" + cc + "|" + proj
+			g, ok := groups[key]
+			if !ok {
+				g = &grp{entity: entity, cc: cc, proj: proj}
+				groups[key] = g
+				order = append(order, key)
+			}
+			g.gross += gross
+			g.employer += employer
+		}
+		for _, l := range run.Lines {
+			segs := splitsByLine[l.ID]
+			if len(segs) == 0 {
+				addGrp(codeOf[l.EntityID], codeOf[l.CostCenterID], codeOf[l.ProjectID], l.GrossCents, l.EmployerCents)
+				continue
+			}
+			totalDays := 0
+			for _, sg := range segs {
+				totalDays += sg.Days
+			}
+			grossLeft, empLeft := l.GrossCents, l.EmployerCents
+			for i, sg := range segs {
+				var gAmt, eAmt int64
+				if i == len(segs)-1 {
+					gAmt, eAmt = grossLeft, empLeft
+				} else if totalDays > 0 {
+					gAmt = int64(money.Prorate(money.Cents(l.GrossCents), sg.Days, totalDays))
+					eAmt = int64(money.Prorate(money.Cents(l.EmployerCents), sg.Days, totalDays))
+					grossLeft -= gAmt
+					empLeft -= eAmt
+				}
+				addGrp(codeOf[sg.Entity], codeOf[sg.CC], codeOf[sg.Project], gAmt, eAmt)
+			}
+		}
+		lines := []accounting.JournalLineInput{}
+		for _, key := range order {
+			g := groups[key]
+			if g.gross != 0 {
+				dl := mk(g.gross, true, mapping["wages_expense"])
+				dl.EntityCode, dl.CostCenterCode, dl.ProjectCode, dl.Memo = g.entity, g.cc, g.proj, memo
+				lines = append(lines, dl)
+			}
+			if g.employer != 0 {
+				dl := mk(g.employer, true, mapping["employer_tax_expense"])
+				dl.EntityCode, dl.CostCenterCode, dl.ProjectCode, dl.Memo = g.entity, g.cc, g.proj, memo
+				lines = append(lines, dl)
+			}
+		}
+		if totals["net_cents"] != 0 {
+			lines = append(lines, mk(totals["net_cents"], false, mapping["wages_payable"]))
+		}
+		if taxPayable != 0 {
+			lines = append(lines, mk(taxPayable, false, mapping["payroll_tax_payable"]))
+		}
+		jid, num, err := s.Acct.PostJournal(r.Context(), in.AccrualDate, "Payroll accrual "+run.Label, "pay_run_accrual", run.ID, "payrun-accrual:"+run.ID, lines)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Payroll.RecordAccrual(r.Context(), run.ID, jid, in.AccrualDate); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"status": "accrued", "journal_id": jid, "journal_number": num, "accrual_date": in.AccrualDate})
+	})
+	mux.HandleFunc("POST /v1/pay-groups", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in payroll.PayGroupInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreatePayGroup(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/pay-groups", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListPayGroups(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/employees/{id}/pay-group", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in struct {
+			PayGroupID string `json:"pay_group_id"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Payroll.SetEmployeePayGroup(r.Context(), r.PathValue("id"), in.PayGroupID); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "updated"})
+	})
+	mux.HandleFunc("POST /v1/pension-schemes", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in payroll.PensionSchemeInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreatePensionScheme(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/pension-schemes", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListPensionSchemes(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/pension-enrollments", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in payroll.PensionEnrollmentInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreatePensionEnrollment(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/pension-enrollments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListPensionEnrollments(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/pension-enrollments/{id}/opt-out", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			OptOutDate string `json:"opt_out_date"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		err := s.Payroll.OptOutPension(r.Context(), r.PathValue("id"), in.OptOutDate)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "opted_out"})
+	})
+	mux.HandleFunc("POST /v1/employee-loans", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in payroll.LoanInputData
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreateLoan(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/employee-loans", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListLoans(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/employee-loans/{id}/balance", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.LoanBalance(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/statutory-leave-kinds", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in payroll.StatutoryKindInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreateStatutoryKind(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+	httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/statutory-leave-kinds", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListStatutoryKinds(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/equity-events", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in payroll.EquityEventInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Payroll.CreateEquityEvent(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/equity-events", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListEquityEvents(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/pay-runs/{id}/pension-file", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.PensionFileForRun(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/payroll-cost", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.PayrollCostReport(r.Context(), r.URL.Query().Get("entity_code"), r.URL.Query().Get("cost_center_code"), r.URL.Query().Get("project_code"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/tax-remittance", func(w http.ResponseWriter, r *http.Request) {
+		year, _ := strconv.Atoi(r.URL.Query().Get("year"))
+		out, err := s.Payroll.TaxRemittanceReport(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/garnishment-remittance", func(w http.ResponseWriter, r *http.Request) {
+		year, _ := strconv.Atoi(r.URL.Query().Get("year"))
+		out, err := s.Payroll.GarnishmentRemittanceReport(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/contractor-totals", func(w http.ResponseWriter, r *http.Request) {
+		year, _ := strconv.Atoi(r.URL.Query().Get("year"))
+		out, err := s.Payroll.ContractorTotalsReport(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/new-hires", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.NewHiresReport(r.Context(), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
