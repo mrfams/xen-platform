@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -94,22 +95,37 @@ func main() {
 	paySvc := &payroll.Service{Store: store, Rules: rulesSvc}
 	acctSvc := &accounting.Service{Store: store}
 
-	// Employees.
+	// Employees. Idempotent: reuse by email so a rerun never duplicates.
+	existing, _, listErr := hrSvc.ListEmployees(authCtx, "", 100, 0)
+	if listErr != nil {
+		logger.Error("list employees", "error", listErr)
+		os.Exit(1)
+	}
+	byEmail := map[string]hr.EmployeeView{}
+	for _, e := range existing {
+		byEmail[strings.ToLower(e.Email)] = e
+	}
 	ids := map[string]string{}
 	for _, e := range []hr.CreateEmployeeInput{
 		{FirstName: "Ada", LastName: "Lovelace", Email: "ada@demo.test", StartDate: "2024-01-01"},
 		{FirstName: "Alan", LastName: "Turing", Email: "alan@demo.test", StartDate: "2024-01-01"},
 	} {
-		emp, err := hrSvc.CreateEmployee(authCtx, e)
-		if err != nil {
-			logger.Error("employee", "error", err)
-			os.Exit(1)
+		emp, already := byEmail[strings.ToLower(e.Email)]
+		if !already {
+			var cerr error
+			emp, cerr = hrSvc.CreateEmployee(authCtx, e)
+			if cerr != nil {
+				logger.Error("employee", "error", cerr)
+				os.Exit(1)
+			}
 		}
 		ids[e.FirstName] = emp.ID
-		_ = hrSvc.CreateTerm(authCtx, hr.CreateTermInput{
-			EmployeeID: emp.ID, Kind: "salary", AmountCents: 6000000, // $60,000
-			PayFrequency: "monthly", EffectiveFrom: "2024-01-01",
-		})
+		if len(emp.Terms) == 0 {
+			_ = hrSvc.CreateTerm(authCtx, hr.CreateTermInput{
+				EmployeeID: emp.ID, Kind: "salary", AmountCents: 6000000, // $60,000
+				PayFrequency: "monthly", EffectiveFrom: "2024-01-01",
+			})
+		}
 		_ = hrSvc.SetBank(authCtx, emp.ID, e.FirstName+" "+e.LastName, "0210", "1234")
 	}
 

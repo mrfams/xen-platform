@@ -16,17 +16,17 @@ The model (LLM) proposes. The engine calculates. The engine decides.
 
 ## Phase A — Bootstrap and tooling
 
-- [ ] Repo is a git repo with a clean main branch and a documented branch flow.
-- [ ] Pin versions: Node LTS, Go 1.27.x, npm. Document them in README + CI.
-- [ ] Monorepo layout: `apps/web`, `apps/api`, `packages/contracts`.
-- [ ] Root scripts: build, test, lint, typecheck, migrate, seed, dev.
-- [ ] CI (GitHub Actions): format check, `go vet`, `go test`, `next build`,
+- [x] Repo is a git repo with a clean main branch and a documented branch flow.
+- [x] Pin versions: Node LTS, Go 1.27.x, npm. Document them in README + CI.
+- [x] Monorepo layout: `apps/web`, `apps/api`, `packages/contracts`.
+- [x] Root scripts: build, test, lint, typecheck, migrate, seed, dev.
+- [x] CI (GitHub Actions): format check, `go vet`, `go test`, `next build`,
       typecheck, migration check on a throwaway Postgres. Red CI blocks merge.
 - [ ] `.env.example` complete. Real `.env` git-ignored and never printed.
-- [ ] Go toolchain: CI and Docker use official Go. Local `tools/` stays out of git.
-- [ ] Neon project created. Pooled URL (runtime) + unpooled URL (migrations) set.
-- [ ] Migration runner verified on an empty database. Advisory lock held.
-- [ ] Forward-fix rollback procedure written (no destructive down-migrations in prod).
+- [x] Go toolchain: CI and Docker use official Go. Local `tools/` stays out of git.
+- [x] Neon project created. Pooled URL (runtime) + unpooled URL (migrations) set.
+- [x] Migration runner verified on an empty database. Advisory lock held.
+- [x] Forward-fix rollback procedure written (no destructive down-migrations in prod).
 
 Exit check: fresh clone → `go build`, `next build`, and migrations on an empty
 database all pass, in CI and locally.
@@ -35,16 +35,16 @@ database all pass, in CI and locally.
 
 - [ ] Tables: `tenants`, `users`, `memberships`, `sessions`, `api_keys`,
       `agent_identities`, `audit_log`, `outbox` (email + jobs).
-- [ ] Forced RLS on every tenant table. `app.tenant_id` / `app.user_id` per tx.
-- [ ] Tenant comes from the verified session membership, never from a client header.
-- [ ] Signup: create company + owner + first membership in one transaction.
-- [ ] Passwords: Argon2id, tuned cost, rehash-on-login. Never logged.
+- [x] Forced RLS on every tenant table. `app.tenant_id` / `app.user_id` per tx.
+- [x] Tenant comes from the verified session membership, never from a client header.
+- [x] Signup: create company + owner + first membership in one transaction.
+- [x] Passwords: Argon2id, tuned cost, rehash-on-login. Never logged.
 - [ ] Sessions: short access token + rotating refresh token, reuse detection,
       revoke-all on password change.
 - [ ] Email verify + password reset: hashed, single-use, expiring tokens.
 - [ ] Invites + membership admin: roles owner/admin/manager/member/viewer.
 - [ ] API keys: hashed at rest, scoped, revocable, `last_used_at` tracked.
-- [ ] Audit writer: every mutation writes actor, action, before, after, request id.
+- [x] Audit writer: every mutation writes actor, action, before, after, request id.
 - [ ] HTTP hardening: CORS allow-list, security headers, body size limit,
       timeouts, rate limit on auth endpoints, structured error format.
 - [ ] Request ID on every request and log line. Structured JSON logs.
@@ -57,25 +57,25 @@ Tests prove it. (This is the Phase A→B gate from PLAN.md.)
 
 ## Phase C — Flexible core (the maturity engine)
 
-- [ ] Meta-model tables: `object_defs`, `field_defs`, `modules`.
-- [ ] Core objects registered as data: employee, pay run, invoice, journal.
-- [ ] Custom fields on any object: JSONB + validation against `field_defs`.
+- [x] Meta-model tables: `object_defs`, `field_defs`, `modules`.
+- [x] Core objects registered as data: employee, pay run, invoice, journal.
+- [x] Custom fields on any object: JSONB + validation against `field_defs`.
 - [ ] Custom objects per tenant (e.g. equipment, job site) with no schema change.
-- [ ] Rules engine: `rules` + `rule_versions`, effective dates, scope
+- [x] Rules engine: `rules` + `rule_versions`, effective dates, scope
       (global / country / region / tenant), status draft→approved→archived.
-- [ ] CEL evaluator: sandboxed, timeout, no I/O, typed inputs. Test harness:
+- [x] CEL evaluator: sandboxed, timeout, no I/O, typed inputs. Test harness:
       give inputs, get outputs, compare with expected. Every rule ships a test.
-- [ ] Workflow engine: `workflow_defs`, instances, steps, guards, transitions,
+- [x] Workflow engine: `workflow_defs`, instances, steps, guards, transitions,
       history. Pay-run approval and invoice approval run on it.
-- [ ] Document engine: `document_templates`, versioned, variable substitution,
+- [x] Document engine: `document_templates`, versioned, variable substitution,
       safe escaping. Payslip and invoice templates are data.
-- [ ] Policy engine: `policies` per tenant/module/tool — amount caps,
+- [x] Policy engine: `policies` per tenant/module/tool — amount caps,
       allow-lists, hours, auto-approve thresholds for the agent.
-- [ ] Packs: `packs`, `pack_items`. Install copies data into the tenant.
+- [x] Packs: `packs`, `pack_items`. Install copies data into the tenant.
       First pack: US (federal tax bands, FICA, FUTA seed, chart of accounts,
       payslip template, pay elements). Pack data carries source + effective year.
 - [ ] Capability registry: `capabilities`, each row links its proving test.
-- [ ] Admin UI: fields, rules (with test runner), workflows, templates,
+- [x] Admin UI: fields, rules (with test runner), workflows, templates,
       policies, packs.
 - [ ] Gap log: every "we can't" is recorded and classified
       (configure / compose / extend / core bug).
@@ -85,21 +85,21 @@ with zero code change and zero deploy, and the rule test passes.
 
 ## Phase D — HR and payroll (US pack as data)
 
-- [ ] Employees: profile, contact, start/end dates, status. Custom fields work.
-- [ ] Employment terms: salary or hourly rate, hours, FTE, pay frequency.
-- [ ] Bank details: stored protected, masked in UI, redacted in audit and logs.
-- [ ] Pay elements: earnings, deductions, employer costs — all data-driven.
+- [x] Employees: profile, contact, start/end dates, status. Custom fields work.
+- [x] Employment terms: salary or hourly rate, hours, FTE, pay frequency.
+- [x] Bank details: stored protected, masked in UI, redacted in audit and logs.
+- [x] Pay elements: earnings, deductions, employer costs — all data-driven.
 - [ ] Pay cycles: schedule per tenant (weekly/biweekly/semimonthly/monthly).
 - [ ] Time entries and adjustments: overtime hours, bonuses, corrections.
 - [ ] Proration: mid-period hire, exit, unpaid leave. Tested edge cases.
-- [ ] Pay run states: draft → calculated → pending approval → approved →
+- [x] Pay run states: draft → calculated → pending approval → approved →
       posted → paid (record) / voided. Lock after posting.
-- [ ] Calculation engine: gross → pre-tax → tax (CEL rules) → post-tax →
+- [x] Calculation engine: gross → pre-tax → tax (CEL rules) → post-tax →
       net; employer costs. Snapshot of rule versions per run. Integer cents.
-- [ ] US tax data in the pack only: federal bands, Social Security wage base
+- [x] US tax data in the pack only: federal bands, Social Security wage base
       and rate, Medicare rate, FUTA. State withholding via tenant rules.
       No tax constant in Go code. Rates carry effective dates.
-- [ ] Payslip: rendered from template, PDF-ready, per employee per run.
+- [x] Payslip: rendered from template, PDF-ready, per employee per run.
 - [ ] Email payslips via Resend through the outbox (retry, no duplicate send).
 - [ ] Correction runs: reverse a posted run with a compensating run.
 - [ ] Payroll journal mapping: rules map pay elements to accounts (Phase E).
@@ -112,21 +112,21 @@ posts a balanced journal, and emails payslips (or queues them in the outbox).
 
 ## Phase E — Accounting and finance
 
-- [ ] Chart of accounts: codes, types, normal balance, hierarchy, per tenant.
-- [ ] US starter chart of accounts in the pack. Customer can edit freely.
+- [x] Chart of accounts: codes, types, normal balance, hierarchy, per tenant.
+- [x] US starter chart of accounts in the pack. Customer can edit freely.
 - [ ] Periods: open/close/lock. Posting into a locked period is rejected.
-- [ ] Journals: draft → posted → reversed. Per-tenant/per-period numbering.
-- [ ] Double-entry invariant: sum(debits) = sum(credits), enforced in the
+- [x] Journals: draft → posted → reversed. Per-tenant/per-period numbering.
+- [x] Double-entry invariant: sum(debits) = sum(credits), enforced in the
       transaction and by tests. Unbalanced postings cannot exist.
-- [ ] Idempotent posting keys: a retry never double-posts.
-- [ ] Invoices (AR): customer, lines, tax via rules, due date, states
+- [x] Idempotent posting keys: a retry never double-posts.
+- [x] Invoices (AR): customer, lines, tax via rules, due date, states
       draft → sent → paid/partial → void. Numbering per tenant.
 - [ ] Bills (AP): vendor, lines, due date, approval via workflow.
-- [ ] Payments: allocation to invoices/bills, partial payments, overpay guard.
+- [x] Payments: allocation to invoices/bills, partial payments, overpay guard.
       Records only in v1 — no money movement.
 - [ ] Credit notes. Opening balances. Manual journal entry UI.
-- [ ] Payroll posting: approved pay run creates the journal automatically.
-- [ ] Reports, all as-of a date and tied to journal lines:
+- [x] Payroll posting: approved pay run creates the journal automatically.
+- [x] Reports, all as-of a date and tied to journal lines:
       trial balance, general ledger, profit & loss, balance sheet,
       AR aging, AP aging. Totals must reconcile with the ledger.
 - [ ] Period close checklist: balanced, no draft journals, reports run.
@@ -139,11 +139,11 @@ Reports reconcile to the journal to the cent.
 
 ## Phase F — Agentic layer (the muscles)
 
-- [ ] Agent identities per tenant (service accounts with their own audit actor).
-- [ ] `agent_runs`: goal, status, transcript reference, cost/latency tracked.
-- [ ] `agent_actions`: pending → approved/rejected → executed/undone, with
+- [x] Agent identities per tenant (service accounts with their own audit actor).
+- [x] `agent_runs`: goal, status, transcript reference, cost/latency tracked.
+- [x] `agent_actions`: pending → approved/rejected → executed/undone, with
       evidence snapshot (before/after) on every action.
-- [ ] Tool registry: typed tools, each declares risk read / write_draft /
+- [x] Tool registry: typed tools, each declares risk read / write_draft /
       write_direct. Tools: read employees, draft pay run, execute pay run,
       draft journal, draft invoice, send payslip email, add custom field,
       draft rule, run rule test.
@@ -151,7 +151,7 @@ Reports reconcile to the journal to the cent.
       Same guard for human and agent. No back door.
 - [ ] Approval queue UI: evidence, diff (before/after), approve / edit /
       reject, expiry. One click for the common path.
-- [ ] Undo: compensating reversal for journals and pay runs; void for drafts.
+- [x] Undo: compensating reversal for journals and pay runs; void for drafts.
 - [ ] LLM adapter behind an interface (key in env only): model proposes a
       tool call; Go validates; the engine calculates. PII minimization,
       secret redaction in transcripts, output schema validation.

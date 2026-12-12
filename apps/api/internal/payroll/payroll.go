@@ -222,40 +222,41 @@ func calcLine(kind string, amount int64, hoursStr, fteStr, freq, startDate, ps, 
 	gross = money.Prorate(gross, worked, periodDays)
 
 	annualGross := int64(gross) * int64(payPeriodsPerYear(freq))
-	// Federal: prefer the pack expression; it references annual_gross_cents.
-	// When the pack expression is a named function, compute via bands instead.
-	federal := federalTaxCents(annualGross, payPeriodsPerYear(freq))
-	if fedExpr != "" && !strings.Contains(fedExpr, "federal_tax(") {
-		v, err := rulcalc.EvalCents(fedExpr, rulcalc.Input{
-			"annual_gross_cents": float64(annualGross),
-			"gross_cents":        float64(gross),
-			"pay_periods":        float64(payPeriodsPerYear(freq)),
-		})
-		if err == nil {
-			federal = v
-		}
+	// Federal tax comes only from the tenant rule (pack data). No tax band
+	// lives in Go code. A missing or broken rule stops the run with a clear
+	// error, so a tenant can never silently calculate with wrong numbers.
+	if fedExpr == "" {
+		return LineView{}, fmt.Errorf("federal tax rule is not installed; install a tax pack first")
 	}
-	// FICA via rule expression when present.
-	fica := int64(money.Percent(gross, 620)) + int64(money.Percent(gross, 145))
-	if ficaExpr != "" {
-		v, err := rulcalc.EvalCents(ficaExpr, rulcalc.Input{
-			"gross_cents":        float64(gross),
-			"ss_wage_base_cents": float64(16860000),
-		})
-		if err == nil {
-			fica = v
-		}
+	federal, err := rulcalc.EvalCents(fedExpr, rulcalc.Input{
+		"annual_gross_cents": float64(annualGross),
+		"gross_cents":        float64(gross),
+		"pay_periods":        float64(payPeriodsPerYear(freq)),
+	})
+	if err != nil {
+		return LineView{}, fmt.Errorf("federal tax rule failed: %w", err)
 	}
-	// Employer FUTA (only first $7,000 wages) via rule expression.
+	// FICA likewise comes only from the tenant rule.
+	if ficaExpr == "" {
+		return LineView{}, fmt.Errorf("FICA rule is not installed; install a tax pack first")
+	}
+	fica, err := rulcalc.EvalCents(ficaExpr, rulcalc.Input{
+		"gross_cents": float64(gross),
+	})
+	if err != nil {
+		return LineView{}, fmt.Errorf("FICA rule failed: %w", err)
+	}
+	// Employer FUTA via rule expression when present; a tenant with no FUTA
+	// rule simply has no federal unemployment cost.
 	futa := int64(0)
 	if futaExpr != "" {
-		v, err := rulcalc.EvalCents(futaExpr, rulcalc.Input{
-			"gross_cents":          float64(gross),
-			"futa_wage_base_cents": float64(700000),
+		v, ferr := rulcalc.EvalCents(futaExpr, rulcalc.Input{
+			"gross_cents": float64(gross),
 		})
-		if err == nil {
-			futa = v
+		if ferr != nil {
+			return LineView{}, fmt.Errorf("FUTA rule failed: %w", ferr)
 		}
+		futa = v
 	}
 	// State tax defaults to 0 until a tenant state rule exists. Rules are data:
 	// a state rule named us_state_tax, if approved, overrides this.
@@ -272,30 +273,6 @@ func calcLine(kind string, amount int64, hoursStr, fteStr, freq, startDate, ps, 
 		StateCents: state, FICACents: fica, OtherCents: other,
 		EmployerCents: employer, NetCents: net,
 	}, nil
-}
-
-// federalTaxCents applies 2024 single-filer bands (seed data mirrored from the
-// pack) to annual taxable income, then divides by periods. Tenant pack rules
-// override this when they carry a numeric expression.
-func federalTaxCents(annualGross int64, periods int) int64 {
-	if periods <= 0 {
-		periods = 12
-	}
-	taxable := annualGross - 1460000 // 2024 single standard deduction (pack data)
-	if taxable <= 0 {
-		return 0
-	}
-	bands := []money.TaxBand{
-		{UpToCents: 1160000, RateBPS: 1000},
-		{UpToCents: 4715000, RateBPS: 1200},
-		{UpToCents: 10052500, RateBPS: 2200},
-		{UpToCents: 19195000, RateBPS: 2400},
-		{UpToCents: 24372500, RateBPS: 3200},
-		{UpToCents: 38390000, RateBPS: 3500},
-		{UpToCents: -1, RateBPS: 3700},
-	}
-	annual := money.BracketTax(money.Cents(taxable), bands)
-	return int64(annual) / int64(periods)
 }
 
 func payPeriodsPerYear(freq string) int {

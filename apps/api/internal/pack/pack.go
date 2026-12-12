@@ -98,17 +98,32 @@ func DefaultUS2024() USPack {
 		},
 		Federal: TaxRule{
 			StandardDeductionCents: 1460000, // $14,600 (2024 single)
-			PayPeriodsPerYear:      12,
-			Expression:             "federal_tax(annual_gross_cents, pay_periods)",
+			Bands: []struct {
+				UpToCents int64 `json:"up_to_cents"`
+				RateBPS   int64 `json:"rate_bps"`
+			}{
+				{UpToCents: 1160000, RateBPS: 1000},
+				{UpToCents: 4715000, RateBPS: 1200},
+				{UpToCents: 10052500, RateBPS: 2200},
+				{UpToCents: 19195000, RateBPS: 2400},
+				{UpToCents: 24372500, RateBPS: 3200},
+				{UpToCents: 38390000, RateBPS: 3500},
+				{UpToCents: -1, RateBPS: 3700},
+			},
+			PayPeriodsPerYear: 12,
+			// Nested-band expression in the allow-list evaluator (if/max only).
+			// Returns the per-period amount: annual bracket tax / pay_periods.
+			// Cumulative bases: 116000, 542600, 1716850, 3911050, 5567850, 10473975.
+			Expression: "if(max(annual_gross_cents-1460000,0)<=1160000,max(annual_gross_cents-1460000,0)*0.1,if(max(annual_gross_cents-1460000,0)<=4715000,116000+(max(annual_gross_cents-1460000,0)-1160000)*0.12,if(max(annual_gross_cents-1460000,0)<=10052500,542600+(max(annual_gross_cents-1460000,0)-4715000)*0.22,if(max(annual_gross_cents-1460000,0)<=19195000,1716850+(max(annual_gross_cents-1460000,0)-10052500)*0.24,if(max(annual_gross_cents-1460000,0)<=24372500,3911050+(max(annual_gross_cents-1460000,0)-19195000)*0.32,if(max(annual_gross_cents-1460000,0)<=38390000,5567850+(max(annual_gross_cents-1460000,0)-24372500)*0.35,10473975+(max(annual_gross_cents-1460000,0)-38390000)*0.37))))))/pay_periods",
 		},
 		FICA: FICARule{
 			SSRateBPS: 620, MedicareRateBPS: 145,
 			SSWageBaseCents: 16860000, // $168,600 (2024)
-			Expression:      "if(gross_cents > ss_wage_base_cents, ss_wage_base_cents, gross_cents) * 0.062 + gross_cents * 0.0145",
+			Expression:      "if(gross_cents > 16860000, 16860000, gross_cents) * 0.062 + gross_cents * 0.0145",
 		},
 		FUTA: FUTARule{
 			RateBPS: 60, WageBaseCents: 700000, // 0.6% net on first $7,000 (2024)
-			Expression: "min(gross_cents, futa_wage_base_cents) * 0.006",
+			Expression: "min(gross_cents, 700000) * 0.006",
 		},
 		PayslipTemplate: "default_payslip",
 	}
@@ -138,7 +153,9 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 	}
 	// Rules: federal, fica, futa — each with a test case.
 	if err := installRule(ctx, tx, tenantID, "us_federal_tax", "federal_income_tax", p.Federal.Expression, p.Federal, []map[string]any{
-		{"input": map[string]any{"annual_gross_cents": 5000000, "pay_periods": 12}, "expected": 401600},
+		{"input": map[string]any{"annual_gross_cents": 5000000, "pay_periods": 12}, "expected": 33467},
+		{"input": map[string]any{"annual_gross_cents": 600000, "pay_periods": 12}, "expected": 0},
+		{"input": map[string]any{"annual_gross_cents": 50000000, "pay_periods": 12}, "expected": 1185790},
 	}); err != nil {
 		return err
 	}
@@ -190,19 +207,26 @@ func installRule(ctx context.Context, tx pgx.Tx, tenantID, code, module, expr st
 	testsJSON, _ := json.Marshal(tests)
 	var ruleID string
 	err := tx.QueryRow(ctx, `
-		insert into rules (code, scope, tenant_id, country, module, status)
-		values ($1,'country',$2,'US',$3,'approved')
-		on conflict (tenant_id, code, scope, country, region)
-		do update set status='approved'
-		returning id`, code, tenantID, module).Scan(&ruleID)
+		select id from rules
+		where coalesce(tenant_id::text,'')=coalesce($2::text,'') and code=$1 and scope='country'
+		  and coalesce(country,'')='US' and coalesce(region,'')=''`, code, tenantID).Scan(&ruleID)
+	if err == pgx.ErrNoRows {
+		err = tx.QueryRow(ctx, `
+			insert into rules (code, scope, tenant_id, country, module, status)
+			values ($1,'country',$2,'US',$3,'approved')
+			returning id`, code, tenantID, module).Scan(&ruleID)
+	}
 	if err != nil {
+		return fmt.Errorf("rule %s: %w", code, err)
+	}
+	if _, err := tx.Exec(ctx, `update rules set status='approved', module=$2 where id=$1`, ruleID, module); err != nil {
 		return fmt.Errorf("rule %s: %w", code, err)
 	}
 	var versionID string
 	err = tx.QueryRow(ctx, `
 		insert into rule_versions (tenant_id, rule_id, version, expression, params, test_cases, effective_from, source)
 		values ($1,$2,1,$3,$4,$5,date '2024-01-01',$6)
-		on conflict (rule_id, version) do update set expression=excluded.expression
+		on conflict (rule_id, version) do update set expression=excluded.expression, params=excluded.params, test_cases=excluded.test_cases
 		returning id`, tenantID, ruleID, expr, paramsJSON, testsJSON, "IRS 2024").Scan(&versionID)
 	if err != nil {
 		return fmt.Errorf("rule version %s: %w", code, err)

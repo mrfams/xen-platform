@@ -176,7 +176,7 @@ func (s *Service) ActiveExpression(ctx context.Context, tx pgx.Tx, code string) 
 		select rv.id, rv.expression, rv.params from rules r
 		join rule_versions rv on rv.id = r.active_version_id
 		where r.code=$1 and r.status='approved' and (r.tenant_id=$2 or r.tenant_id is null)
-		order by (r.tenant_id is null) asc limit 1`, code, tenantID)
+		order by (r.tenant_id is null) asc, rv.version desc, rv.created_at desc limit 1`, code, tenantID)
 	if err := row.Scan(&verID, &expr, &params); err != nil {
 		return "", nil, "", fmt.Errorf("rule %s not found", code)
 	}
