@@ -14,7 +14,10 @@ import (
 )
 
 // Service operates on agent runs/actions.
-type Service struct{ Store *db.Store }
+type Service struct {
+	Store *db.Store
+	LLM   *LLMClient // nil or disabled = detector-only mode
+}
 
 func (s *Service) tenant(ctx context.Context, fn func(pgx.Tx) error) error {
 	return s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), fn)
@@ -45,6 +48,11 @@ var Registry = []Tool{
 	{Key: "payroll.file_draft", Risk: "read"},
 	{Key: "employee.profile_draft", Risk: "write_draft"},
 	{Key: "payroll.execute_run", Risk: "write_direct"}, // still policy-gated; default policy keeps it draft
+	{Key: "memory.read", Risk: "read"},
+	{Key: "memory.write", Risk: "write_draft"},
+	{Key: "knowledge.search", Risk: "read"},
+	{Key: "knowledge.write", Risk: "write_draft"},
+	{Key: "gap.log", Risk: "write_draft"},
 	{Key: "journal.draft", Risk: "write_draft"},
 	{Key: "invoice.draft", Risk: "write_draft"},
 	{Key: "email.send_payslip", Risk: "write_draft"},
@@ -224,6 +232,64 @@ func (s *Service) MarkUndone(ctx context.Context, actionID string) error {
 		}
 		return audit.Write(ctx, tx, tenantID, "agent.action.undone", "agent_action", actionID, nil, nil)
 	})
+}
+
+// GetAction returns one action with its payload as generic maps.
+func (s *Service) GetAction(ctx context.Context, id string) (ActionView, error) {
+	tenantID := httpx.TenantID(ctx)
+	var out ActionView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var p, e []byte
+		qerr := tx.QueryRow(ctx, `
+			select id, tool_key, risk, status, payload, evidence, coalesce(result_ref,''), created_at::text
+			from agent_actions where tenant_id=$1 and id=$2`, tenantID, id).Scan(
+			&out.ID, &out.ToolKey, &out.Risk, &out.Status, &p, &e, &out.ResultRef, &out.CreatedAt)
+		if qerr != nil {
+			return httpx.NotFound("action not found")
+		}
+		out.Payload = json.RawMessage(p)
+		out.Evidence = json.RawMessage(e)
+		return nil
+	})
+	return out, err
+}
+
+// SetResultRef records where an executed action landed.
+func (s *Service) SetResultRef(ctx context.Context, id, ref string) error {
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update agent_actions set result_ref=$3 where id=$1 and tenant_id=$2`, id, httpx.TenantID(ctx), ref)
+		return err
+	})
+}
+
+// RunDetectorsAll merges the base detectors with the extra checks.
+func (s *Service) RunDetectorsAll(ctx context.Context) ([]Finding, error) {
+	base, err := s.RunDetectors(ctx)
+	if err != nil {
+		return nil, err
+	}
+	extra, err := s.RunDetectorsExtra(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := append([]Finding{}, base...)
+	for _, f := range extra {
+		f := f
+		seen := false
+		for _, b := range out {
+			if b.Kind == f.Kind && b.Entity == f.Entity {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			out = append(out, f)
+		}
+	}
+	if out == nil {
+		out = []Finding{}
+	}
+	return out, nil
 }
 
 // StartRun opens a run row.

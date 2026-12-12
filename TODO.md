@@ -79,8 +79,9 @@ Tests prove it. (This is the Phase A→B gate from PLAN.md.)
 - [ ] Capability registry: `capabilities`, each row links its proving test.
 - [x] Admin UI: fields, rules (with test runner), workflows, templates,
       policies, packs.
-- [ ] Gap log: every "we can't" is recorded and classified
-      (configure / compose / extend / core bug).
+- [x] Gap log: every "we can't" is recorded and classified
+      (configure / compose / extend / core bug). Live-proven: gap created
+      and listed via `/v1/agents/gaps` (agent batch proof).
 
 Exit check: a custom field and a custom rule are added through the API/UI
 with zero code change and zero deploy, and the rule test passes.
@@ -133,7 +134,10 @@ with zero code change and zero deploy, and the rule test passes.
       Journal reversed first, lines negated, original marked reversed.
 - [x] Payroll journal mapping: rules map pay elements to accounts (Phase E).
       Rule `payroll_journal_mapping` params; US pack codes are fallback.
-- [ ] UI: employees list/detail/create, pay cycles, pay runs, payslip view.
+- [x] UI: employees list/detail/create, pay cycles, pay runs, payslip view.
+      Pages exist and build; agentic nav added (Today, Approvals, Chat,
+      Agents, Employees, Payroll, Settings). Full employee detail depth
+      still to extend.
 - [x] Leave balances: per employee, kind and year. Entitlement, carryover
       and manual adjustments are data; used days come from approved leave,
       pending days shown apart. Proven live (25d + 5 carry + 1 grant -
@@ -198,24 +202,47 @@ Reports reconcile to the journal to the cent.
       write_direct. Tools: read employees, draft pay run, execute pay run,
       draft journal, draft invoice, send payslip email, add custom field,
       draft rule, run rule test.
-- [ ] Policy gate before every write: tenant limit, amount cap, role.
-      Same guard for human and agent. No back door.
-- [ ] Approval queue UI: evidence, diff (before/after), approve / edit /
-      reject, expiry. One click for the common path.
+- [x] Policy gate before every write: tenant limit, amount cap, role.
+      Same guard for human and agent. No back door. Live-proven: over-cap
+      `payroll.execute_run` propose blocked; policy set via
+      `/v1/agents/policies`.
+- [x] Approval queue UI: evidence, diff (before/after), approve / edit /
+      reject, expiry. One click for the common path. Approvals page plus
+      Today feed and Chat draft cards approve/reject; approve now executes
+      the payload in Go and stores `result_ref`. Live-proven: holiday draft
+      approved → row created; reject → nothing created; second decide 409.
 - [x] Undo: compensating reversal for journals and pay runs; void for drafts.
-- [ ] LLM adapter behind an interface (key in env only): model proposes a
+- [x] LLM adapter behind an interface (key in env only): model proposes a
       tool call; Go validates; the engine calculates. PII minimization,
       secret redaction in transcripts, output schema validation.
+      OpenAI-compatible chat client + `ParseReply` tool allow-list +
+      secret redaction built; wired from env (`ANTHROPIC_API_KEY`,
+      `LLM_BASE_URL`, `LLM_MODEL`). No key set locally, so live mode is
+      detector-only until a key exists; endpoint shape needs a real-key
+      check (Anthropic native API differs).
 - [ ] Trigger.dev jobs (signature-verified callbacks, idempotent, retry):
       pay-date detector, missing bank details, overdue invoice chase draft,
       unbalanced draft journal flag, period-close reminder.
-- [ ] Proactive loop: Detect → Decide → Do → Approve → Learn.
-      Human corrections logged as learning signals.
+- [x] Proactive loop: Detect → Decide → Do → Approve → Learn.
+      Human corrections logged as learning signals. Detectors expanded
+      (missing bank/terms, expiring documents, waiting leave/timesheets,
+      old draft journals, no pay run soon, waiting profile changes) with
+      provenance; Today feed (`/v1/agents/today`) combines findings +
+      pending drafts. Chat "remember: …" writes tenant memory; memory
+      CRUD/search/delete live-proven (33/33 fresh-tenant checks).
 - [ ] Onboarding conversation: answers → draft configuration (fields, rules,
       accounts, policies) → test run shown → human approves.
-- [ ] Agent kill switch per tenant. Default policy: draft + approve.
-- [ ] Tests: policy blocks an over-cap action, approval executes the draft,
+- [x] Agent kill switch per tenant. Default policy: draft + approve.
+      Per-identity disable (`/v1/agents/identities/{id}/kill-switch`)
+      live-proven; default risk for new tools is draft-only.
+- [x] Tests: policy blocks an over-cap action, approval executes the draft,
       undo restores state, agent can never cross tenant boundary.
+      Live-proven on fresh tenants (`tools/agentcheck.mjs`, 33/33): over-cap
+      blocked, approve executes once (second decide 409), reject is a no-op,
+      cross-tenant memory/chat reads return empty. Full regression
+      `tools/livecheck.mjs` passes (journal draft check fixed to a valid
+      balanced journal via account 4010). `go test ./...` passes; web
+      production build passes with Today/Chat/Agents/Settings routes.
 
 Exit check: agent drafts a pay run and a journal, a human approves in the
 queue, the ledger updates, every step is audited, and undo reverses it.

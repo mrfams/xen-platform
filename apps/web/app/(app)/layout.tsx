@@ -6,12 +6,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { clearSession, token } from "../../lib/api";
 
 const NAV = [
-  ["/dashboard", "Dashboard"],
+  ["/today", "Today"],
+  ["/approvals", "Approvals"],
+  ["/chat", "Chat"],
+  ["/agents", "Agents"],
   ["/employees", "Employees"],
   ["/payroll", "Payroll"],
   ["/accounting", "Accounting"],
   ["/reports", "Reports"],
-  ["/approvals", "Approvals"],
+  ["/settings", "Settings"],
   ["/flex", "Rules & fields"],
 ] as const;
 

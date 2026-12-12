@@ -64,7 +64,36 @@ export const api = {
   createBill: (b: unknown) => request("/v1/bills", { method: "POST", body: JSON.stringify(b) }),
   recordPayment: (b: unknown) => request("/v1/payments", { method: "POST", body: JSON.stringify(b) }),
   capabilities: () => request<any[]>("/v1/capabilities"),
+  today: () => request<any>("/v1/agents/today"),
+  detectorsAll: () => request<any[]>("/v1/agents/detectors"),
+  agentRuns: () => request<any[]>("/v1/agents/runs"),
+  tools: () => request<any[]>("/v1/agents/tools"),
+  policies: () => request<any[]>("/v1/agents/policies"),
+  setPolicy: (b: unknown) => request("/v1/agents/policies", { method: "POST", body: JSON.stringify(b) }),
+  identities: () => request<any[]>("/v1/agents/identities"),
+  killSwitch: (id: string, enabled: boolean) =>
+    request(`/v1/agents/identities/${id}/kill-switch`, { method: "POST", body: JSON.stringify({ enabled }) }),
+  memories: () => request<any[]>("/v1/agents/memories"),
+  createMemory: (b: unknown) => request("/v1/agents/memories", { method: "POST", body: JSON.stringify(b) }),
+  deleteMemory: (id: string) => request(`/v1/agents/memories/${id}`, { method: "DELETE" }),
+  knowledge: () => request<any[]>("/v1/agents/knowledge"),
+  createKnowledge: (b: unknown) => request("/v1/agents/knowledge", { method: "POST", body: JSON.stringify(b) }),
+  deleteKnowledge: (id: string) => request(`/v1/agents/knowledge/${id}`, { method: "DELETE" }),
+  gaps: () => request<any[]>("/v1/agents/gaps"),
+  logGap: (b: unknown) => request("/v1/agents/gaps", { method: "POST", body: JSON.stringify(b) }),
+  conversations: () => request<any[]>("/v1/agents/conversations"),
+  createConversation: (title?: string) =>
+    request("/v1/agents/conversations", { method: "POST", body: JSON.stringify({ title: title ?? "New conversation" }) }),
+  messages: (id: string) => request<any[]>(`/v1/agents/conversations/${id}/messages`),
+  sendMessage: (id: string, text: string) =>
+    request<any>(`/v1/agents/conversations/${id}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
 };
+
+export function money(cents: number): string {
+  const sign = cents < 0 ? "-" : "";
+  const a = Math.abs(Math.round(cents));
+  return `${sign}${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")}`;
+}
 
 export function saveSession(out: AuthOut) {
   localStorage.setItem("flow_token", out.token);

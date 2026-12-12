@@ -32,6 +32,12 @@ func (s *Store) Migrate(ctx context.Context, fsys fs.FS, dir string) error {
 		)`); err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
+	// Older databases may hold an older shape of this table.
+	if _, err := conn.Exec(ctx, `
+		alter table schema_migrations add column if not exists version text;
+		alter table schema_migrations add column if not exists applied_at timestamptz not null default now()`); err != nil {
+		return fmt.Errorf("create schema_migrations: %w", err)
+	}
 
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {

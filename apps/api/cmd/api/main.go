@@ -56,13 +56,15 @@ func main() {
 	svc := &app.Service{Store: store, Cfg: cfg}
 	metaSvc := &meta.Service{Store: store}
 	rulesSvc := &rules.Service{Store: store}
+	// LLM adapter: env key only. Empty key = detector-only mode.
+	llm := &agents.LLMClient{APIKey: cfg.AnthropicAPIKey, BaseURL: cfg.LLMBaseURL, Model: cfg.LLMModel, Timeout: time.Duration(cfg.LLMTimeoutSeconds) * time.Second}
 	srv := &httpapi.Server{
 		Store: store, App: svc,
 		HR:      &hr.Service{Store: store, Meta: metaSvc},
 		Payroll: &payroll.Service{Store: store, Rules: rulesSvc},
 		Acct:    &accounting.Service{Store: store},
 		Rules:   rulesSvc, Meta: metaSvc,
-		Agents: &agents.Service{Store: store},
+		Agents: &agents.Service{Store: store, LLM: llm},
 		Resend: cfg.ResendAPIKey, From: cfg.EmailFrom,
 	}
 

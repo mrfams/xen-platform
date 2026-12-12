@@ -1426,11 +1426,40 @@ func (s *Server) agent(mux *http.ServeMux) {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.Agents.Decide(r.Context(), r.PathValue("id"), in.Approve); err != nil {
+		// Read the draft first. On approve, run the real tool. The action
+		// is marked executed only after the tool succeeds, so a failed
+		// effect never looks done and a reject never runs anything.
+		act, err := s.Agents.GetAction(r.Context(), r.PathValue("id"))
+		if err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+		if act.Status != "pending" {
+			httpx.WriteError(w, httpx.Conflict("action not pending"))
+			return
+		}
+		result := "rejected"
+		if in.Approve {
+			exec := &agents.Executor{Agents: s.Agents, HR: s.HR, Payroll: s.Payroll, Acct: s.Acct, Rules: s.Rules, Meta: s.Meta}
+			ref, xerr := exec.Execute(r.Context(), act.ToolKey, act.Payload)
+			if xerr != nil {
+				httpx.WriteError(w, xerr)
+				return
+			}
+			if err := s.Agents.Decide(r.Context(), act.ID, true); err != nil {
+				httpx.WriteError(w, err)
+				return
+			}
+			_ = s.Agents.SetResultRef(r.Context(), act.ID, ref)
+			result = "executed"
+			httpx.WriteJSON(w, 200, map[string]any{"status": result, "result_ref": ref})
+			return
+		}
+		if err := s.Agents.Decide(r.Context(), act.ID, false); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": result})
 	})
 	mux.HandleFunc("POST /v1/agents/identities", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -1463,7 +1492,7 @@ func (s *Server) agent(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /v1/agents/detectors", func(w http.ResponseWriter, r *http.Request) {
-		out, err := s.Agents.RunDetectors(r.Context())
+		out, err := s.Agents.RunDetectorsAll(r.Context())
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -1477,6 +1506,207 @@ func (s *Server) agent(mux *http.ServeMux) {
 			return
 		}
 		httpx.WriteJSON(w, 200, agents.OnboardDraft(in))
+	})
+	mux.HandleFunc("GET /v1/agents/runs", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListRuns(r.Context(), 50)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/agents/identities", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListIdentities(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/agents/today", func(w http.ResponseWriter, r *http.Request) {
+		findings, err := s.Agents.RunDetectorsAll(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		limit, offset := httpx.ParsePagination(r)
+		pending, err := s.Agents.ListPending(r.Context(), limit, offset)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		items := make([]map[string]any, 0, len(findings))
+		for _, f := range findings {
+			items = append(items, map[string]any{
+				"kind": f.Kind, "detail": f.Detail, "entity": f.Entity,
+				"provenance": agents.Provenance(f.Kind),
+			})
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"findings": items, "pending": pending})
+	})
+	mux.HandleFunc("GET /v1/agents/policies", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListPolicies(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/policies", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ToolKey      string `json:"tool_key"`
+			Risk         string `json:"risk"`
+			AmountCap    *int64 `json:"amount_cap_cents"`
+			Enabled      bool   `json:"enabled"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Agents.SetPolicy(r.Context(), in.ToolKey, in.Risk, in.AmountCap, in.Enabled); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/agents/memories", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListMemories(r.Context(), r.URL.Query().Get("user_id"), 100)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/memories", func(w http.ResponseWriter, r *http.Request) {
+		var in agents.Memory
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Agents.CreateMemory(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/agents/memories/search", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.SearchMemories(r.Context(), r.URL.Query().Get("q"), 20)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("DELETE /v1/agents/memories/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Agents.DeleteMemory(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "deleted"})
+	})
+	mux.HandleFunc("GET /v1/agents/knowledge", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListKnowledge(r.Context(), 100)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/knowledge", func(w http.ResponseWriter, r *http.Request) {
+		var in agents.KnowledgeDoc
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Agents.CreateKnowledge(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/agents/knowledge/search", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.SearchKnowledge(r.Context(), r.URL.Query().Get("q"), 10)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("DELETE /v1/agents/knowledge/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Agents.DeleteKnowledge(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "deleted"})
+	})
+	mux.HandleFunc("GET /v1/agents/gaps", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListGaps(r.Context(), 100)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/gaps", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Capability string `json:"capability"`
+			Detail     string `json:"detail"`
+			Kind       string `json:"kind"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Agents.LogGap(r.Context(), in.Capability, in.Detail, in.Kind); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "logged"})
+	})
+	mux.HandleFunc("POST /v1/agents/conversations", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Title string `json:"title"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		out, err := s.Agents.CreateConversation(r.Context(), in.Title)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/agents/conversations", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListConversations(r.Context(), 50)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/agents/conversations/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Agents.ListMessages(r.Context(), r.PathValue("id"), 200)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/agents/conversations/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Text string `json:"text"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		msg, actions, err := s.Agents.SendMessage(r.Context(), r.PathValue("id"), in.Text)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]any{"message": msg, "actions": actions})
 	})
 }
 
