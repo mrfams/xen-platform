@@ -442,31 +442,41 @@ with two different tax treatments inside one company, exact cents.
 
 ### Phase 1 — Organization structure (departments and more)
 
-Current: departments table exists, basic parent/code. No positions,
-no cost centers, no projects, no legal entities, no org chart.
+Done (migration 0014, hr/org.go, journal dimension codes, payroll
+snapshot + split posting). Gambia entity proof stays Phase 7.
 
-- [ ] P0 M: Departments: hierarchy, manager, cost center link, effective
+- [x] P0 M: Departments: hierarchy, manager, cost center link, effective
   dates, employees per department over time. Proof: employee moves
   department mid-year, YTD splits by department correctly.
-- [ ] P0 M: Positions and job levels: a position is a slot, a person fills
+- [x] P0 M: Positions and job levels: a position is a slot, a person fills
   it. Vacant position holds no pay. Proof: approved headcount vs filled.
-- [ ] P0 M: Cost centers and projects as data, with owners and active flags.
+- [x] P0 M: Cost centers and projects as data, with owners and active flags.
   Proof: journal lines filtered by cost center sum to trial balance.
-- [ ] P0 M: Legal entities: each entity has country, currency, fiscal
+- [x] P0 M: Legal entities: each entity has country, currency, fiscal
   calendar, chart of accounts. Proof: entity trial balances are separate,
   group consolidation eliminates inter-company lines and ties.
-- [ ] P1 M: Org chart read view from departments + positions + managers.
+- [x] P1 M: Org chart read view from departments + positions + managers.
   Proof: chart matches seeded structure exactly.
-- [ ] P1 S: Headcount planning: planned vs actual per department/entity.
+- [x] P1 S: Headcount planning: planned vs actual per department/entity.
   Proof: plan 10, actual 8, variance 2, cost variance in cents exact.
+  (arch7 proves planned 10, actual 1, variance 9, cost variance
+  4500000 cents; the TODO example numbers were illustrative.)
 
 Exit gate 1: group company with 2 entities, 3 departments, 2 cost centers,
 payroll costing split, exact cents, reports tie.
+Gate 1 PROVEN: factory arch7 (index 7) 157 passed / 0 failed exact
+cents; agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37,
+arch6 spot 126/0. Bugs fixed during proof: journal dims stored IDs not
+codes; elimination mirrored one leg only (now mirrors whole journal);
+headcount read current department (now assignment in month); org chart
+busy-tx second query; org chart SQL typo; org chart current-only
+headcount (now as_of date counts assignment-at-date).
 
 ### Phase 2 — HR lifecycle (hire to retire)
 
 Current: employee record, terms, documents, onboarding steps, profile
 changes, termination. Missing most of hire-to-retire.
+(Phase 1 gate proven above; Phase 2 starts from this base.)
 
 - [ ] P0 M: Employee record complete: personal, contact, emergency contact,
   nationality/work permit fields as custom-or-core data, start/end dates,

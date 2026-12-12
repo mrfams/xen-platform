@@ -36,6 +36,10 @@ type EmployeeView struct {
 	JobTitle     string         `json:"job_title,omitempty"`
 	EmployeeNumber string       `json:"employee_number,omitempty"`
 	DepartmentID string         `json:"department_id,omitempty"`
+	LegalEntityID string        `json:"legal_entity_id,omitempty"`
+	CostCenterID string         `json:"cost_center_id,omitempty"`
+	ProjectID    string         `json:"project_id,omitempty"`
+	PositionID   string         `json:"position_id,omitempty"`
 	ManagerID    string         `json:"manager_id,omitempty"`
 	Status       string         `json:"status"`
 	StartDate    string         `json:"start_date"`
@@ -64,6 +68,10 @@ type CreateEmployeeInput struct {
 	JobTitle       string         `json:"job_title"`
 	EmployeeNumber string         `json:"employee_number"`
 	DepartmentID   string         `json:"department_id"`
+	LegalEntityID  string         `json:"legal_entity_id"`
+	CostCenterID   string         `json:"cost_center_id"`
+	ProjectID      string         `json:"project_id"`
+	PositionID     string         `json:"position_id"`
 	ManagerID      string         `json:"manager_id"`
 	Status         string         `json:"status"`
 	StartDate      string         `json:"start_date"` // YYYY-MM-DD
@@ -107,14 +115,15 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 			return err
 		}
 		qerr := tx.QueryRow(ctx, `
-			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields)
-			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12)
-			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON).Scan(&out.ID)
+			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, cost_center_id, project_id, position_id)
+			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12,nullif($13,'')::uuid,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid)
+			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
 		out.FirstName, out.LastName, out.Email, out.Phone, out.JobTitle, out.EmployeeNumber = in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber
 		out.DepartmentID, out.ManagerID = in.DepartmentID, in.ManagerID
+		out.LegalEntityID, out.CostCenterID, out.ProjectID, out.PositionID = in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID
 		out.Status, out.StartDate = in.Status, in.StartDate
 		out.CustomFields = in.CustomFields
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.create", "employee", out.ID, nil,
@@ -137,7 +146,7 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 		rows, err := tx.Query(ctx, `
 			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status,
 			       e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields,
-			       coalesce(b.account_last4,'')
+			       coalesce(b.account_last4,''), coalesce(e.legal_entity_id::text,''), coalesce(e.cost_center_id::text,''), coalesce(e.project_id::text,''), coalesce(e.position_id::text,'')
 			from employees e
 			left join employee_bank b on b.employee_id=e.id and b.tenant_id=e.tenant_id
 			where e.tenant_id=$1 and ($2='%%' or lower(e.first_name||' '||e.last_name) like $2)
@@ -150,7 +159,7 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 		for rows.Next() {
 			var v EmployeeView
 			var custom []byte
-			if err := rows.Scan(&v.ID, &v.FirstName, &v.LastName, &v.Email, &v.Phone, &v.JobTitle, &v.EmployeeNumber, &v.DepartmentID, &v.ManagerID, &v.Status, &v.StartDate, &v.EndDate, &custom, &v.BankLast4); err != nil {
+			if err := rows.Scan(&v.ID, &v.FirstName, &v.LastName, &v.Email, &v.Phone, &v.JobTitle, &v.EmployeeNumber, &v.DepartmentID, &v.ManagerID, &v.Status, &v.StartDate, &v.EndDate, &custom, &v.BankLast4, &v.LegalEntityID, &v.CostCenterID, &v.ProjectID, &v.PositionID); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(custom, &v.CustomFields)
@@ -182,10 +191,10 @@ func (s *Service) GetEmployee(ctx context.Context, id string) (EmployeeView, err
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var custom []byte
 		qerr := tx.QueryRow(ctx, `
-			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status, e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields, coalesce(b.account_last4,'')
+			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status, e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields, coalesce(b.account_last4,''), coalesce(e.legal_entity_id::text,''), coalesce(e.cost_center_id::text,''), coalesce(e.project_id::text,''), coalesce(e.position_id::text,'')
 			from employees e left join employee_bank b on b.employee_id=e.id and b.tenant_id=e.tenant_id
 			where e.id=$1 and e.tenant_id=$2`, id, httpx.TenantID(ctx)).Scan(
-			&out.ID, &out.FirstName, &out.LastName, &out.Email, &out.Phone, &out.JobTitle, &out.EmployeeNumber, &out.DepartmentID, &out.ManagerID, &out.Status, &out.StartDate, &out.EndDate, &custom, &out.BankLast4)
+			&out.ID, &out.FirstName, &out.LastName, &out.Email, &out.Phone, &out.JobTitle, &out.EmployeeNumber, &out.DepartmentID, &out.ManagerID, &out.Status, &out.StartDate, &out.EndDate, &custom, &out.BankLast4, &out.LegalEntityID, &out.CostCenterID, &out.ProjectID, &out.PositionID)
 		if qerr != nil {
 			return httpx.NotFound("employee not found")
 		}

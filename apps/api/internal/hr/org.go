@@ -1,0 +1,671 @@
+package hr
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"flow/api/internal/audit"
+	"flow/api/internal/httpx"
+)
+
+// Phase 1 organization structure. All codes are data owned by the tenant.
+// A position is a slot. A vacant slot holds no pay: payroll pays employees,
+// never positions. Assignments are dated facts used for cost splits.
+// Employee current columns mirror the latest assignment for fast reads.
+
+type EntityInput struct {
+	Code                   string `json:"code"`
+	Name                   string `json:"name"`
+	Country                string `json:"country"`
+	Currency               string `json:"currency"`
+	FiscalYearStartMonth   int    `json:"fiscal_year_start_month"`
+	ParentID               string `json:"parent_id"`
+	EliminationAccountCode string `json:"elimination_account_code"`
+}
+
+type EntityView struct {
+	ID                     string `json:"id"`
+	Code                   string `json:"code"`
+	Name                   string `json:"name"`
+	Country                string `json:"country"`
+	Currency               string `json:"currency"`
+	FiscalYearStartMonth   int    `json:"fiscal_year_start_month"`
+	ParentID               string `json:"parent_id,omitempty"`
+	EliminationAccountCode string `json:"elimination_account_code"`
+	Active                 bool   `json:"active"`
+}
+
+func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView, error) {
+	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Name) == "" {
+		return EntityView{}, httpx.BadRequest("code and name required")
+	}
+	if in.FiscalYearStartMonth == 0 {
+		in.FiscalYearStartMonth = 1
+	}
+	var out EntityView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into legal_entities (tenant_id, code, name, country, currency, fiscal_year_start_month, parent_id, elimination_account_code)
+			values ($1,$2,$3,$4,$5,$6,nullif($7,'')::uuid,$8)
+			on conflict (tenant_id, code) do update set name=excluded.name, country=excluded.country,
+			  currency=excluded.currency, fiscal_year_start_month=excluded.fiscal_year_start_month
+			returning id`, httpx.TenantID(ctx), in.Code, in.Name, in.Country, in.Currency,
+			in.FiscalYearStartMonth, in.ParentID, in.EliminationAccountCode).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = EntityView{ID: out.ID, Code: in.Code, Name: in.Name, Country: in.Country, Currency: in.Currency,
+			FiscalYearStartMonth: in.FiscalYearStartMonth, ParentID: in.ParentID,
+			EliminationAccountCode: in.EliminationAccountCode, Active: true}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "entity.create", "legal_entity", out.ID, nil,
+			map[string]any{"code": in.Code, "country": in.Country})
+	})
+	return out, err
+}
+
+func (s *Service) ListEntities(ctx context.Context) ([]EntityView, error) {
+	out := []EntityView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, code, name, country, currency, fiscal_year_start_month,
+			  coalesce(parent_id::text,''), elimination_account_code, active
+			from legal_entities where tenant_id=$1 order by code`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v EntityView
+			if err := rows.Scan(&v.ID, &v.Code, &v.Name, &v.Country, &v.Currency,
+				&v.FiscalYearStartMonth, &v.ParentID, &v.EliminationAccountCode, &v.Active); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type CostCenterInput struct {
+	Code          string `json:"code"`
+	Name          string `json:"name"`
+	OwnerID       string `json:"owner_employee_id"`
+	DepartmentID  string `json:"department_id"`
+	Active        *bool  `json:"active"`
+}
+
+type CostCenterView struct {
+	ID           string `json:"id"`
+	Code         string `json:"code"`
+	Name         string `json:"name"`
+	OwnerID      string `json:"owner_employee_id,omitempty"`
+	DepartmentID string `json:"department_id,omitempty"`
+	Active       bool   `json:"active"`
+}
+
+func (s *Service) UpsertCostCenter(ctx context.Context, in CostCenterInput) (CostCenterView, error) {
+	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Name) == "" {
+		return CostCenterView{}, httpx.BadRequest("code and name required")
+	}
+	active := true
+	if in.Active != nil {
+		active = *in.Active
+	}
+	var out CostCenterView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into cost_centers (tenant_id, code, name, owner_employee_id, department_id, active)
+			values ($1,$2,$3,nullif($4,'')::uuid,nullif($5,'')::uuid,$6)
+			on conflict (tenant_id, code) do update set name=excluded.name,
+			  owner_employee_id=excluded.owner_employee_id, department_id=excluded.department_id, active=excluded.active
+			returning id`, httpx.TenantID(ctx), in.Code, in.Name, in.OwnerID, in.DepartmentID, active).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = CostCenterView{ID: out.ID, Code: in.Code, Name: in.Name, OwnerID: in.OwnerID,
+			DepartmentID: in.DepartmentID, Active: active}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "cost_center.upsert", "cost_center", out.ID, nil,
+			map[string]any{"code": in.Code})
+	})
+	return out, err
+}
+
+func (s *Service) ListCostCenters(ctx context.Context) ([]CostCenterView, error) {
+	out := []CostCenterView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, code, name, coalesce(owner_employee_id::text,''),
+			  coalesce(department_id::text,''), active
+			from cost_centers where tenant_id=$1 order by code`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v CostCenterView
+			if err := rows.Scan(&v.ID, &v.Code, &v.Name, &v.OwnerID, &v.DepartmentID, &v.Active); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type ProjectInput struct {
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	OwnerID string `json:"owner_employee_id"`
+	Active  *bool  `json:"active"`
+}
+
+type ProjectView struct {
+	ID      string `json:"id"`
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	OwnerID string `json:"owner_employee_id,omitempty"`
+	Active  bool   `json:"active"`
+}
+
+func (s *Service) UpsertProject(ctx context.Context, in ProjectInput) (ProjectView, error) {
+	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Name) == "" {
+		return ProjectView{}, httpx.BadRequest("code and name required")
+	}
+	active := true
+	if in.Active != nil {
+		active = *in.Active
+	}
+	var out ProjectView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into projects (tenant_id, code, name, owner_employee_id, active)
+			values ($1,$2,$3,nullif($4,'')::uuid,$5)
+			on conflict (tenant_id, code) do update set name=excluded.name,
+			  owner_employee_id=excluded.owner_employee_id, active=excluded.active
+			returning id`, httpx.TenantID(ctx), in.Code, in.Name, in.OwnerID, active).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = ProjectView{ID: out.ID, Code: in.Code, Name: in.Name, OwnerID: in.OwnerID, Active: active}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "project.upsert", "project", out.ID, nil,
+			map[string]any{"code": in.Code})
+	})
+	return out, err
+}
+
+func (s *Service) ListProjects(ctx context.Context) ([]ProjectView, error) {
+	out := []ProjectView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, code, name, coalesce(owner_employee_id::text,''), active
+			from projects where tenant_id=$1 order by code`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v ProjectView
+			if err := rows.Scan(&v.ID, &v.Code, &v.Name, &v.OwnerID, &v.Active); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type PositionInput struct {
+	Code         string `json:"code"`
+	Title        string `json:"title"`
+	DepartmentID string `json:"department_id"`
+	EntityID     string `json:"entity_id"`
+	JobLevel     string `json:"job_level"`
+	FTE          string `json:"fte"`
+	EmployeeID   string `json:"employee_id"`
+	Active       *bool  `json:"active"`
+}
+
+type PositionView struct {
+	ID           string `json:"id"`
+	Code         string `json:"code"`
+	Title        string `json:"title"`
+	DepartmentID string `json:"department_id,omitempty"`
+	EntityID     string `json:"entity_id,omitempty"`
+	JobLevel     string `json:"job_level"`
+	FTE          string `json:"fte"`
+	EmployeeID   string `json:"employee_id,omitempty"`
+	Active       bool   `json:"active"`
+	Filled       bool   `json:"filled"`
+}
+
+func (s *Service) UpsertPosition(ctx context.Context, in PositionInput) (PositionView, error) {
+	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Title) == "" {
+		return PositionView{}, httpx.BadRequest("code and title required")
+	}
+	fte := in.FTE
+	if fte == "" {
+		fte = "1"
+	}
+	active := true
+	if in.Active != nil {
+		active = *in.Active
+	}
+	var out PositionView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into positions (tenant_id, code, title, department_id, entity_id, job_level, fte, employee_id, active)
+			values ($1,$2,$3,nullif($4,'')::uuid,nullif($5,'')::uuid,$6,$7::numeric,nullif($8,'')::uuid,$9)
+			on conflict (tenant_id, code) do update set title=excluded.title,
+			  department_id=excluded.department_id, entity_id=excluded.entity_id,
+			  job_level=excluded.job_level, fte=excluded.fte, employee_id=excluded.employee_id,
+			  active=excluded.active
+			returning id`, httpx.TenantID(ctx), in.Code, in.Title, in.DepartmentID, in.EntityID,
+			in.JobLevel, fte, in.EmployeeID, active).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = PositionView{ID: out.ID, Code: in.Code, Title: in.Title, DepartmentID: in.DepartmentID,
+			EntityID: in.EntityID, JobLevel: in.JobLevel, FTE: fte, EmployeeID: in.EmployeeID,
+			Active: active, Filled: in.EmployeeID != ""}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "position.upsert", "position", out.ID, nil,
+			map[string]any{"code": in.Code, "filled": out.Filled})
+	})
+	return out, err
+}
+
+func (s *Service) ListPositions(ctx context.Context) ([]PositionView, error) {
+	out := []PositionView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, code, title, coalesce(department_id::text,''), coalesce(entity_id::text,''),
+			  job_level, fte::text, coalesce(employee_id::text,''), active, employee_id is not null
+			from positions where tenant_id=$1 order by code`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v PositionView
+			if err := rows.Scan(&v.ID, &v.Code, &v.Title, &v.DepartmentID, &v.EntityID,
+				&v.JobLevel, &v.FTE, &v.EmployeeID, &v.Active, &v.Filled); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// SetDepartmentMeta sets manager, cost center, entity and effective dates.
+func (s *Service) SetDepartmentMeta(ctx context.Context, deptID, managerID, costCenterID, entityID, effFrom, effTo string) error {
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			update departments set manager_employee_id=nullif($2,'')::uuid,
+			  cost_center_id=nullif($3,'')::uuid, entity_id=nullif($4,'')::uuid,
+			  effective_from=nullif($5,'')::date, effective_to=nullif($6,'')::date
+			where id=$1 and tenant_id=$7`, deptID, managerID, costCenterID, entityID, effFrom, effTo, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.NotFound("department not found")
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "department.meta", "department", deptID, nil,
+			map[string]any{"manager_employee_id": managerID, "cost_center_id": costCenterID, "entity_id": entityID})
+	})
+}
+
+type AssignmentInput struct {
+	EmployeeID   string `json:"employee_id"`
+	DepartmentID string `json:"department_id"`
+	EntityID     string `json:"entity_id"`
+	CostCenterID string `json:"cost_center_id"`
+	ProjectID    string `json:"project_id"`
+	PositionID   string `json:"position_id"`
+	EffectiveFrom string `json:"effective_from"`
+}
+
+// AssignEmployee records a dated assignment and mirrors it onto employees.
+// Role history keeps the department move fact with its date.
+func (s *Service) AssignEmployee(ctx context.Context, in AssignmentInput) (string, error) {
+	if in.EmployeeID == "" || in.EffectiveFrom == "" {
+		return "", httpx.BadRequest("employee_id and effective_from required")
+	}
+	tid := httpx.TenantID(ctx)
+	var id string
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var oldDept string
+		qerr := tx.QueryRow(ctx, `select coalesce(department_id::text,'') from employees where id=$1 and tenant_id=$2`,
+			in.EmployeeID, tid).Scan(&oldDept)
+		if qerr != nil {
+			return httpx.NotFound("employee not found")
+		}
+		qerr = tx.QueryRow(ctx, `
+			insert into employee_assignments (tenant_id, employee_id, department_id, entity_id, cost_center_id, project_id, position_id, effective_from)
+			values ($1,$2,nullif($3,'')::uuid,nullif($4,'')::uuid,nullif($5,'')::uuid,nullif($6,'')::uuid,nullif($7,'')::uuid,$8)
+			returning id`, tid, in.EmployeeID, in.DepartmentID, in.EntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.EffectiveFrom).Scan(&id)
+		if qerr != nil {
+			return qerr
+		}
+		if _, err := tx.Exec(ctx, `
+			update employees set department_id=nullif($2,'')::uuid, legal_entity_id=nullif($3,'')::uuid,
+			  cost_center_id=nullif($4,'')::uuid, project_id=nullif($5,'')::uuid, position_id=nullif($6,'')::uuid
+			where id=$1 and tenant_id=$7`, in.EmployeeID, in.DepartmentID, in.EntityID, in.CostCenterID, in.ProjectID, in.PositionID, tid); err != nil {
+			return err
+		}
+		if in.DepartmentID != "" && in.DepartmentID != oldDept {
+			if _, err := tx.Exec(ctx, `
+				insert into employee_role_history (tenant_id, employee_id, field, old_value, new_value, effective_from, changed_by)
+				values ($1,$2,'department_id',nullif($3,''),nullif($4,''),$5::date,nullif($6,'')::uuid)`,
+				tid, in.EmployeeID, oldDept, in.DepartmentID, in.EffectiveFrom, httpx.UserID(ctx)); err != nil {
+				return err
+			}
+		}
+		return audit.Write(ctx, tx, tid, "employee.assign", "employee", in.EmployeeID, nil,
+			map[string]any{"department_id": in.DepartmentID, "entity_id": in.EntityID,
+				"cost_center_id": in.CostCenterID, "effective_from": in.EffectiveFrom})
+	})
+	return id, err
+}
+
+type HeadcountPlanInput struct {
+	DepartmentID string `json:"department_id"`
+	EntityID     string `json:"entity_id"`
+	PeriodMonth  string `json:"period_month"`
+	Planned      int    `json:"planned"`
+	PlannedCostCents int64 `json:"planned_cost_cents"`
+}
+
+func (s *Service) UpsertHeadcountPlan(ctx context.Context, in HeadcountPlanInput) error {
+	if len(in.PeriodMonth) != 7 {
+		return httpx.BadRequest("period_month required as YYYY-MM")
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			insert into headcount_plans (tenant_id, department_id, entity_id, period_month, planned, planned_cost_cents)
+			values ($1,nullif($2,'')::uuid,nullif($3,'')::uuid,$4,$5,$6)
+			on conflict (tenant_id, department_id, entity_id, period_month)
+			do update set planned=excluded.planned, planned_cost_cents=excluded.planned_cost_cents`,
+			httpx.TenantID(ctx), in.DepartmentID, in.EntityID, in.PeriodMonth, in.Planned, in.PlannedCostCents)
+		if err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "headcount_plan.upsert", "headcount_plan", in.PeriodMonth, nil,
+			map[string]any{"planned": in.Planned, "planned_cost_cents": in.PlannedCostCents})
+	})
+}
+
+type HeadcountRow struct {
+	DepartmentID string `json:"department_id"`
+	Department   string `json:"department"`
+	EntityID     string `json:"entity_id"`
+	Entity       string `json:"entity"`
+	Planned      int    `json:"planned"`
+	PlannedCostCents int64 `json:"planned_cost_cents"`
+	Actual       int    `json:"actual"`
+	Variance     int    `json:"variance"`
+	ActualCostCents int64 `json:"actual_cost_cents"`
+	CostVarianceCents int64 `json:"cost_variance_cents"`
+}
+
+// HeadcountReport compares plans with actual active employees and the
+// gross pay already calculated for the plan month. Null department or
+// entity in a plan matches its actual slice with coalesce semantics:
+// rows with no plan still show (planned 0), plans with no staff show actual 0.
+func (s *Service) HeadcountReport(ctx context.Context, periodMonth string) ([]HeadcountRow, error) {
+	out := []HeadcountRow{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			with plans as (
+			  select coalesce(hp.department_id::text,'') dept, coalesce(hp.entity_id::text,'') ent,
+			    coalesce(d.name,'') dept_name, coalesce(le.code,'') ent_name,
+			    hp.planned, hp.planned_cost_cents
+			  from headcount_plans hp
+			  left join departments d on d.id=hp.department_id
+			  left join legal_entities le on le.id=hp.entity_id
+			  where hp.tenant_id=$1 and hp.period_month=$2
+			), actuals as (
+			  select dept, ent, count(*)::int actual from (
+			    select coalesce(a.department_id::text, coalesce(e.department_id::text,'')) dept,
+			      coalesce(a.entity_id::text, coalesce(e.legal_entity_id::text,'')) ent
+			    from employees e
+			    left join lateral (
+			      select * from employee_assignments aa
+			      where aa.tenant_id=e.tenant_id and aa.employee_id=e.id
+			        and aa.effective_from <= ($2||'-01')::date + interval '1 month' - interval '1 day'
+			        and (aa.effective_to is null or aa.effective_to >= ($2||'-01')::date)
+			      order by aa.effective_from desc limit 1
+			    ) a on true
+			    where e.tenant_id=$1 and e.status in ('active','on_leave')
+			      and e.start_date <= ($2||'-01')::date + interval '1 month' - interval '1 day'
+			      and (e.end_date is null or e.end_date >= ($2||'-01')::date)
+			  ) m group by dept, ent
+			), costs as (
+			  select coalesce(prl.department_id::text, coalesce(e.department_id::text,'')) dept,
+			    coalesce(prl.entity_id::text, coalesce(e.legal_entity_id::text,'')) ent,
+			    sum(prl.gross_cents) gross
+			  from pay_run_lines prl
+			  join employees e on e.id=prl.employee_id
+			  join pay_runs pr on pr.id=prl.pay_run_id
+			  where prl.tenant_id=$1 and pr.status in ('posted','approved','calculated')
+			    and to_char(pr.period_start,'YYYY-MM')=$2
+			  group by dept, ent
+			), keys as (
+			  select dept, ent from plans union select dept, ent from actuals union select dept, ent from costs
+			)
+			select k.dept, coalesce(d.name,''), k.ent, coalesce(le.code,''),
+			  coalesce(p.planned,0), coalesce(p.planned_cost_cents,0),
+			  coalesce(a.actual,0), coalesce(c.gross,0)
+			from keys k
+			left join plans p on p.dept=k.dept and p.ent=k.ent
+			left join actuals a on a.dept=k.dept and a.ent=k.ent
+			left join costs c on c.dept=k.dept and c.ent=k.ent
+			left join departments d on d.id=nullif(k.dept,'')::uuid
+			left join legal_entities le on le.id=nullif(k.ent,'')::uuid
+			order by k.dept, k.ent`, httpx.TenantID(ctx), periodMonth)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r HeadcountRow
+			if err := rows.Scan(&r.DepartmentID, &r.Department, &r.EntityID, &r.Entity,
+				&r.Planned, &r.PlannedCostCents, &r.Actual, &r.ActualCostCents); err != nil {
+				return err
+			}
+			r.Variance = r.Planned - r.Actual
+			r.CostVarianceCents = r.PlannedCostCents - r.ActualCostCents
+			out = append(out, r)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type OrgNode struct {
+	DepartmentID string    `json:"department_id"`
+	Name         string    `json:"name"`
+	Code         string    `json:"code"`
+	ParentID     string    `json:"parent_id,omitempty"`
+	ManagerID    string    `json:"manager_employee_id,omitempty"`
+	ManagerName  string    `json:"manager_name,omitempty"`
+	CostCenterID string    `json:"cost_center_id,omitempty"`
+	EntityID     string    `json:"entity_id,omitempty"`
+	Headcount    int       `json:"headcount"`
+	Positions    []PositionView `json:"positions"`
+	Children     []OrgNode `json:"children"`
+}
+
+// OrgChart builds the department tree with managers, headcounts and slots.
+// asOf empty counts current departments. A date counts the assignment
+// effective on that date, so a future-dated move does not change the past.
+func (s *Service) OrgChart(ctx context.Context, asOf string) ([]OrgNode, error) {
+	type dept struct {
+		id, name, code, parent, manager, managerName, cc, ent string
+		count int
+	}
+	var depts []dept
+	var positions []PositionView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select d.id, d.name, coalesce(d.code,''), coalesce(d.parent_id::text,''),
+			  coalesce(d.manager_employee_id::text,''),
+			  coalesce(nullif(m.first_name,'')||' '||nullif(m.last_name,''),''),
+			  coalesce(d.cost_center_id::text,''), coalesce(d.entity_id::text,''),
+			  (select count(*)::int from employees e where e.tenant_id=$1 and e.status in ('active','on_leave')
+			    and case when nullif($2,'')::date is null then e.department_id
+			      else coalesce((select a.department_id from employee_assignments a
+			        where a.tenant_id=e.tenant_id and a.employee_id=e.id and a.effective_from <= nullif($2,'')::date
+			          and (a.effective_to is null or a.effective_to >= nullif($2,'')::date)
+			        order by a.effective_from desc limit 1), e.department_id) end = d.id)
+			from departments d
+			left join employees m on m.id=d.manager_employee_id
+			where d.tenant_id=$1 order by d.name`, httpx.TenantID(ctx), asOf)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var d dept
+			if err := rows.Scan(&d.id, &d.name, &d.code, &d.parent, &d.manager, &d.managerName, &d.cc, &d.ent, &d.count); err != nil {
+				rows.Close()
+				return err
+			}
+			depts = append(depts, d)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+		prows, err := tx.Query(ctx, `
+			select id, code, title, coalesce(department_id::text,''), coalesce(entity_id::text,''),
+			  job_level, fte::text, coalesce(employee_id::text,''), active, employee_id is not null
+			from positions where tenant_id=$1 order by code`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer prows.Close()
+		for prows.Next() {
+			var v PositionView
+			if err := prows.Scan(&v.ID, &v.Code, &v.Title, &v.DepartmentID, &v.EntityID,
+				&v.JobLevel, &v.FTE, &v.EmployeeID, &v.Active, &v.Filled); err != nil {
+				return err
+			}
+			positions = append(positions, v)
+		}
+		return prows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	byParent := map[string][]OrgNode{}
+	byID := map[string]*OrgNode{}
+	nodes := map[string]OrgNode{}
+	for _, d := range depts {
+		n := OrgNode{DepartmentID: d.id, Name: d.name, Code: d.code, ParentID: d.parent,
+			ManagerID: d.manager, ManagerName: strings.TrimSpace(d.managerName),
+			CostCenterID: d.cc, EntityID: d.ent, Headcount: d.count, Positions: []PositionView{}}
+		nodes[d.id] = n
+	}
+	for _, p := range positions {
+		if p.DepartmentID == "" {
+			continue
+		}
+		n := nodes[p.DepartmentID]
+		n.Positions = append(n.Positions, p)
+		nodes[p.DepartmentID] = n
+	}
+	for id, n := range nodes {
+		byID[id] = &n
+		_ = byID
+		byParent[n.ParentID] = append(byParent[n.ParentID], n)
+	}
+	var build func(parent string, seen map[string]bool) []OrgNode
+	build = func(parent string, seen map[string]bool) []OrgNode {
+		kids := byParent[parent]
+		out := []OrgNode{}
+		for _, k := range kids {
+			if seen[k.DepartmentID] {
+				continue
+			}
+			seen[k.DepartmentID] = true
+			k.Children = build(k.DepartmentID, seen)
+			out = append(out, k)
+		}
+		return out
+	}
+	roots := build("", map[string]bool{})
+	// Orphans whose parent is missing still appear at top level.
+	seen := map[string]bool{}
+	var mark func(ns []OrgNode)
+	mark = func(ns []OrgNode) {
+		for _, n := range ns {
+			seen[n.DepartmentID] = true
+			mark(n.Children)
+		}
+	}
+	mark(roots)
+	for _, d := range depts {
+		if !seen[d.id] {
+			if n, ok := nodes[d.id]; ok {
+				n.Children = []OrgNode{}
+				roots = append(roots, n)
+			}
+		}
+	}
+	return roots, nil
+}
+
+type DeptCostRow struct {
+	DepartmentID string `json:"department_id"`
+	Department   string `json:"department"`
+	EntityID     string `json:"entity_id"`
+	CostCenterID string `json:"cost_center_id"`
+	CostCenter   string `json:"cost_center"`
+	GrossCents   int64  `json:"gross_cents"`
+	EmployerCents int64 `json:"employer_cost_cents"`
+	NetCents     int64  `json:"net_cents"`
+	Lines        int    `json:"lines"`
+}
+
+// DeptCost sums posted payroll lines by the assignment snapshot taken at
+// calculation time, so a mid-year department move splits YTD correctly.
+func (s *Service) DeptCost(ctx context.Context, from, to string) ([]DeptCostRow, error) {
+	out := []DeptCostRow{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select coalesce(prl.department_id::text, coalesce(e.department_id::text,'')),
+			  coalesce(d.name,''), coalesce(prl.entity_id::text, coalesce(e.legal_entity_id::text,'')),
+			  coalesce(prl.cost_center_id::text, coalesce(e.cost_center_id::text,'')),
+			  coalesce(cc.code,''),
+			  sum(prl.gross_cents), sum(prl.employer_cost_cents), sum(prl.net_cents), count(*)::int
+			from pay_run_lines prl
+			join employees e on e.id=prl.employee_id
+			join pay_runs pr on pr.id=prl.pay_run_id and pr.tenant_id=prl.tenant_id
+			left join departments d on d.id=coalesce(prl.department_id, e.department_id)
+			left join cost_centers cc on cc.id=coalesce(prl.cost_center_id, e.cost_center_id)
+			where prl.tenant_id=$1 and pr.status='posted'
+			  and pr.period_start >= nullif($2,'')::date and pr.period_start <= nullif($3,'')::date
+			group by 1,2,3,4,5 order by 2,5`, httpx.TenantID(ctx), from, to)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r DeptCostRow
+			if err := rows.Scan(&r.DepartmentID, &r.Department, &r.EntityID, &r.CostCenterID, &r.CostCenter,
+				&r.GrossCents, &r.EmployerCents, &r.NetCents, &r.Lines); err != nil {
+				return err
+			}
+			out = append(out, r)
+		}
+		return rows.Err()
+	})
+	return out, err
+}

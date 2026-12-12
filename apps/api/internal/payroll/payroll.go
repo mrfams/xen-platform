@@ -35,6 +35,11 @@ type LineView struct {
 	ID            string `json:"line_id,omitempty"`
 	EmployeeID    string `json:"employee_id"`
 	Name          string `json:"name"`
+	DepartmentID  string `json:"department_id,omitempty"`
+	EntityID      string `json:"entity_id,omitempty"`
+	CostCenterID  string `json:"cost_center_id,omitempty"`
+	ProjectID     string `json:"project_id,omitempty"`
+	PositionID    string `json:"position_id,omitempty"`
 	GrossCents    int64  `json:"gross_cents"`
 	PretaxCents   int64  `json:"pretax_cents"`
 	FederalCents  int64  `json:"federal_tax_cents"`
@@ -481,13 +486,35 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			}
 			line.EmployeeID = e.id
 			line.Name = e.first + " " + e.last
+			// Assignment snapshot at period start (latest effective_from <= ps,
+			// else the employee current columns). Drives cost splits and the
+			// payroll journal dimensions at posting time.
+			var snapDept, snapEnt, snapCC, snapProj, snapPos string
+			_ = tx.QueryRow(ctx, `
+				select coalesce(a.department_id::text, coalesce(e.department_id::text,'')),
+				  coalesce(a.entity_id::text, coalesce(e.legal_entity_id::text,'')),
+				  coalesce(a.cost_center_id::text, coalesce(e.cost_center_id::text,'')),
+				  coalesce(a.project_id::text, coalesce(e.project_id::text,'')),
+				  coalesce(a.position_id::text, coalesce(e.position_id::text,''))
+				from employees e
+				left join lateral (
+				  select * from employee_assignments
+				  where tenant_id=$1 and employee_id=e.id and effective_from <= $4::date
+				    and (effective_to is null or effective_to >= $4::date)
+				  order by effective_from desc limit 1
+				) a on true
+				where e.id=$2 and e.tenant_id=$3`, tenantID, e.id, tenantID, ps).Scan(
+				&snapDept, &snapEnt, &snapCC, &snapProj, &snapPos)
+			line.DepartmentID, line.EntityID, line.CostCenterID, line.ProjectID, line.PositionID = snapDept, snapEnt, snapCC, snapProj, snapPos
 			breakdown, _ := json.Marshal(line.Breakdown)
 			_, err = tx.Exec(ctx, `
 				insert into pay_run_lines (tenant_id, pay_run_id, employee_id, gross_cents, pretax_cents,
-				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, garnishment_cents, employer_cost_cents, net_cents, breakdown)
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, garnishment_cents, employer_cost_cents, net_cents, breakdown,
+				  department_id, entity_id, cost_center_id, project_id, position_id)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid,nullif($17,'')::uuid,nullif($18,'')::uuid)`,
 				tenantID, runID, e.id, line.GrossCents, line.PretaxCents, line.FederalCents, line.StateCents,
-				line.FICACents, line.OtherCents, line.GarnishmentCents, line.EmployerCents, line.NetCents, breakdown)
+				line.FICACents, line.OtherCents, line.GarnishmentCents, line.EmployerCents, line.NetCents, breakdown,
+				line.DepartmentID, line.EntityID, line.CostCenterID, line.ProjectID, line.PositionID)
 			if err != nil {
 				return err
 			}
@@ -1439,7 +1466,12 @@ func (s *Service) GetRun(ctx context.Context, runID string) (RunView, error) {
 		rows, err := tx.Query(ctx, `
 			select prl.id, prl.employee_id, e.first_name||' '||e.last_name, prl.gross_cents, prl.pretax_cents,
 			       prl.federal_tax_cents, prl.state_tax_cents, prl.fica_cents, prl.other_deductions_cents,
-			       prl.garnishment_cents, prl.employer_cost_cents, prl.net_cents, prl.breakdown
+			       prl.garnishment_cents, prl.employer_cost_cents, prl.net_cents, prl.breakdown,
+			       coalesce(prl.department_id::text, coalesce(e.department_id::text,'')),
+			       coalesce(prl.entity_id::text, coalesce(e.legal_entity_id::text,'')),
+			       coalesce(prl.cost_center_id::text, coalesce(e.cost_center_id::text,'')),
+			       coalesce(prl.project_id::text, coalesce(e.project_id::text,'')),
+			       coalesce(prl.position_id::text, coalesce(e.position_id::text,''))
 			from pay_run_lines prl join employees e on e.id=prl.employee_id
 			where prl.pay_run_id=$1 and prl.tenant_id=$2 order by e.last_name`, runID, tenantID)
 		if err != nil {
@@ -1450,7 +1482,8 @@ func (s *Service) GetRun(ctx context.Context, runID string) (RunView, error) {
 			var l LineView
 			var bd []byte
 			if err := rows.Scan(&l.ID, &l.EmployeeID, &l.Name, &l.GrossCents, &l.PretaxCents, &l.FederalCents,
-				&l.StateCents, &l.FICACents, &l.OtherCents, &l.GarnishmentCents, &l.EmployerCents, &l.NetCents, &bd); err != nil {
+				&l.StateCents, &l.FICACents, &l.OtherCents, &l.GarnishmentCents, &l.EmployerCents, &l.NetCents, &bd,
+				&l.DepartmentID, &l.EntityID, &l.CostCenterID, &l.ProjectID, &l.PositionID); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(bd, &l.Breakdown)
@@ -1565,10 +1598,12 @@ func (s *Service) CreateCorrectionRun(ctx context.Context, orig RunView, journal
 			bd, _ := json.Marshal(map[string]any{"correction_of_run": orig.ID, "original_line_id": l.ID})
 			if _, err := tx.Exec(ctx, `
 				insert into pay_run_lines (tenant_id, pay_run_id, employee_id, gross_cents, pretax_cents,
-				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, garnishment_cents, employer_cost_cents, net_cents, breakdown)
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, garnishment_cents, employer_cost_cents, net_cents, breakdown,
+				  department_id, entity_id, cost_center_id, project_id, position_id)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid,nullif($17,'')::uuid,nullif($18,'')::uuid)`,
 				tenantID, id, l.EmployeeID, -l.GrossCents, -l.PretaxCents, -l.FederalCents, -l.StateCents,
-				-l.FICACents, -l.OtherCents, -l.GarnishmentCents, -l.EmployerCents, -l.NetCents, bd); err != nil {
+				-l.FICACents, -l.OtherCents, -l.GarnishmentCents, -l.EmployerCents, -l.NetCents, bd,
+				l.DepartmentID, l.EntityID, l.CostCenterID, l.ProjectID, l.PositionID); err != nil {
 				return err
 			}
 		}

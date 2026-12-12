@@ -137,10 +137,13 @@ func (s *Service) ClosePeriod(ctx context.Context, id string) error {
 // ---------- Journals ----------
 
 type JournalLineInput struct {
-	AccountCode string `json:"account_code"`
-	DebitCents  int64  `json:"debit_cents"`
-	CreditCents int64  `json:"credit_cents"`
-	Memo        string `json:"memo"`
+	AccountCode    string `json:"account_code"`
+	DebitCents     int64  `json:"debit_cents"`
+	CreditCents    int64  `json:"credit_cents"`
+	Memo           string `json:"memo"`
+	EntityCode     string `json:"entity_code,omitempty"`
+	CostCenterCode string `json:"cost_center_code,omitempty"`
+	ProjectCode    string `json:"project_code,omitempty"`
 }
 
 type JournalView struct {
@@ -219,9 +222,9 @@ func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourc
 				return httpx.Unprocessable("account not found: " + l.AccountCode)
 			}
 			if _, err := tx.Exec(ctx, `
-				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo)
-				values ($1,$2,$3,$4,$5,nullif($6,''))`,
-				tenantID, journalID, accountID, l.DebitCents, l.CreditCents, l.Memo); err != nil {
+				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code)
+				values ($1,$2,$3,$4,$5,nullif($6,''),$7,$8,$9)`,
+				tenantID, journalID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode); err != nil {
 				return err
 			}
 		}
@@ -250,7 +253,7 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 		}
 		mirror := make([]JournalLineInput, len(lines))
 		for i, l := range lines {
-			mirror[i] = JournalLineInput{AccountCode: l.AccountCode, DebitCents: l.CreditCents, CreditCents: l.DebitCents, Memo: "Reversal"}
+			mirror[i] = JournalLineInput{AccountCode: l.AccountCode, DebitCents: l.CreditCents, CreditCents: l.DebitCents, Memo: "Reversal", EntityCode: l.EntityCode, CostCenterCode: l.CostCenterCode, ProjectCode: l.ProjectCode}
 		}
 		// Post mirror inline (same tx).
 		locked, periodID, err := periodLocked(ctx, tx, tenantID, date)
@@ -273,8 +276,8 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 			var accountID string
 			_ = tx.QueryRow(ctx, `select id from accounts where tenant_id=$1 and code=$2`, tenantID, l.AccountCode).Scan(&accountID)
 			if _, err := tx.Exec(ctx, `
-				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo)
-				values ($1,$2,$3,$4,$5,$6)`, tenantID, revID, accountID, l.DebitCents, l.CreditCents, l.Memo); err != nil {
+				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, tenantID, revID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode); err != nil {
 				return err
 			}
 		}
@@ -286,7 +289,7 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 
 func loadLines(ctx context.Context, tx pgx.Tx, tenantID, journalID string) ([]JournalLineInput, error) {
 	rows, err := tx.Query(ctx, `
-		select a.code, jl.debit_cents, jl.credit_cents, coalesce(jl.memo,'')
+		select a.code, jl.debit_cents, jl.credit_cents, coalesce(jl.memo,''), jl.entity_code, jl.cost_center_code, jl.project_code
 		from journal_lines jl join accounts a on a.id=jl.account_id
 		where jl.journal_id=$1 and jl.tenant_id=$2 order by jl.id`, journalID, tenantID)
 	if err != nil {
@@ -296,7 +299,7 @@ func loadLines(ctx context.Context, tx pgx.Tx, tenantID, journalID string) ([]Jo
 	var out []JournalLineInput
 	for rows.Next() {
 		var l JournalLineInput
-		if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo); err != nil {
+		if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo, &l.EntityCode, &l.CostCenterCode, &l.ProjectCode); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -542,6 +545,94 @@ func (s *Service) TrialBalance(ctx context.Context, asOf string) ([]ReportRow, i
 		return q.Err()
 	})
 	return rows, td, tc, err
+}
+
+// TrialBalanceFiltered is TrialBalance with an optional dimension filter.
+// Empty filter value means no filter on that dimension. Filtered sums
+// still tie: debit minus credit over any slice of a balanced journal set
+// nets to the same residual as the full trial balance slice.
+func (s *Service) TrialBalanceFiltered(ctx context.Context, asOf, entityCode, costCenterCode, projectCode string) ([]ReportRow, int64, int64, error) {
+	tenantID := httpx.TenantID(ctx)
+	var rows []ReportRow
+	var td, tc int64
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		q, err := tx.Query(ctx, `
+			select a.code, a.name, a.type, coalesce(sum(jl.debit_cents),0), coalesce(sum(jl.credit_cents),0)
+			from accounts a
+			left join journal_lines jl on jl.account_id=a.id and jl.tenant_id=a.tenant_id
+				and jl.journal_id in (select id from journals where tenant_id=a.tenant_id and status='posted' and journal_date <= $2::date)
+				and ($3='' or jl.entity_code=$3) and ($4='' or jl.cost_center_code=$4) and ($5='' or jl.project_code=$5)
+			where a.tenant_id=$1
+			group by a.code, a.name, a.type order by a.code`, tenantID, asOf, entityCode, costCenterCode, projectCode)
+		if err != nil {
+			return err
+		}
+		defer q.Close()
+		for q.Next() {
+			var r ReportRow
+			if err := q.Scan(&r.Code, &r.Name, &r.Type, &r.Debit, &r.Credit); err != nil {
+				return err
+			}
+			r.Balance = r.Debit - r.Credit
+			td += r.Debit
+			tc += r.Credit
+			rows = append(rows, r)
+		}
+		return q.Err()
+	})
+	return rows, td, tc, err
+}
+
+// IntercompanyElimination posts, for one elimination account, the mirror
+// of all posted lines tagged with the given entity pair marker in memo.
+// Used only for lines whose account code is an intercompany account:
+// debit and credit legs between entities cancel exactly to the cent
+// because amounts are copied, never recomputed.
+func (s *Service) IntercompanyElimination(ctx context.Context, date, entityCode, accountCode, memo string) (string, string, error) {
+	tenantID := httpx.TenantID(ctx)
+	var lines []JournalLineInput
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		// Mirror every line of each posted journal that carries an
+		// intercompany leg on this account for this entity. Amounts are
+		// copied, never recomputed, so the mirror cancels the original
+		// to the cent and the elimination journal balances by construction.
+		rows, err := tx.Query(ctx, `
+			select a2.code, jl2.debit_cents, jl2.credit_cents, coalesce(jl2.memo,''), jl2.entity_code, jl2.cost_center_code, jl2.project_code
+			from journals j
+			join journal_lines jl on jl.journal_id=j.id and jl.tenant_id=j.tenant_id
+			join accounts a on a.id=jl.account_id
+			join journal_lines jl2 on jl2.journal_id=j.id and jl2.tenant_id=j.tenant_id
+			join accounts a2 on a2.id=jl2.account_id
+			where j.tenant_id=$1 and j.status='posted' and a.code=$2
+			  and jl.entity_code=$3 and jl.memo like '%intercompany%'
+			order by j.id, jl2.id`, tenantID, accountCode, entityCode)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var l JournalLineInput
+			if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo, &l.EntityCode, &l.CostCenterCode, &l.ProjectCode); err != nil {
+				rows.Close()
+				return err
+			}
+			l.DebitCents, l.CreditCents = l.CreditCents, l.DebitCents
+			l.Memo = "elimination " + l.Memo
+			lines = append(lines, l)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+		if len(lines) == 0 {
+			return httpx.BadRequest("no intercompany lines to eliminate")
+		}
+		return nil
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return s.PostJournal(ctx, date, memo, "elimination", entityCode, "elim:"+entityCode+":"+date, lines)
 }
 
 // Aging returns open invoice/bill totals by bucket (current / 1-30 / 31-60 / 61-90 / 90+).

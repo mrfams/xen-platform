@@ -409,3 +409,13 @@ API_INTERNAL_URL=
 - Proof: factory arch6 126 passed 0 failed. Jan net 418283. Feb FICA-exempt net 456533. Mar US-scoped fica 50000 net 406533. Exact got equals want.
 - Regressions: agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean. Go tests agents and payroll pass.
 - Gambia not tested yet. It is Phase 7. Parity not claimed.
+
+## Phase 1 parity update (2026-12-12)
+
+- Migration 0014: legal_entities, positions (slot; vacant holds no pay; one person on one filled slot), cost_centers, projects, headcount_plans, employee_assignments (dated facts; employees columns mirror latest). Departments gain manager, cost center, entity, effective dates.
+- Journal lines carry entity_code, cost_center_code, project_code (tenant codes, not IDs). Pay run lines snapshot assignment IDs at period start; posting resolves codes and splits only wage and employer-tax debit legs per entity|cc|project group. Credit legs stay at run level. Totals tie.
+- Reports: trial balance filtered by codes, headcount planned vs actual (assignment in month) with cost variance, department cost by snapshot, org chart tree (as_of date counts assignment-at-date; no date counts current), consolidation elimination mirrors whole journals carrying an intercompany leg.
+- Proof: factory arch7 157 passed 0 failed. Per worker gross 500000 fed 43467 fica 38250 employer 41250 net 418283. CC-OPS Jan wages debit 500000, employer debit 41250. Entity A and B wages 500000 each, sum ties to total 1000000. Headcount OPS Jan planned 10 actual 1 variance 9 cost variance 4500000. Intercompany 100000 pair on 1150 nets zero after elimination. Feb HR gross 500000, OPS Feb zero; YTD OPS 500000 and HR 500000.
+- Bugs fixed during proof: posting stored dimension IDs not codes; elimination mirrored one leg only; headcount read current department; org chart queried on busy tx and had an SQL typo; org chart needed as_of semantics.
+- Regressions: arch6 spot 126/0, agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean.
+- Gambia not tested yet. It is Phase 7. Parity not claimed.

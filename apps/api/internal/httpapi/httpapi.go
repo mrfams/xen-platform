@@ -468,6 +468,158 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("PATCH /v1/departments/{id}/meta", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ManagerID    string `json:"manager_employee_id"`
+			CostCenterID string `json:"cost_center_id"`
+			EntityID     string `json:"entity_id"`
+			EffectiveFrom string `json:"effective_from"`
+			EffectiveTo  string `json:"effective_to"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.SetDepartmentMeta(r.Context(), r.PathValue("id"), in.ManagerID, in.CostCenterID, in.EntityID, in.EffectiveFrom, in.EffectiveTo); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/entities", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.EntityInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.CreateEntity(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/entities", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListEntities(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/cost-centers", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.CostCenterInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.UpsertCostCenter(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/cost-centers", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListCostCenters(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/projects", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.ProjectInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.UpsertProject(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/projects", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListProjects(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/positions", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.PositionInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.UpsertPosition(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/positions", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListPositions(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/org/assignments", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.AssignmentInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.HR.AssignEmployee(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("POST /v1/headcount-plans", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.HeadcountPlanInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		err := s.HR.UpsertHeadcountPlan(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/reports/headcount", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.HeadcountReport(r.Context(), r.URL.Query().Get("period_month"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/org-chart", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.OrgChart(r.Context(), r.URL.Query().Get("as_of"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/department-cost", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.DeptCost(r.Context(), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("PATCH /v1/employees/{id}/fields", func(w http.ResponseWriter, r *http.Request) {
 		var fields map[string]string
 		if err := httpx.DecodeJSON(r, &fields); err != nil {
@@ -834,12 +986,71 @@ func (s *Server) pay(mux *http.ServeMux) {
 			}
 			return l
 		}
-		lines := []accounting.JournalLineInput{}
-		if totals["gross_cents"] != 0 {
-			lines = append(lines, mk(totals["gross_cents"], true, mapping["wages_expense"]))
+		// Debit legs split by assignment group (entity|cost center|project)
+		// so cost-center and entity reports tie to the run totals exactly:
+		// group sums are plain additions of the same per-line cents posted.
+		// Credit legs stay at run level. Legacy runs have no group fields:
+		// one empty group, same totals as before.
+		// Resolve dimension IDs to tenant codes. Journal lines and TB filters
+		// speak codes; pay lines snapshot IDs.
+		codeOf := map[string]string{}
+		_ = s.tenant(r.Context(), func(tx pgx.Tx) error {
+			for _, q := range []string{
+				`select id::text, code from legal_entities where tenant_id=$1`,
+				`select id::text, code from cost_centers where tenant_id=$1`,
+				`select id::text, code from projects where tenant_id=$1`,
+			} {
+				rws, qerr := tx.Query(r.Context(), q, httpx.TenantID(r.Context()))
+				if qerr != nil {
+					return qerr
+				}
+				for rws.Next() {
+					var id, code string
+					if err := rws.Scan(&id, &code); err != nil {
+						rws.Close()
+						return err
+					}
+					codeOf[id] = code
+				}
+				err := rws.Err()
+				rws.Close()
+				if err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		type grp struct {
+			entity, cc, proj string
+			gross, employer int64
 		}
-		if totals["employer_cost_cents"] != 0 {
-			lines = append(lines, mk(totals["employer_cost_cents"], true, mapping["employer_tax_expense"]))
+		groups := map[string]*grp{}
+		order := []string{}
+		for _, l := range run.Lines {
+			key := l.EntityID + "|" + l.CostCenterID + "|" + l.ProjectID
+			g, ok := groups[key]
+			if !ok {
+				g = &grp{entity: codeOf[l.EntityID], cc: codeOf[l.CostCenterID], proj: codeOf[l.ProjectID]}
+				groups[key] = g
+				order = append(order, key)
+			}
+			g.gross += l.GrossCents
+			g.employer += l.EmployerCents
+		}
+		lines := []accounting.JournalLineInput{}
+		for _, key := range order {
+			g := groups[key]
+			memo := "payroll " + run.PeriodStart
+			if g.gross != 0 {
+				dl := mk(g.gross, true, mapping["wages_expense"])
+				dl.EntityCode, dl.CostCenterCode, dl.ProjectCode, dl.Memo = g.entity, g.cc, g.proj, memo
+				lines = append(lines, dl)
+			}
+			if g.employer != 0 {
+				dl := mk(g.employer, true, mapping["employer_tax_expense"])
+				dl.EntityCode, dl.CostCenterCode, dl.ProjectCode, dl.Memo = g.entity, g.cc, g.proj, memo
+				lines = append(lines, dl)
+			}
 		}
 		if totals["net_cents"] != 0 {
 			lines = append(lines, mk(totals["net_cents"], false, mapping["wages_payable"]))
@@ -1587,12 +1798,30 @@ func (s *Server) acct(mux *http.ServeMux) {
 		if asOf == "" {
 			asOf = time.Now().UTC().Format("2006-01-02")
 		}
-		rows, td, tc, err := s.Acct.TrialBalance(r.Context(), asOf)
+		rows, td, tc, err := s.Acct.TrialBalanceFiltered(r.Context(), asOf, r.URL.Query().Get("entity_code"), r.URL.Query().Get("cost_center_code"), r.URL.Query().Get("project_code"))
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"rows": rows, "total_debit_cents": td, "total_credit_cents": tc, "balanced": td == tc})
+	})
+	mux.HandleFunc("POST /v1/reports/consolidate", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Date        string `json:"date"`
+			EntityCode  string `json:"entity_code"`
+			AccountCode string `json:"account_code"`
+			Memo        string `json:"memo"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, num, err := s.Acct.IntercompanyElimination(r.Context(), in.Date, in.EntityCode, in.AccountCode, in.Memo)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id, "number": num})
 	})
 	mux.HandleFunc("GET /v1/reports/aging", func(w http.ResponseWriter, r *http.Request) {
 		asOf := r.URL.Query().Get("as_of")
