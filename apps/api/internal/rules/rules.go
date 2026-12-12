@@ -167,16 +167,44 @@ func (s *Service) List(ctx context.Context) ([]RuleView, error) {
 }
 
 // ActiveExpression returns the approved expression for a code, preferring tenant.
+// It is the country-blind legacy lookup; payroll uses ActiveExpressionFor
+// with the tenant country so same-code rules for other countries never
+// cross-apply inside one company group.
 func (s *Service) ActiveExpression(ctx context.Context, tx pgx.Tx, code string) (string, json.RawMessage, string, error) {
+	return s.ActiveExpressionFor(ctx, tx, code, "")
+}
+
+// ActiveExpressionFor returns the approved expression for a code scoped to
+// a country. When country is non-empty, rules tagged for a different
+// country are excluded and order is: tenant+country, tenant (no country),
+// global+country, global (no country). When country is empty it behaves
+// exactly like the legacy lookup (tenant first, any country tag).
+func (s *Service) ActiveExpressionFor(ctx context.Context, tx pgx.Tx, code, country string) (string, json.RawMessage, string, error) {
 	tenantID := httpx.TenantID(ctx)
 	var expr string
 	var params []byte
 	var verID string
+	if country == "" {
+		row := tx.QueryRow(ctx, `
+			select rv.id, rv.expression, rv.params from rules r
+			join rule_versions rv on rv.id = r.active_version_id
+			where r.code=$1 and r.status='approved' and (r.tenant_id=$2 or r.tenant_id is null)
+			order by (r.tenant_id is null) asc, rv.version desc, rv.created_at desc limit 1`, code, tenantID)
+		if err := row.Scan(&verID, &expr, &params); err != nil {
+			return "", nil, "", fmt.Errorf("rule %s not found", code)
+		}
+		return expr, params, verID, nil
+	}
 	row := tx.QueryRow(ctx, `
 		select rv.id, rv.expression, rv.params from rules r
 		join rule_versions rv on rv.id = r.active_version_id
 		where r.code=$1 and r.status='approved' and (r.tenant_id=$2 or r.tenant_id is null)
-		order by (r.tenant_id is null) asc, rv.version desc, rv.created_at desc limit 1`, code, tenantID)
+		  and (r.country is null or r.country='' or r.country=$3)
+		order by case
+		  when r.tenant_id=$2 and r.country=$3 then 0
+		  when r.tenant_id=$2 then 1
+		  when r.country=$3 then 2
+		  else 3 end asc, rv.version desc, rv.created_at desc limit 1`, code, tenantID, country)
 	if err := row.Scan(&verID, &expr, &params); err != nil {
 		return "", nil, "", fmt.Errorf("rule %s not found", code)
 	}

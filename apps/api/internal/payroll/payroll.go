@@ -145,6 +145,13 @@ type CalcInput struct {
 	FicaExpr  string
 	FutaExpr  string
 	StateExpr string // "" = no state tax rule for this tenant
+	// Per-person tax profile flags (employee_tax_profiles, data not code).
+	// When set, that tax is zero for this person only; employer FICA
+	// follows the employee FICA exemption. Other workers are unchanged.
+	FedExempt   bool
+	FicaExempt  bool
+	StateExempt bool
+	FutaExempt  bool
 	// CumFed makes the federal rule return tax due since the tax year
 	// start (UK PAYE); calcLine subtracts prior paid tax. CumFica is the
 	// same for the FICA slot; UK NIC is per-period, so it stays false.
@@ -215,22 +222,23 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 		if status != "draft" && status != "calculated" {
 			return httpx.Conflict("run in status " + status + " cannot be recalculated")
 		}
-		fedExpr, fedVer, _ := loadRule(ctx, tx, s, "us_federal_tax")
+		tCountry := tenantCountry(ctx, tx, tenantID)
+		fedExpr, fedVer, _ := loadRuleFor(ctx, tx, s, "us_federal_tax", tCountry)
 		cumFed := false
 		if fedExpr == "" {
-			fedExpr, fedVer, _ = loadRule(ctx, tx, s, "uk_paye")
+			fedExpr, fedVer, _ = loadRuleFor(ctx, tx, s, "uk_paye", tCountry)
 			cumFed = fedExpr != ""
 		}
-		ficaExpr, _, _ := loadRule(ctx, tx, s, "us_fica")
+		ficaExpr, _, _ := loadRuleFor(ctx, tx, s, "us_fica", tCountry)
 		if ficaExpr == "" {
 			// UK employee NIC is per-period, never cumulative.
-			ficaExpr, _, _ = loadRule(ctx, tx, s, "uk_employee_nic")
+			ficaExpr, _, _ = loadRuleFor(ctx, tx, s, "uk_employee_nic", tCountry)
 		}
-		futaExpr, _, _ := loadRule(ctx, tx, s, "us_futa")
+		futaExpr, _, _ := loadRuleFor(ctx, tx, s, "us_futa", tCountry)
 		if futaExpr == "" {
-			futaExpr, _, _ = loadRule(ctx, tx, s, "uk_employer_nic")
+			futaExpr, _, _ = loadRuleFor(ctx, tx, s, "uk_employer_nic", tCountry)
 		}
-		stateExpr, _, _ := loadRule(ctx, tx, s, "us_state_tax") // optional; missing = 0
+		stateExpr, _, _ := loadRuleFor(ctx, tx, s, "us_state_tax", tCountry) // optional; missing = 0
 		_ = fedVer
 		otMult := s.overtimeMultiplier(ctx, tx)
 		suppBPS := s.supplementalBPS(ctx, tx)
@@ -302,6 +310,11 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				FedExpr: fedExpr, FicaExpr: ficaExpr, FutaExpr: futaExpr, StateExpr: stateExpr, CumFed: cumFed,
 				RunType: runType, SupplementalBPS: suppBPS, NetFloorCents: netFloor, GarnFloorCents: garnFloor,
 			}
+			// Per-person tax profile flags for this employee (missing row = none).
+			_ = tx.QueryRow(ctx, `
+				select fed_exempt, fica_exempt, state_exempt, futa_exempt
+				from employee_tax_profiles where tenant_id=$1 and employee_id=$2`, tenantID, e.id).Scan(
+				&in.FedExempt, &in.FicaExempt, &in.StateExempt, &in.FutaExempt)
 			// Time entries in the period.
 			var regH, otH string
 			var tcount int
@@ -758,6 +771,26 @@ func loadRule(ctx context.Context, tx pgx.Tx, s *Service, code string) (string, 
 	return expr, ver, nil
 }
 
+// loadRuleFor is loadRule scoped to the tenant country when known, so
+// same-code rules for other countries never cross-apply.
+func loadRuleFor(ctx context.Context, tx pgx.Tx, s *Service, code, country string) (string, string, error) {
+	expr, _, ver, err := s.Rules.ActiveExpressionFor(ctx, tx, code, country)
+	if err != nil {
+		return "", "", err
+	}
+	return expr, ver, nil
+}
+
+// tenantCountry reads the tenant home country for scoped rule lookup.
+// Missing row or lookup failure falls back to "" (legacy lookup).
+func tenantCountry(ctx context.Context, tx pgx.Tx, tenantID string) string {
+	var c string
+	if err := tx.QueryRow(ctx, `select country from tenants where id=$1`, tenantID).Scan(&c); err != nil {
+		return ""
+	}
+	return c
+}
+
 // calcLine is the pure calculation. Inputs are cents and rule expressions.
 func calcLine(in CalcInput) (LineView, error) {
 	periodDays := daysBetween(in.PeriodStart, in.PeriodEnd) + 1
@@ -945,21 +978,29 @@ func calcLine(in CalcInput) (LineView, error) {
 	if in.RunType != "" && in.RunType != "regular" && in.SupplementalBPS > 0 {
 		federal = int64(money.Percent(money.Cents(taxable), in.SupplementalBPS))
 	}
-	if in.FicaExpr == "" {
-		return LineView{}, fmt.Errorf("FICA rule is not installed; install a tax pack first")
+	// Per-person federal exemption wins over every path above.
+	if in.FedExempt {
+		federal = 0
 	}
-	fica, err := rulcalc.EvalCents(in.FicaExpr, taxInput)
-	if err != nil {
-		return LineView{}, fmt.Errorf("FICA rule failed: %w", err)
-	}
-	if in.CumFica {
-		fica -= in.TYDFicaPaidBeforeCents
-		if fica < 0 {
-			fica = 0
+	fica := int64(0)
+	if !in.FicaExempt {
+		if in.FicaExpr == "" {
+			return LineView{}, fmt.Errorf("FICA rule is not installed; install a tax pack first")
+		}
+		v, err := rulcalc.EvalCents(in.FicaExpr, taxInput)
+		if err != nil {
+			return LineView{}, fmt.Errorf("FICA rule failed: %w", err)
+		}
+		fica = v
+		if in.CumFica {
+			fica -= in.TYDFicaPaidBeforeCents
+			if fica < 0 {
+				fica = 0
+			}
 		}
 	}
 	futa := int64(0)
-	if in.FutaExpr != "" {
+	if in.FutaExpr != "" && !in.FutaExempt {
 		v, ferr := rulcalc.EvalCents(in.FutaExpr, taxInput)
 		if ferr != nil {
 			return LineView{}, fmt.Errorf("FUTA rule failed: %w", ferr)
@@ -967,7 +1008,7 @@ func calcLine(in CalcInput) (LineView, error) {
 		futa = v
 	}
 	state := int64(0)
-	if in.StateExpr != "" {
+	if in.StateExpr != "" && !in.StateExempt {
 		v, serr := rulcalc.EvalCents(in.StateExpr, taxInput)
 		if serr != nil {
 			return LineView{}, fmt.Errorf("state tax rule failed: %w", serr)

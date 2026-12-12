@@ -59,6 +59,31 @@ func (e *Executor) Execute(ctx context.Context, toolKey string, payload any) (st
 			return "", err
 		}
 		return "profile_change:" + v.ID, nil
+	case "employee.custom_fields_draft":
+		empID := str(pm, "employee_id")
+		raw, _ := pm["fields"].(map[string]any)
+		if empID == "" || len(raw) == 0 {
+			return "", httpx.BadRequest("employee_id and fields required")
+		}
+		if err := e.HR.UpdateEmployeeCustomFields(ctx, empID, raw); err != nil {
+			return "", err
+		}
+		return "employee_custom_fields:" + empID, nil
+	case "employee.tax_profile_draft":
+		empID := str(pm, "employee_id")
+		if empID == "" {
+			return "", httpx.BadRequest("employee_id required")
+		}
+		_, err := e.HR.SetTaxProfile(ctx, empID, hr.TaxProfileInput{
+			FedExempt: boolVal(pm, "fed_exempt", false),
+			FicaExempt: boolVal(pm, "fica_exempt", false),
+			StateExempt: boolVal(pm, "state_exempt", false),
+			FutaExempt: boolVal(pm, "futa_exempt", false),
+		})
+		if err != nil {
+			return "", err
+		}
+		return "employee_tax_profile:" + empID, nil
 	case "leave.decide_draft":
 		id := str(pm, "leave_id")
 		if id == "" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -47,6 +48,8 @@ var Registry = []Tool{
 	{Key: "timesheet.decide_draft", Risk: "write_draft"},
 	{Key: "payroll.file_draft", Risk: "read"},
 	{Key: "employee.profile_draft", Risk: "write_draft"},
+	{Key: "employee.custom_fields_draft", Risk: "write_draft"},
+	{Key: "employee.tax_profile_draft", Risk: "write_draft"},
 	{Key: "payroll.execute_run", Risk: "write_direct"}, // still policy-gated; default policy keeps it draft
 	{Key: "memory.read", Risk: "read"},
 	{Key: "memory.write", Risk: "write_draft"},
@@ -405,18 +408,34 @@ func (s *Service) RunDetectors(ctx context.Context) ([]Finding, error) {
 }
 
 // OnboardDraft turns onboarding answers into a draft config summary.
-// The human approves before anything is installed.
+// The human approves before anything is installed. Pack choice follows
+// the country answer: US -> us-2024, UK/GB -> uk-2024. Any other country
+// has no pack yet, so the draft takes the self-serve path (rules and
+// accounts entered as data) instead of forcing a US pack.
 func OnboardDraft(answers map[string]any) map[string]any {
 	country, _ := answers["country"].(string)
+	country = strings.ToUpper(strings.TrimSpace(country))
 	if country == "" {
 		country = "US"
 	}
 	industry, _ := answers["industry"].(string)
+	pack := ""
+	selfServe := true
+	steps := []string{"add country tax rules as data", "add chart of accounts", "add employees", "confirm pay frequency", "set agent policy caps"}
+	switch country {
+	case "US":
+		pack, selfServe = "us-2024", false
+		steps = []string{"install pack", "add employees", "confirm pay frequency", "set agent policy caps"}
+	case "UK", "GB":
+		pack, selfServe = "uk-2024", false
+		steps = []string{"install pack", "add employees", "confirm pay frequency", "set agent policy caps"}
+	}
 	return map[string]any{
 		"country":      country,
 		"industry":     industry,
-		"pack":         "us-2024",
-		"next_steps":   []string{"install pack", "add employees", "confirm pay frequency", "set agent policy caps"},
+		"pack":         pack,
+		"self_serve":   selfServe,
+		"next_steps":   steps,
 		"generated_by": "onboarding",
 		"generated_at": time.Now().UTC().Format(time.RFC3339),
 	}

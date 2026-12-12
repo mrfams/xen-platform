@@ -480,6 +480,39 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("PATCH /v1/employees/{id}/custom-fields", func(w http.ResponseWriter, r *http.Request) {
+		var patch map[string]any
+		if err := httpx.DecodeJSON(r, &patch); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.UpdateEmployeeCustomFields(r.Context(), r.PathValue("id"), patch); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/employees/{id}/tax-profile", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.GetTaxProfile(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/employees/{id}/tax-profile", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.TaxProfileInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.SetTaxProfile(r.Context(), r.PathValue("id"), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("GET /v1/employees/{id}/role-history", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.HR.ListRoleHistory(r.Context(), r.PathValue("id"))
 		if err != nil {

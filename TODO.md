@@ -344,3 +344,406 @@ system with the documented steps. Monitoring, backups, and rollback are real.
 - Money: integer cents. Deterministic. Tested. Never the model.
 - A phase gate that fails stops the next phase. Fix the cause, rerun the gate.
 - Update `FLOW.md` and this file when a decision or status changes.
+
+---
+
+## PARITY PLAN — On par with big rivals (HR + Payroll + Accounting)
+
+Date: 2026-12-12. This is the complete target list. We are NOT on par today.
+This plan is the path. Work phases in order. A phase ends only when its
+exit gate passes with exact answers, not with "no error".
+
+Honest state today (audited 2026-12-12):
+- Have: employees, terms, departments (basic), documents, onboarding steps,
+  holidays, leave requests + balances + accrual, time entries, shifts,
+  benefits, garnishments, pay components, pay cycles, pay runs (draft to
+  posted, corrections, void), payslips, ACH/BACS/SEPA files, tax export,
+  year-end basic, rules engine, US + UK packs, custom fields (create only),
+  basic workflows, accounting (journals, invoices, bills, payments, credit
+  notes, bank rec, budgets, fixed assets, FX, recurring, opening balances,
+  GL/cash flow reports), ~40 agent tools, audit log, memory, knowledge.
+- Web pages today: dashboard, employees, payroll, accounting, reports,
+  flex, approvals, today, chat, agents, settings. No self-service portal
+  pages for employees or managers yet.
+- Tables today: 74 tenant tables (migrations 0001-0012). No tables yet for:
+  recruiting, candidates, performance, courses, positions, job levels,
+  cost centers, projects, legal entities, expenses, purchase orders,
+  inventory, employee self-service sessions.
+- Only 2 country packs exist: US 2024, UK 2024/25. Gambia is NOT tested yet.
+  A fake no-pack country was tested. That proves the method, not Gambia law.
+- Factory today: 6 companies, 1,393 exact checks, all pass. Deep, not wide.
+  Not hundreds of companies. Not parity proof for rival feature lists.
+
+Scope decisions (fixed for this plan):
+- Real bank sending (submit payments to a bank) is OUT. We generate the
+  payment file. The company submits it. Same for tax filing: we generate
+  the filing data/file. The company submits it. These two are not blockers.
+- Email sending and live bank feeds sit in the same class: generation in,
+  external delivery needs a provider key. Payslip email now queues only.
+- Tiers: P0 = core parity, rivals all have it, we must have it.
+  P1 = rivals expect it, most mid-size customers ask for it.
+  P2 = later. Nice. Differentiator. Do not block P0 for P2.
+- Sizes: S = small (days), M = medium (1-2 weeks), L = large (3+ weeks).
+  Sizes are relative only. The gate is the test, not the estimate.
+
+Standing proof rule (applies to every item below):
+- Every item ships with a factory archetype or scenario.
+- The scenario states the expected money answer BEFORE the run.
+- Expected answers are computed by hand or by an independent script.
+- "No error returned" never counts as pass. Wrong cent = fail.
+- Journals must balance. Net pay + deductions + taxes must tie to gross.
+  Reports must tie to journals. If they do not tie, the item is not done.
+
+### Variance principle (fixes "per worker" and goes further)
+
+Tax and pay treatment can differ by scope. Scope chain, most specific wins:
+person > worker type > department > cost center > project > legal entity
+> company (tenant) > country > region > global pack.
+
+- [ ] P0 L: Rules carry scope chain above. Lookup respects scope order.
+  Today lookup prefers tenant > global and ignores country. Fix that first.
+  Proof: one company, two departments, two different state tax rules,
+  exact cents per worker per department.
+- [ ] P0 L: Legal entities under one tenant group. One login, many companies,
+  many countries, consolidated view. Proof: group with US entity + UK entity
+  + Gambia entity, consolidated report ties to each entity ledger.
+- [ ] P0 M: Worker types as data: employee, contractor, expatriate, on-call,
+  intern, temporary, seasonal. Each type can have its own tax profile,
+  benefits eligibility, and pay elements. Proof: doctor paid per call with
+  meal allowance, expat contractor with housing, intern with no pension.
+- [ ] P0 M: Per-person tax profile: tax code, thresholds, exemptions,
+  Social Security yes/no, Medicare only, student loan, extra tax code.
+  Proof: same company, same salary, staff pays Social Security,
+  exempt worker pays zero, exact cents differ and both are correct.
+- [ ] P0 M: Cost centers, projects, and departments as first-class data.
+  Every pay element and every journal line can carry all three.
+  Proof: one salary split 60/40 across two cost centers, journals split,
+  department profit report sums back to total gross.
+
+### Phase 0 — Fix the 4 known gaps (foundation for everything)
+
+- [x] P0 S: Onboarding draft picks pack by country answer, not fixed us-2024.
+  No pack for the country = "self-serve, no pack" path. Proof: onboard with
+  country GM, draft shows no-pack path, no US rules installed.
+- [x] P0 M: Country-scoped rule lookup (scope chain above). Proof: US rule
+  and UK rule with same code in different countries never cross-apply.
+- [x] P0 S: Custom fields editable after creation (PATCH covers meta fields),
+  with validation and audit. Proof: change license number, old value kept
+  in history, invalid type rejected with 400 (BadRequest from meta validation).
+- [x] P0 M: Per-person tax profile flags in payroll calc. Proof: arch1-style
+  company where one worker is Social-Security-exempt by profile, in the
+  SAME company as a paying worker, exact cents for both.
+- [x] P0 S: Remove the logged gaps for per-worker profile and country
+  scoping only after the factory proves them. Proof: gap list no longer
+  needs those two rows; new gaps logged honestly for anything still open.
+
+Exit gate 0: factory v2 six companies still green, plus one new scenario
+with two different tax treatments inside one company, exact cents.
+
+### Phase 1 — Organization structure (departments and more)
+
+Current: departments table exists, basic parent/code. No positions,
+no cost centers, no projects, no legal entities, no org chart.
+
+- [ ] P0 M: Departments: hierarchy, manager, cost center link, effective
+  dates, employees per department over time. Proof: employee moves
+  department mid-year, YTD splits by department correctly.
+- [ ] P0 M: Positions and job levels: a position is a slot, a person fills
+  it. Vacant position holds no pay. Proof: approved headcount vs filled.
+- [ ] P0 M: Cost centers and projects as data, with owners and active flags.
+  Proof: journal lines filtered by cost center sum to trial balance.
+- [ ] P0 M: Legal entities: each entity has country, currency, fiscal
+  calendar, chart of accounts. Proof: entity trial balances are separate,
+  group consolidation eliminates inter-company lines and ties.
+- [ ] P1 M: Org chart read view from departments + positions + managers.
+  Proof: chart matches seeded structure exactly.
+- [ ] P1 S: Headcount planning: planned vs actual per department/entity.
+  Proof: plan 10, actual 8, variance 2, cost variance in cents exact.
+
+Exit gate 1: group company with 2 entities, 3 departments, 2 cost centers,
+payroll costing split, exact cents, reports tie.
+
+### Phase 2 — HR lifecycle (hire to retire)
+
+Current: employee record, terms, documents, onboarding steps, profile
+changes, termination. Missing most of hire-to-retire.
+
+- [ ] P0 M: Employee record complete: personal, contact, emergency contact,
+  nationality/work permit fields as custom-or-core data, start/end dates,
+  status lifecycle (probation, active, suspended, exited). Proof: lifecycle
+  transitions audited, invalid transition rejected.
+- [ ] P0 M: Self-service portal for employees: own profile, payslips (PDF),
+  documents, leave balances, bank details change request, tax forms.
+  Proof: employee sees own payslip only, never a colleague's (cross-tenant
+  and cross-employee isolation test).
+- [ ] P0 M: Manager self-service: team list, approve leave/time/profile
+  changes, see team cost. Proof: manager cannot approve outside team.
+- [ ] P0 S: Onboarding workflow as data: templates per country/worker type,
+  tasks assigned to HR/manager/employee/IT, due dates, reminders via outbox.
+  Proof: new hire in Gambia entity gets Gambia tasks, not US tasks.
+- [ ] P0 S: Offboarding workflow as data: assets return, access revoke list,
+  final pay checklist. Proof: leaver final pay exact cents (see Phase 3).
+- [ ] P0 M: Documents: upload metadata
+  type, expiry alerts, e-sign status flag, version history. Real e-sign
+  provider later (delivery class). Proof: licence expiring in 30 days
+  raises detector finding, exact employee named.
+- [ ] P1 L: Recruiting (ATS): jobs, candidates, pipeline, interviews,
+  offer letters, hire converts candidate to employee. Proof: conversion
+  keeps history, no duplicate employee row.
+- [ ] P1 M: Performance: goals, reviews, ratings, feedback, history.
+  Proof: review cycle completes, calibration report sums exact.
+- [ ] P1 M: Compensation planning: salary bands per level/department,
+  raise proposals, budget check. Proof: raise outside band warns, pay
+  run uses approved salary exact cents.
+- [ ] P1 S: Policy acknowledgements: publish policy, employees confirm,
+  report who did not. Proof: report exact.
+- [ ] P2 M: Learning: courses, enrolments, completion, certificate expiry.
+  Proof: expired certificate detector names exact employee.
+- [ ] P2 S: Surveys and recognition. Proof: anonymous report counts exact.
+- [ ] P1 M: HR reports: headcount, turnover, tenure, absence rate.
+  Proof: hand-counted expected numbers on seeded company.
+
+Exit gate 2: hire-to-retire in Chrome, employee self-service isolated,
+payslip PDF contents exact.
+
+### Phase 3 — Time, attendance, leave
+
+Current: time entries, shifts, leave requests, balances, holidays, accrual.
+Missing: clock-in, rostering rules, statutory leave pay types deep.
+
+- [ ] P0 M: Attendance: clock in/out, late/early rules as data, corrections.
+  Proof: late minutes give exact deduction element.
+- [ ] P0 M: Timesheets: submit, manager approve, approved hours to payroll.
+  Proof: unapproved hours pay zero, approved pay exact cents.
+- [ ] P0 M: Rostering: shift templates, rotations, on-call rota, publish.
+  Proof: on-call doctor paid per call exact cents.
+- [ ] P0 M: Leave types as data: annual, sick, maternity, paternity,
+  parental, bereavement, sabbatical, unpaid. Each: paid % rules,
+  eligibility, accrual, caps, carryover. Proof: maternity pays at rule %
+  for rule months exact cents, then full pay returns, no manual edit.
+- [ ] P0 M: Statutory leave pay elements in payroll (sick/family pay) with
+  own tax flags. Proof: taxed per country rule data exact cents.
+- [ ] P0 S: Holiday calendars per country/region/entity. Proof: Gambia
+  entity gets Gambian holidays, US entity gets US holidays, same tenant.
+- [ ] P0 M: Overtime law as data: daily/weekly thresholds, multipliers per
+  day type. Proof: night weekend overtime 2.5x exact via tenant rule,
+  US pack default 1.5x untouched in another tenant.
+- [ ] P1 M: Flexitime balances: debit/credit hours, caps as data.
+  Proof: balance ties to time entries exact.
+- [ ] P1 S: Absence alerts: long sick, frequent short absence.
+  Proof: detector names exact employees.
+
+Exit gate 3: hourly worker, clock, roster, overtime law, sick leave pay
+— 3 months exact cents, hand-computed.
+
+### Phase 4 — Payroll completion
+
+Current: strong core (proration, FTE, overtime rule, YTD caps, PAYE,
+benefits, garnishments, components, corrections, ACH/BACS/SEPA files).
+Missing: costing splits, statutory pay deep, pensions deep, contractors,
+multi-entity, per-group runs.
+
+- [ ] P0 M: Pay groups: payrolls per entity/currency/frequency/worker type.
+  Proof: weekly hourly + monthly salary + Gambia groups exact each.
+- [ ] P0 M: Costing allocation: elements split by department/cost center/
+  project, mid-period change splits journals. Proof: move mid-period,
+  journals split at change date, sums tie exact.
+- [ ] P0 L: Multi-entity payroll: entity calendars, currencies, tax sets.
+  Proof: US + UK + Gambia entities, group cost report per currency exact,
+  no blended currency total.
+- [ ] P0 M: Contractors: contractor totals, withholding per rule data.
+  Proof: contractor tax exact, year total ties.
+- [ ] P0 M: Statutory payments: sick pay, maternity/family pay, holiday
+  pay accrual as data, minimum wage floor per country rule. Proof: pay
+  below floor blocked/warned, floor cents come from data exact.
+- [ ] P0 M: Pensions deep: schemes as data, % splits, salary sacrifice flag,
+  auto-enrolment by age/earnings/type, opt-out, contribution files.
+  Proof: eligible worker auto-enrolled, exempt worker not, file sums tie.
+- [ ] P0 M: Benefits deep: elections, waiting periods, employer/employee
+  split by rule. Proof: waiting period pays zero, then exact starts.
+- [ ] P0 M: Loans/advances: recovery per period, balance never negative.
+  Proof: leaver final pay exact, recovery capped correct.
+- [ ] P0 M: Expenses through payroll where allowed: tax-free vs taxable
+  flags. Proof: tax-free meal allowance excluded from taxable gross exact.
+- [ ] P0 S: Garnishment priority order as data + remittance report.
+  Proof: first order pays full, second gets remainder exact.
+- [ ] P0 M: Retro pay deep: backdated raise, tax in correct period per rule,
+  journals by reversal only. Proof: 2 months backdated, tax difference
+  exact in both periods.
+- [ ] P0 M: Off-cycle runs per group/type. Proof: staff bonus rate differs
+  from contractor rate same month exact.
+- [ ] P0 M: Payslips PDF + portal, year-end forms per pack as templates.
+  Proof: PDF text has exact gross/tax/net from run.
+- [ ] P0 M: Payment files schemes as data, sums tie to net total.
+  Proof: file total = sum nets, count exact, per group.
+- [ ] P0 M: Payroll accrual journals: accrue before pay date, reverse on pay.
+  Proof: month-end accrual then reversal leaves zero exact.
+- [ ] P1 M: Equity/stock elements: vest events, tax per rule. Proof exact.
+- [ ] P1 M: New-hire report + tax remittance reports (data only, submission
+  out of scope). Proof: totals tie to runs exact.
+- [ ] P1 S: Payroll reports: cost per department/cost center, tax summary.
+  Proof: sums tie to journals exact.
+
+Exit gate 4: multi-entity multi-group month with costing splits, pension
+auto-enrol, statutory pay, contractor — every worker exact cents.
+
+### Phase 5 — Accounting and finance completion
+
+Current: journals, invoices, bills, payments, credit notes, bank rec,
+budgets, fixed assets, FX, recurring, opening balances, TB/PL/BS/CF, aging.
+Missing: dimensions deep, VAT deep, purchasing, expenses, consolidation,
+period close discipline, inventory (tier P2).
+
+- [ ] P0 M: Dimensions on every journal line (department, cost center,
+  project, entity). Reports filter by dimension, still tie to TB.
+  Proof: PL by cost center sums to PL total exact cents.
+- [ ] P0 M: Multi-entity consolidation: group TB, inter-company elimination,
+  FX translation per currency. Proof: consolidated BS balances,
+  elimination entries exact.
+- [ ] P0 M: Fiscal calendars as data per entity. Proof: period numbers
+  per entity calendar exact.
+- [ ] P0 M: Period lock + year-end close: locked period rejects journals,
+  closing journals generated, reopen by reversal with audit only.
+  Proof: backdated journal rejected, reversal works.
+- [ ] P0 L: VAT/GST/sales tax deep: tax codes as data, multi-rate, reverse
+  charge, return data report (submission out), tax journals per code.
+  Proof: return total ties to tax payable, per-rate subtotals exact.
+- [ ] P0 M: Receivables deep: recurring invoices, credit limits, dunning
+  levels as data, terms per party. Proof: aging buckets exact, dunning
+  level 2 on exact date.
+- [ ] P0 M: Payables deep: approval chains by amount (policy data),
+  payment runs. Proof: over-threshold bill needs second approver,
+  payment run total ties exact.
+- [ ] P1 L: Purchasing: POs, goods receipt, 3-way match (PO/GRN/invoice).
+  Proof: quantity mismatch blocks payment, difference shown exact.
+- [ ] P1 M: Expenses: claims, receipt metadata, approve, pay via bank file
+  or payroll, VAT split per line. Proof: VAT split journals exact,
+  reimbursement pays once only.
+- [ ] P0 M: Bank deep: multiple accounts per entity, import formats as data,
+  auto-match rules, unmatched queue. Live feed later (delivery class).
+  Proof: import 50 lines, match count exact, rec balance ties.
+- [ ] P0 M: FX deep: realized/unrealized gains, month-end revaluation.
+  Proof: revaluation exact vs hand scenario.
+- [ ] P0 M: Fixed assets deep: components, disposals with gain/loss,
+  register reports. Accounts from mapping data only. Proof: disposal
+  journals exact, NBV ties to register.
+- [ ] P1 M: Budgets vs actuals by dimension, rolling forecast, cashflow
+  forecast from AR/AP dates. Proof: forecast sums tie exact.
+- [ ] P2 L: Inventory: items, stock moves, valuation (FIFO/weighted avg
+  as data), COGS journals. Proof: valuation exact on seeded moves.
+- [ ] P0 M: Reports library: TB, PL, BS, cash flow, AR/AP aging, VAT
+  summary, payroll cost, audit report, custom builder (saved filters).
+  Proof: every report ties to journals, hand-checked totals.
+- [ ] P0 M: Controls: maker-checker above thresholds (policy data).
+  Proof: same user cannot create and approve own large payment.
+- [ ] P1 S: Attachments on journals/invoices/bills. Proof: list exact.
+
+Exit gate 5: two-entity close, consolidated reports tie, VAT return data
+ties, hand-verified totals.
+
+### Phase 6 — Platform, security, integrations
+
+Current: Argon2id auth, sessions, API keys, basic roles, RLS, audit,
+outbox, agent policy gate. Missing enterprise baseline.
+
+- [ ] P0 M: Fine-grained roles per module + field masking (bank, salary).
+  Proof: viewer cannot read salary, test per role exact 403/masked.
+- [ ] P0 M: Session hardening: rotation, reuse detection, revoke-all.
+  Proof: reuse of old token rejected, test.
+- [ ] P1 L: SSO OIDC + SAML, SCIM provisioning. Proof: test IdP login,
+  deactivated user loses access.
+- [ ] P1 S: MFA TOTP for admin/payroll roles. Proof: challenge flow.
+- [ ] P0 M: Import wizard: CSV for employees/accounts/opening/time with
+  per-row error report, no silent partial load. Proof: bad row line
+  reported exact, good rows loaded once.
+- [ ] P0 M: Export everywhere: CSV with same filters. Proof: sums tie.
+- [ ] P1 M: Webhooks: signed events (pay run posted, invoice paid, leave
+  approved), retry via outbox. Proof: receiver gets exact payloads.
+- [ ] P1 M: Integrations: calendar push for leave, chat notifications
+  via outbox webhooks. Proof: test receiver exact.
+- [ ] P0 M: Notifications center: approvals, expiry alerts, payroll due.
+  Proof: alert list exact per user.
+- [ ] P0 M: Data rights: full tenant export, tenant delete, retention
+  rules as data. Proof: export has seeded rows, delete removes test tenant.
+- [ ] P0 S: i18n: UI strings + templates per language as data. Proof:
+  second-language payslip renders exact amounts.
+- [ ] P0 M: Accessibility + phone-size self-service. Proof: portal works
+  at phone width, keyboard paths checked.
+- [ ] P0 M: Backups/restore drill timed, structured logs, alerts (Phase G
+  still open). Proof: restore drill record with time.
+- [ ] P1 M: OpenAPI from Go routes, scoped API keys, rate limits. Proof:
+  scoped key denied out-of-scope route exact 403.
+- [ ] P0 M: Agent parity sweep: each new workflow gets agent tool +
+  detector + policy row. Proof: agentcheck extended, over-cap blocked.
+  LLM live blocked until real key set (honest blocker).
+
+Exit gate 6: SSO/MFA test IdP, import/export round trip, webhook proof,
+restore drill timed.
+
+### Phase 7 — Countries: self-serve + Gambia + factory scale
+
+Current: US + UK packs. Fake no-pack country proven. Gambia NOT tested.
+
+- [ ] P0 M: Self-serve drill (timed): fresh tenant, no pack, admin enters
+  taxes/SSC/pension/accounts/calendar/holidays as data only, payroll exact.
+  Proof: drill time recorded; any code change needed = product bug.
+- [ ] P0 L: GAMBIA archetype (first real no-pack country):
+  GRA income tax bands as data (source cited in factory), employee SSC,
+  employer SSC as data, worker types (staff nurse, on-call doctor per call
+  + meal allowance, expatriate per expat rule data, hourly cleaner),
+  departments + cost centers split journals, custom chart in dalasi minor
+  units (bututs, integer money rule holds, unit name is data), leave types,
+  Gambian holidays as data, pension only if law requires (data decides).
+  Hand anchors BEFORE first run: band edges, SSC thresholds, zero-tax low
+  earner. Proof: 3 months exact cents, journals tie, reports tie.
+- [ ] P0 M: Pack conformance harness: every pack ships anchor tests.
+  Proof: US + UK anchors green, Gambia anchors green. Never edit expected
+  to match output blindly; cite Go line if oracle is wrong.
+- [ ] P0 L: Factory scale: seeded generator, hundreds of companies,
+  random-but-seeded, oracle independent. Proof: 100 companies run,
+  every check exact, failures show got vs want cents, runtime stated.
+- [ ] P0 M: New archetypes (one per gate): multi-entity group, manager
+  self-service, contractor-heavy, VAT+purchasing, staffless agent-only,
+  churn, cap firm, zero-tax firm. Proof: list in factory report JSON.
+- [ ] P1 M: Pack authoring guide + second real small country drill using
+  only the guide. Proof: drill passes, time recorded.
+
+Exit gate 7: Gambia exact green, 100 generated companies exact green,
+drill repeatable by a stranger from docs.
+
+### Phase 8 — Web surface parity
+
+Current pages: dashboard, employees, payroll, accounting, reports, flex,
+approvals, today, chat, agents, settings. Agent-first stays.
+
+- [ ] P0 M: Employee portal: my payslips, leave, documents, bank change
+  request, tax forms. Proof in Chrome: sees own data only.
+- [ ] P0 M: Manager pages: team, approvals, team cost. Proof in Chrome:
+  approve leave, next payroll exact cents reflect it.
+- [ ] P0 M: Payroll screens per pay group/entity with variance flags.
+  Proof in Chrome on multi-group seeded tenant.
+- [ ] P0 M: Accounting screens: entity switcher, lock status, VAT summary,
+  consolidation. Proof: switch entity, totals match entity TB exact.
+- [ ] P1 M: HR screens: org chart, headcount plan, recruiting, performance.
+  Proof in Chrome on seeded data.
+- [ ] P1 S: Setup wizard: country (pack or no-pack path) -> entities ->
+  departments -> first employees, agent drafts, human confirms. Proof:
+  Gambia setup with zero API scripts.
+
+Exit gate 8: user click-through in Chrome: manager approves, em
+ployee sees payslip, accountant locks period.
+
+---
+
+## Parity summary (one honest paragraph)
+
+Today Flow proves a strong payroll and accounting core on 6 companies
+with 1,393 exact checks, US and UK packs, one fake no-pack country.
+It is NOT on par with big rivals across the full surface yet.
+Gaps: scoped multi-entity rules, per-person and per-group variance,
+cost allocation, self-service portals, statutory leave pay, pensions,
+VAT, purchasing, expenses, consolidation, period close, SSO/SCIM/MFA,
+imports, webhooks, real Gambia proof, factory at hundreds scale.
+Phases 0 to 8 close them in order, each proven with hand-written
+expected cents before the run. Real bank submission and government
+filing submission stay OUT (files generated, company submits).

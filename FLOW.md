@@ -399,3 +399,13 @@ API_INTERNAL_URL=
 - Every new capability needs a row in `capabilities` and a test.
 - A customer need that does not fit configure/compose/extend is a framework bug.
 - Update this file when a decision changes.
+
+## Phase 0 parity update (2026-12-12)
+
+- Onboarding draft picks pack by country: US us-2024, UK/GB uk-2024, other country empty pack plus self_serve true. Go table test green.
+- Country-scoped rule lookup: payroll passes tenant country. Rules for other countries excluded. Legacy lookup unchanged for empty country.
+- Custom fields PATCH: PATCH /v1/employees/{id}/custom-fields merges, validates, writes role history and audit. Bad key or type returns 400.
+- Per-person tax profile: migration 0013, GET/POST tax-profile API, payroll exemption flags. Employer FICA follows employee exemption.
+- Proof: factory arch6 126 passed 0 failed. Jan net 418283. Feb FICA-exempt net 456533. Mar US-scoped fica 50000 net 406533. Exact got equals want.
+- Regressions: agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean. Go tests agents and payroll pass.
+- Gambia not tested yet. It is Phase 7. Parity not claimed.
