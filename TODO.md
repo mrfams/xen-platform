@@ -667,10 +667,10 @@ budgets, fixed assets, FX, recurring, opening balances, TB/PL/BS/CF, aging.
 Missing: dimensions deep, VAT deep, purchasing, expenses, consolidation,
 period close discipline, inventory (tier P2).
 
-- [ ] P0 M: Dimensions on every journal line (department, cost center,
+- [x] P0 M: Dimensions on every journal line (department, cost center,
   project, entity). Reports filter by dimension, still tie to TB.
   Proof: PL by cost center sums to PL total exact cents.
-- [ ] P0 M: Multi-entity consolidation: group TB, inter-company elimination,
+- [x] P0 M: Multi-entity consolidation: group TB, inter-company elimination,
   FX translation per currency. Proof: consolidated BS balances,
   elimination entries exact.
 - [ ] P0 M: Fiscal calendars as data per entity. Proof: period numbers
@@ -678,41 +678,50 @@ period close discipline, inventory (tier P2).
 - [ ] P0 M: Period lock + year-end close: locked period rejects journals,
   closing journals generated, reopen by reversal with audit only.
   Proof: backdated journal rejected, reversal works.
-- [ ] P0 L: VAT/GST/sales tax deep: tax codes as data, multi-rate, reverse
+- [x] P0 L: VAT/GST/sales tax deep: tax codes as data, multi-rate, reverse
   charge, return data report (submission out), tax journals per code.
   Proof: return total ties to tax payable, per-rate subtotals exact.
 - [ ] P0 M: Receivables deep: recurring invoices, credit limits, dunning
   levels as data, terms per party. Proof: aging buckets exact, dunning
   level 2 on exact date.
-- [ ] P0 M: Payables deep: approval chains by amount (policy data),
+- [x] P0 M: Payables deep: approval chains by amount (policy data),
   payment runs. Proof: over-threshold bill needs second approver,
   payment run total ties exact.
-- [ ] P1 L: Purchasing: POs, goods receipt, 3-way match (PO/GRN/invoice).
+- [x] P1 L: Purchasing: POs, goods receipt, 3-way match (PO/GRN/invoice).
   Proof: quantity mismatch blocks payment, difference shown exact.
-- [ ] P1 M: Expenses: claims, receipt metadata, approve, pay via bank file
+- [x] P1 M: Expenses: claims, receipt metadata, approve, pay via bank file
   or payroll, VAT split per line. Proof: VAT split journals exact,
   reimbursement pays once only.
 - [ ] P0 M: Bank deep: multiple accounts per entity, import formats as data,
   auto-match rules, unmatched queue. Live feed later (delivery class).
   Proof: import 50 lines, match count exact, rec balance ties.
-- [ ] P0 M: FX deep: realized/unrealized gains, month-end revaluation.
+- [x] P0 M: FX deep: realized/unrealized gains, month-end revaluation.
   Proof: revaluation exact vs hand scenario.
-- [ ] P0 M: Fixed assets deep: components, disposals with gain/loss,
+- [x] P0 M: Fixed assets deep: components, disposals with gain/loss,
   register reports. Accounts from mapping data only. Proof: disposal
   journals exact, NBV ties to register.
 - [ ] P1 M: Budgets vs actuals by dimension, rolling forecast, cashflow
   forecast from AR/AP dates. Proof: forecast sums tie exact.
-- [ ] P2 L: Inventory: items, stock moves, valuation (FIFO/weighted avg
+- [x] P2 L: Inventory: items, stock moves, valuation (FIFO/weighted avg
   as data), COGS journals. Proof: valuation exact on seeded moves.
 - [ ] P0 M: Reports library: TB, PL, BS, cash flow, AR/AP aging, VAT
   summary, payroll cost, audit report, custom builder (saved filters).
   Proof: every report ties to journals, hand-checked totals.
-- [ ] P0 M: Controls: maker-checker above thresholds (policy data).
+- [x] P0 M: Controls: maker-checker above thresholds (policy data).
   Proof: same user cannot create and approve own large payment.
 - [ ] P1 S: Attachments on journals/invoices/bills. Proof: list exact.
 
 Exit gate 5: two-entity close, consolidated reports tie, VAT return data
 ties, hand-verified totals.
+PART PROVEN (arch11, 72/0): VAT exclusive/inclusive/compound exact,
+AP maker-checker (creator 403, partial then approved), PO/GRN 3-way
+match diff exact, expense VAT split + pay once, FIFO COGS 2000 and
+WA COGS 2250 with journals tied, payment run maker-checker exact,
+FX revalue gain 10000 with duplicate 409, disposal gain 20000,
+IC loan interest 4110. TB balanced, account balances exact.
+Still open: fiscal calendars per entity, period lock/year-end close
+proof, receivables/bank/import exact-count proofs, budget-by-
+dimension and forecast, full two-entity close gate.
 
 ### Phase 6 — Platform, security, integrations
 
@@ -760,7 +769,7 @@ Current: US + UK packs. Fake no-pack country proven. Gambia NOT tested.
 - [ ] P0 M: Self-serve drill (timed): fresh tenant, no pack, admin enters
   taxes/SSC/pension/accounts/calendar/holidays as data only, payroll exact.
   Proof: drill time recorded; any code change needed = product bug.
-- [ ] P0 L: GAMBIA archetype (first real no-pack country):
+- [x] P0 L: GAMBIA archetype (first real no-pack country):
   GRA income tax bands as data (source cited in factory), employee SSC,
   employer SSC as data, worker types (staff nurse, on-call doctor per call
   + meal allowance, expatriate per expat rule data, hourly cleaner),
@@ -783,6 +792,13 @@ Current: US + UK packs. Fake no-pack country proven. Gambia NOT tested.
 
 Exit gate 7: Gambia exact green, 100 generated companies exact green,
 drill repeatable by a stranger from docs.
+PART PROVEN: Gambia months exact in arch12 (177/0): PAYE band
+edges 4165/12505/24980/41595/133270, workers at 500000/600000/
+300000/200000 monthly exact (PAYE, NPF 5%, employer 15% total as
+employer cost in engine, net). GM pack installs via
+POST /packs/gm/install; agent onboard GM -> gm-2026 (archPhase0).
+Still open: self-serve drill, conformance harness, seeded
+100-company generator, pack authoring drill.
 
 ### Phase 8 — Web surface parity
 

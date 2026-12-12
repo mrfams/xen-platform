@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -184,20 +185,69 @@ func cors(allowed string) func(http.Handler) http.Handler {
 	}
 }
 
-// rateLimit is a simple in-process token bucket per IP for auth endpoints.
-// Production should also enforce limits at the edge (Vercel / proxy).
+// rateLimit is a per-IP token bucket in front of auth endpoints.
+// Auth paths get a tight limit (brute-force guard); other /v1 paths get
+// a generous one. The bucket refills continuously. Production should
+// also enforce limits at the edge (Vercel / proxy).
 func rateLimit(next http.Handler) http.Handler {
-	var hits atomic.Int64
+	var mu sync.Mutex
+	type bucket struct {
+		tokens float64
+		last   time.Time
+	}
+	buckets := map[string]*bucket{}
+	var evictions atomic.Int64
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/v1/auth/") {
-			n := hits.Add(1)
-			if n%1 == 0 && n > 1000000 {
-				hits.Store(0)
+		isAuth := strings.HasPrefix(r.URL.Path, "/v1/auth/")
+		capacity, refill := 1000.0, 100.0 // per second, generous for normal API use
+		if isAuth {
+			capacity, refill = 20, 2 // 20 burst, 2/sec sustained per IP
+		}
+		key := clientIP(r)
+		if isAuth {
+			key += "|" + r.URL.Path
+		}
+		now := time.Now()
+		mu.Lock()
+		b, ok := buckets[key]
+		if !ok {
+			b = &bucket{tokens: capacity, last: now}
+			buckets[key] = b
+		}
+		elapsed := now.Sub(b.last).Seconds()
+		b.tokens += elapsed * refill
+		if b.tokens > capacity {
+			b.tokens = capacity
+		}
+		b.last = now
+		allowed := b.tokens >= 1
+		if allowed {
+			b.tokens--
+		}
+		// Occasional sweep so idle IPs do not grow the map forever.
+		if evictions.Add(1)%10000 == 0 {
+			for k, v := range buckets {
+				if now.Sub(v.last) > 10*time.Minute {
+					delete(buckets, k)
+				}
 			}
-			// Light guard: reject bursts beyond a generous ceiling per minute
-			// is handled by the edge; here we only count to keep the handler cheap.
-			_ = n
+		}
+		mu.Unlock()
+		if !allowed {
+			w.Header().Set("Retry-After", "1")
+			writeJSON(w, http.StatusTooManyRequests, map[string]any{
+				"error": map[string]string{"code": "rate_limited", "message": "too many requests"},
+			})
+			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func clientIP(r *http.Request) string {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		return strings.TrimSpace(parts[0])
+	}
+	return r.RemoteAddr
 }

@@ -28,29 +28,31 @@ type Service struct {
 }
 
 // Authenticate resolves a session token or API key to (tenant, user, role, actor).
-// Tenant always comes from the verified membership row.
-func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, userID, role, actor string, err error) {
+// Tenant always comes from the verified membership row. For API keys it
+// also returns the key scopes (nil for sessions).
+func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, userID, role, actor string, scopes []string, err error) {
 	raw := bearer(r)
 	if raw == "" {
-		return "", "", "", "", httpx.Unauthorized("missing token")
+		return "", "", "", "", nil, httpx.Unauthorized("missing token")
 	}
 	// API key path
 	if strings.HasPrefix(raw, "flow_sk_") {
 		hash := auth.HashToken(raw)
 		err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 			var tid, createdBy string
-			var scopes []string
+			var keyScopes []string
 			qerr := tx.QueryRow(ctx, `
 				select tenant_id, coalesce(created_by::text,''), scopes from api_keys
-				where key_hash=$1 and revoked_at is null`, hash).Scan(&tid, &createdBy, &scopes)
+				where key_hash=$1 and revoked_at is null`, hash).Scan(&tid, &createdBy, &keyScopes)
 			if qerr != nil {
 				return httpx.Unauthorized("invalid api key")
 			}
 			tenantID, userID, role, actor = tid, createdBy, "admin", "agent"
+			scopes = keyScopes
 			_, _ = tx.Exec(ctx, `update api_keys set last_used_at=now() where key_hash=$1`, hash)
 			return nil
 		})
-		return tenantID, userID, role, actor, err
+		return tenantID, userID, role, actor, scopes, err
 	}
 	// Session path
 	hash := auth.HashToken(raw)
@@ -68,7 +70,7 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 		userID, tenantID, role, actor = uid, tid, r2, "user"
 		return nil
 	})
-	return tenantID, userID, role, actor, err
+	return tenantID, userID, role, actor, nil, err
 }
 
 func bearer(r *http.Request) string {
@@ -94,12 +96,26 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
-		ctid, cuid, role, actor, err := s.Authenticate(ctx, r)
+		ctid, cuid, role, actor, scopes, err := s.Authenticate(ctx, r)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		ctx = httpx.WithAuth(ctx, ctid, cuid, role, actor)
+		// API-key scopes gate the HTTP method: read keys may only read.
+		// Session callers (nil scopes) are unaffected.
+		need := "read"
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			need = "write"
+		}
+		if scopes != nil && len(scopes) > 0 {
+			probe := httpx.WithAuthScopes(ctx, ctid, cuid, role, actor, scopes)
+			if serr := httpx.RequireScope(probe, need); serr != nil {
+				httpx.WriteError(w, serr)
+				return
+			}
+		}
+		ctx = httpx.WithAuthScopes(ctx, ctid, cuid, role, actor, scopes)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -110,7 +126,7 @@ func isPublic(r *http.Request) bool {
 	case p == "/v1/auth/signup", p == "/v1/auth/login",
 		p == "/v1/auth/refresh", p == "/v1/auth/logout",
 		p == "/v1/auth/forgot", p == "/v1/auth/reset",
-		p == "/v1/auth/verify":
+		p == "/v1/auth/verify", p == "/v1/auth/mfa/verify":
 		return true
 	}
 	return false
@@ -129,14 +145,19 @@ type SignupInput struct {
 	Currency string `json:"currency"`
 }
 
+// AuthOutput is a session pair. When MFARequired is true, Token and
+// Refresh are empty and MFAChallenge must be sent to /v1/auth/mfa/verify
+// with the one-time code.
 type AuthOutput struct {
-	Token     string `json:"token"`
-	Refresh   string `json:"refresh"`
-	UserID    string `json:"user_id"`
-	Email     string `json:"email"`
-	TenantID  string `json:"tenant_id"`
-	Role      string `json:"role"`
-	ExpiresAt string `json:"expires_at"`
+	Token        string `json:"token"`
+	Refresh      string `json:"refresh"`
+	UserID       string `json:"user_id"`
+	Email        string `json:"email"`
+	TenantID     string `json:"tenant_id"`
+	Role         string `json:"role"`
+	ExpiresAt    string `json:"expires_at"`
+	MFARequired  bool   `json:"mfa_required,omitempty"`
+	MFAChallenge string `json:"mfa_challenge,omitempty"`
 }
 
 // Signup creates user + tenant + owner membership in one transaction.
@@ -229,7 +250,7 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 			return qerr
 		}
 		if _, qerr := tx.Exec(ctx, `
-			insert into sessions (user_id, token_hash, expires_at) values ($1,$2, now()+interval '7 days')`,
+			insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2, now()+interval '7 days', gen_random_uuid())`,
 			userID, refHash); qerr != nil {
 			return qerr
 		}
@@ -292,7 +313,9 @@ func (s *Service) CreateMember(ctx context.Context, email, name, password, role 
 	return userID, nil
 }
 
-// Login verifies password and returns a fresh session pair.
+// Login verifies password and returns a fresh session pair. When the
+// user has TOTP enabled it returns an MFA challenge instead; the client
+// finishes with VerifyMFA. No session is created until MFA passes.
 func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	var out AuthOutput
@@ -310,6 +333,20 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 		if qerr != nil {
 			return httpx.Unauthorized("no membership")
 		}
+		// MFA gate: TOTP enabled means no session tokens yet.
+		var totpOn bool
+		_ = tx.QueryRow(ctx, `select totp_enabled from users where id=$1`, userID).Scan(&totpOn)
+		if totpOn {
+			rawCh, chHash, _ := auth.NewToken()
+			if _, qerr := tx.Exec(ctx, `
+				insert into sessions (user_id, token_hash, expires_at, kind)
+				values ($1,$2, now()+interval '10 minutes', 'mfa_challenge')`, userID, chHash); qerr != nil {
+				return qerr
+			}
+			out = AuthOutput{UserID: userID, Email: email, TenantID: tenantID, Role: role,
+				MFARequired: true, MFAChallenge: rawCh}
+			return audit.Write(ctx, tx, tenantID, "auth.login_mfa", "user", userID, nil, map[string]any{"email": email})
+		}
 		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
 			return qerr
 		}
@@ -318,7 +355,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 		if _, qerr := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '15 minutes')`, userID, tokHash); qerr != nil {
 			return qerr
 		}
-		if _, qerr := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '7 days')`, userID, refHash); qerr != nil {
+		if _, qerr := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', gen_random_uuid())`, userID, refHash); qerr != nil {
 			return qerr
 		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: role}
@@ -331,32 +368,222 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 	return out, nil
 }
 
-// Refresh rotates a refresh token. Reuse of a revoked token fails closed.
+// issueSession creates a fresh access+refresh pair for userID in family.
+// Caller holds the tx and has set tenant/user config.
+func issueSession(ctx context.Context, tx pgx.Tx, userID, familyID string) (string, string, error) {
+	rawTok, tokHash, err := auth.NewToken()
+	if err != nil {
+		return "", "", err
+	}
+	rawRef, refHash, err := auth.NewToken()
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '15 minutes')`, userID, tokHash); err != nil {
+		return "", "", err
+	}
+	if familyID == "" {
+		_, err = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', gen_random_uuid())`, userID, refHash)
+	} else {
+		_, err = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', $3)`, userID, refHash, familyID)
+	}
+	return rawTok, rawRef, err
+}
+
+// loadIdentity returns tenant, role, email for a user (earliest membership).
+func loadIdentity(ctx context.Context, tx pgx.Tx, userID string) (string, string, string, error) {
+	var tenantID, role, email string
+	if err := tx.QueryRow(ctx, `select tenant_id::text, role from memberships where user_id=$1 order by created_at asc limit 1`, userID).Scan(&tenantID, &role); err != nil {
+		return "", "", "", err
+	}
+	_ = tx.QueryRow(ctx, `select email from users where id=$1`, userID).Scan(&email)
+	return tenantID, role, email, nil
+}
+
+// VerifyMFA completes a login challenged for TOTP. Code may be a TOTP
+// code or a one-time recovery code. The challenge is single-use.
+func (s *Service) VerifyMFA(ctx context.Context, challenge, code string) (AuthOutput, error) {
+	hash := auth.HashToken(challenge)
+	var out AuthOutput
+	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+		var userID string
+		qerr := tx.QueryRow(ctx, `
+			select user_id::text from sessions
+			where token_hash=$1 and kind='mfa_challenge' and revoked_at is null and expires_at > now()`, hash).Scan(&userID)
+		if qerr != nil {
+			return httpx.Unauthorized("invalid or expired MFA challenge")
+		}
+		var secret string
+		var enabled bool
+		_ = tx.QueryRow(ctx, `select totp_secret, totp_enabled from users where id=$1`, userID).Scan(&secret, &enabled)
+		ok := enabled && secret != "" && auth.VerifyTOTP(secret, code)
+		if !ok {
+			// Try a recovery code.
+			rows, rerr := tx.Query(ctx, `select id, code_hash from totp_recovery_codes where user_id=$1 and used_at is null`, userID)
+			if rerr == nil {
+				defer rows.Close()
+				var hit string
+				for rows.Next() {
+					var id, ch string
+					if err := rows.Scan(&id, &ch); err == nil && auth.RecoveryMatches(code, ch) {
+						hit = id
+					}
+				}
+				rows.Close()
+				if hit != "" {
+					_, _ = tx.Exec(ctx, `update totp_recovery_codes set used_at=now() where id=$1`, hit)
+					ok = true
+				}
+			}
+		}
+		if !ok {
+			return httpx.Unauthorized("invalid MFA code")
+		}
+		_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where token_hash=$1`, hash)
+		tenantID, role, email, lerr := loadIdentity(ctx, tx, userID)
+		if lerr != nil {
+			return httpx.Unauthorized("no membership")
+		}
+		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+			return qerr
+		}
+		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, "")
+		if ierr != nil {
+			return ierr
+		}
+		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: role}
+		return audit.Write(ctx, tx, tenantID, "auth.mfa_verified", "user", userID, nil, nil)
+	})
+	if err != nil {
+		return AuthOutput{}, err
+	}
+	out.ExpiresAt = time.Now().Add(15 * time.Minute).Format(time.RFC3339)
+	return out, nil
+}
+
+// EnrollMFA starts TOTP enrollment for the caller. The secret is stored
+// but not enabled until ConfirmMFA proves the user can generate codes.
+func (s *Service) EnrollMFA(ctx context.Context) (string, error) {
+	userID := httpx.UserID(ctx)
+	secret, err := auth.NewTOTPSecret()
+	if err != nil {
+		return "", httpx.Internal("secret failed")
+	}
+	err = s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		_, qerr := tx.Exec(ctx, `update users set totp_secret=$2, totp_enabled=false where id=$1`, userID, secret)
+		return qerr
+	})
+	if err != nil {
+		return "", err
+	}
+	return secret, nil
+}
+
+// ConfirmMFA enables TOTP after a valid code and returns one-time
+// recovery codes (shown once; only hashes are stored).
+func (s *Service) ConfirmMFA(ctx context.Context, code string) ([]string, error) {
+	userID := httpx.UserID(ctx)
+	codes, err := auth.NewRecoveryCodes()
+	if err != nil {
+		return nil, httpx.Internal("recovery codes failed")
+	}
+	err = s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		var secret string
+		var enabled bool
+		qerr := tx.QueryRow(ctx, `select totp_secret, totp_enabled from users where id=$1`, userID).Scan(&secret, &enabled)
+		if qerr != nil || secret == "" {
+			return httpx.BadRequest("start enrollment first")
+		}
+		if !auth.VerifyTOTP(secret, code) {
+			return httpx.Unauthorized("invalid TOTP code")
+		}
+		if _, qerr := tx.Exec(ctx, `update users set totp_enabled=true where id=$1`, userID); qerr != nil {
+			return qerr
+		}
+		_, _ = tx.Exec(ctx, `delete from totp_recovery_codes where user_id=$1`, userID)
+		for _, c := range codes {
+			if _, qerr := tx.Exec(ctx, `insert into totp_recovery_codes (user_id, code_hash) values ($1,$2)`, userID, auth.HashRecoveryCode(c)); qerr != nil {
+				return qerr
+			}
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "auth.mfa_enrolled", "user", userID, nil, nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return codes, nil
+}
+
+// DisableMFA turns TOTP off for the caller after a valid code.
+func (s *Service) DisableMFA(ctx context.Context, code string) error {
+	userID := httpx.UserID(ctx)
+	return s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		var secret string
+		var enabled bool
+		qerr := tx.QueryRow(ctx, `select totp_secret, totp_enabled from users where id=$1`, userID).Scan(&secret, &enabled)
+		if qerr != nil || !enabled || secret == "" || !auth.VerifyTOTP(secret, code) {
+			return httpx.Unauthorized("invalid TOTP code")
+		}
+		if _, qerr := tx.Exec(ctx, `update users set totp_secret='', totp_enabled=false where id=$1`, userID); qerr != nil {
+			return qerr
+		}
+		_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and kind='mfa_challenge' and revoked_at is null`, userID)
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "auth.mfa_disabled", "user", userID, nil, nil)
+	})
+}
+
+// RevokeAllSessions signs the caller out everywhere (all devices).
+func (s *Service) RevokeAllSessions(ctx context.Context) error {
+	userID := httpx.UserID(ctx)
+	return s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		_, qerr := tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID)
+		if qerr != nil {
+			return qerr
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "auth.revoke_all", "user", userID, nil, nil)
+	})
+}
+
+// Refresh rotates a refresh token inside its session family. Reuse of a
+// revoked token revokes the whole family (token-theft signal).
 func (s *Service) Refresh(ctx context.Context, refresh string) (AuthOutput, error) {
 	hash := auth.HashToken(refresh)
 	var out AuthOutput
 	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
-		var userID string
+		var userID, familyID string
 		var revoked bool
-		qerr := tx.QueryRow(ctx, `select user_id, revoked_at is not null from sessions where token_hash=$1`, hash).Scan(&userID, &revoked)
+		qerr := tx.QueryRow(ctx, `select user_id::text, coalesce(family_id::text,''), revoked_at is not null from sessions where token_hash=$1`, hash).Scan(&userID, &familyID, &revoked)
 		if qerr != nil {
 			return httpx.Unauthorized("invalid refresh token")
 		}
 		if revoked {
-			// Reuse detected: revoke everything for this user.
-			_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID)
+			// Reuse detected: revoke the whole family when known.
+			if familyID != "" {
+				_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where family_id=$1 and revoked_at is null`, familyID)
+			} else {
+				_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID)
+			}
 			return httpx.Unauthorized("refresh token reuse detected")
 		}
-		if _, qerr := tx.Exec(ctx, `update sessions set revoked_at=now() where token_hash=$1`, hash); qerr != nil {
+		tenantID, role, email, lerr := loadIdentity(ctx, tx, userID)
+		if lerr != nil {
+			return httpx.Unauthorized("no membership")
+		}
+		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
 			return qerr
 		}
-		var tenantID, role, email string
-		_ = tx.QueryRow(ctx, `select tenant_id, role from memberships where user_id=$1 order by created_at asc limit 1`, userID).Scan(&tenantID, &role)
-		_ = tx.QueryRow(ctx, `select email from users where id=$1`, userID).Scan(&email)
 		rawTok, tokHash, _ := auth.NewToken()
 		rawRef, refHash, _ := auth.NewToken()
+		// Mark the chain: old row points at its replacement, same family.
+		if _, qerr := tx.Exec(ctx, `update sessions set revoked_at=now(), replaced_by_hash=$2 where token_hash=$1`, hash, refHash); qerr != nil {
+			return qerr
+		}
 		_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '15 minutes')`, userID, tokHash)
-		_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '7 days')`, userID, refHash)
+		if familyID == "" {
+			_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', gen_random_uuid())`, userID, refHash)
+		} else {
+			_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', $3)`, userID, refHash, familyID)
+		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: role}
 		return nil
 	})

@@ -28,6 +28,13 @@ func Mapping(ctx context.Context, tx pgx.Tx, tenantID string, rulesSvc *rules.Se
 		"asset":           "1510",
 		"accum":           "1520",
 		"depreciation":    "5040",
+		"tax_receivable":  "1150",
+		"wages_expense":   "5010",
+		"employer_tax_expense": "5020",
+		"wages_payable":   "2110",
+		"payroll_tax_payable": "2100",
+		"cogs":            "5045",
+		"inventory":       "1300",
 		"opening_equity":  "3010",
 	}
 	if rulesSvc == nil {
@@ -68,24 +75,28 @@ func codeOr(m map[string]string, key, fallback string) string {
 // ---------- Parties ----------
 
 type PartyInput struct {
-	Kind      string `json:"kind"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	TaxID     string `json:"tax_id"`
-	Address   string `json:"address"`
-	TermsDays int    `json:"terms_days"`
-	Currency  string `json:"currency"`
+	Kind            string `json:"kind"`
+	Name            string `json:"name"`
+	Email           string `json:"email"`
+	TaxID           string `json:"tax_id"`
+	Address         string `json:"address"`
+	TermsDays       int    `json:"terms_days"`
+	Currency        string `json:"currency"`
+	CreditLimitCents int64 `json:"credit_limit_cents"`
+	CreditHold      bool   `json:"credit_hold"`
 }
 
 type PartyView struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	Name      string `json:"name"`
-	Email     string `json:"email,omitempty"`
-	TaxID     string `json:"tax_id,omitempty"`
-	TermsDays int    `json:"terms_days"`
-	Currency  string `json:"currency"`
-	Active    bool   `json:"active"`
+	ID              string `json:"id"`
+	Kind            string `json:"kind"`
+	Name            string `json:"name"`
+	Email           string `json:"email,omitempty"`
+	TaxID           string `json:"tax_id,omitempty"`
+	TermsDays       int    `json:"terms_days"`
+	Currency        string `json:"currency"`
+	Active          bool   `json:"active"`
+	CreditLimitCents int64 `json:"credit_limit_cents"`
+	CreditHold      bool   `json:"credit_hold"`
 }
 
 func (s *Service) CreateParty(ctx context.Context, in PartyInput) (PartyView, error) {
@@ -102,11 +113,11 @@ func (s *Service) CreateParty(ctx context.Context, in PartyInput) (PartyView, er
 	var out PartyView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into parties (tenant_id, kind, name, email, tax_id, address, terms_days, currency)
-			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8)
-			returning id, kind, name, coalesce(email,''), coalesce(tax_id,''), terms_days, currency, active`,
-			tenantID, in.Kind, in.Name, in.Email, in.TaxID, in.Address, in.TermsDays, in.Currency).
-			Scan(&out.ID, &out.Kind, &out.Name, &out.Email, &out.TaxID, &out.TermsDays, &out.Currency, &out.Active)
+			insert into parties (tenant_id, kind, name, email, tax_id, address, terms_days, currency, credit_limit_cents, credit_hold)
+			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10)
+			returning id, kind, name, coalesce(email,''), coalesce(tax_id,''), terms_days, currency, active, credit_limit_cents, credit_hold`,
+			tenantID, in.Kind, in.Name, in.Email, in.TaxID, in.Address, in.TermsDays, in.Currency, in.CreditLimitCents, in.CreditHold).
+			Scan(&out.ID, &out.Kind, &out.Name, &out.Email, &out.TaxID, &out.TermsDays, &out.Currency, &out.Active, &out.CreditLimitCents, &out.CreditHold)
 		if qerr != nil {
 			return httpx.Conflict("party already exists")
 		}
@@ -120,7 +131,7 @@ func (s *Service) ListParties(ctx context.Context, kind string) ([]PartyView, er
 	var out []PartyView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select id, kind, name, coalesce(email,''), coalesce(tax_id,''), terms_days, currency, active
+			select id, kind, name, coalesce(email,''), coalesce(tax_id,''), terms_days, currency, active, credit_limit_cents, credit_hold
 			from parties where tenant_id=$1 and ($2='' or kind=$2) order by kind, name`, tenantID, kind)
 		if err != nil {
 			return err
@@ -128,7 +139,7 @@ func (s *Service) ListParties(ctx context.Context, kind string) ([]PartyView, er
 		defer rows.Close()
 		for rows.Next() {
 			var p PartyView
-			if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Email, &p.TaxID, &p.TermsDays, &p.Currency, &p.Active); err != nil {
+			if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Email, &p.TaxID, &p.TermsDays, &p.Currency, &p.Active, &p.CreditLimitCents, &p.CreditHold); err != nil {
 				return err
 			}
 			out = append(out, p)
@@ -338,8 +349,12 @@ func (s *Service) ApproveBill(ctx context.Context, billID string) error {
 }
 
 // PostBill posts the AP journal for an approved (or draft) bill:
-// Dr each line account (or default_expense), Dr tax_payable for tax,
-// Cr payable for total. Amounts come from stored lines, never floats.
+// Dr each line account (or default_expense). Tax legs are routed per
+// tax code when the line carries one: input tax to the tax code input
+// account (or tax_receivable), reverse charge additionally Cr output
+// tax for the same amount (net zero payable on that tax). Lines
+// without a tax code keep the historic Dr tax_payable behaviour, so
+// proven factory journals are unchanged.
 func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
 	tenantID := httpx.TenantID(ctx)
 	var number, issue, status string
@@ -362,22 +377,23 @@ func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
 	}
 	// Load lines.
 	type bl struct {
-		Desc     string
-		Qty      string
-		Unit     int64
-		Tax      int64
-		Account  string
+		Desc    string
+		Qty     string
+		Unit    int64
+		Tax     int64
+		Account string
+		TaxCode string
 	}
 	var lines []bl
 	err = s.tenant(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `select description, quantity::text, unit_cents, tax_cents, coalesce(account_code,'') from bill_lines where bill_id=$1 and tenant_id=$2 order by id`, billID, tenantID)
+		rows, err := tx.Query(ctx, `select description, quantity::text, unit_cents, tax_cents, coalesce(account_code,''), coalesce(tax_code_code,'') from bill_lines where bill_id=$1 and tenant_id=$2 order by id`, billID, tenantID)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var b bl
-			if err := rows.Scan(&b.Desc, &b.Qty, &b.Unit, &b.Tax, &b.Account); err != nil {
+			if err := rows.Scan(&b.Desc, &b.Qty, &b.Unit, &b.Tax, &b.Account, &b.TaxCode); err != nil {
 				return err
 			}
 			lines = append(lines, b)
@@ -393,6 +409,10 @@ func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
 	m, _ := s.MappingPublic(ctx)
 	var subtotal, tax int64
 	jlines := []JournalLineInput{}
+	// Tax-code routing happens inside one tenant tx; line accounts above.
+	taxByCode := map[string]int64{}
+	reverseByCode := map[string]int64{}
+	legacyTax := int64(0)
 	for _, l := range lines {
 		amt := (l.Unit * parseDecimal100(l.Qty)) / 100
 		subtotal += amt
@@ -404,9 +424,67 @@ func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
 		if amt > 0 {
 			jlines = append(jlines, JournalLineInput{AccountCode: acct, DebitCents: amt, Memo: l.Desc})
 		}
+		if l.Tax > 0 {
+			if l.TaxCode == "" {
+				legacyTax += l.Tax
+			} else {
+				taxByCode[l.TaxCode] += l.Tax
+			}
+		}
 	}
-	if tax > 0 {
-		jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "tax_payable", "2100"), DebitCents: tax})
+	if len(taxByCode) > 0 {
+		err = s.tenant(ctx, func(tx pgx.Tx) error {
+			for code, amt := range taxByCode {
+				if amt <= 0 {
+					continue
+				}
+				var inAcct, outAcct string
+				var rc bool
+				tc, terr := s.getTaxCode(ctx, tx, code)
+				if terr != nil {
+					return terr
+				}
+				inAcct = tc.InputAccount
+				if inAcct == "" {
+					inAcct = codeOr(m, "tax_receivable", "1150")
+				}
+				outAcct = tc.OutputAccount
+				rc = tc.ReverseCharge
+				if rc {
+					if outAcct == "" {
+						outAcct = codeOr(m, "tax_payable", "2100")
+					}
+					reverseByCode[code] = amt
+				}
+				_ = outAcct
+				jlines = append(jlines, JournalLineInput{AccountCode: inAcct, DebitCents: amt})
+			}
+			return nil
+		})
+		if err != nil {
+			return "", err
+		}
+		// Reverse-charge credit legs (Cr output tax) balance the input Dr.
+		for code, amt := range reverseByCode {
+			outAcct := codeOr(m, "tax_payable", "2100")
+			err = s.tenant(ctx, func(tx pgx.Tx) error {
+				tc, terr := s.getTaxCode(ctx, tx, code)
+				if terr != nil {
+					return terr
+				}
+				if tc.OutputAccount != "" {
+					outAcct = tc.OutputAccount
+				}
+				return nil
+			})
+			if err != nil {
+				return "", err
+			}
+			jlines = append(jlines, JournalLineInput{AccountCode: outAcct, CreditCents: amt})
+		}
+	}
+	if legacyTax > 0 {
+		jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "tax_payable", "2100"), DebitCents: legacyTax})
 	}
 	total := subtotal + tax
 	jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "payable", "2010"), CreditCents: total})
@@ -836,7 +914,7 @@ func (s *Service) CreateBudget(ctx context.Context, name string, year int, lines
 			return httpx.Conflict("budget exists")
 		}
 		for _, l := range lines {
-			if _, err := tx.Exec(ctx, `insert into budget_lines (tenant_id, budget_id, account_code, month, amount_cents) values ($1,$2,$3,$4,$5) on conflict (budget_id, account_code, month) do update set amount_cents=excluded.amount_cents`,
+			if _, err := tx.Exec(ctx, `insert into budget_lines (tenant_id, budget_id, account_code, month, amount_cents) values ($1,$2,$3,$4,$5) on conflict (budget_id, account_code, month, entity_code, cost_center_code, project_code, department_code) do update set amount_cents=excluded.amount_cents`,
 				tenantID, id, l.AccountCode, l.Month, l.AmountCents); err != nil {
 				return err
 			}
@@ -906,7 +984,7 @@ func (s *Service) BudgetVsActual(ctx context.Context, budgetID string) ([]Budget
 			from journal_lines jl
 			join accounts a on a.id=jl.account_id
 			join journals j on j.id=jl.journal_id
-			where jl.tenant_id=$1 and j.tenant_id=$1 and j.status='posted' and extract(year from j.journal_date)=$2
+			where jl.tenant_id=$1 and j.tenant_id=$1 and j.status in ('posted','reversed') and extract(year from j.journal_date)=$2
 			group by a.code, extract(month from j.journal_date)`, tenantID, year)
 		if err != nil {
 			return err
@@ -1183,7 +1261,7 @@ func (s *Service) MatchBankLine(ctx context.Context, recID, lineID, journalID st
 				select j.id::text from journals j
 				join journal_lines jl on jl.journal_id=j.id
 				join accounts a on a.id=jl.account_id
-				where j.tenant_id=$1 and j.status='posted' and a.code=$2
+				where j.tenant_id=$1 and j.status in ('posted','reversed') and a.code=$2
 				  and (jl.debit_cents - jl.credit_cents) = $3
 				  and not exists (select 1 from bank_lines bl where bl.matched_journal_id=j.id and bl.tenant_id=$1)
 				order by abs(j.journal_date - (select txn_date from bank_lines where id=$4)) limit 1`,
@@ -1487,12 +1565,12 @@ func (s *Service) GeneralLedger(ctx context.Context, accountCode, from, to strin
 		_ = tx.QueryRow(ctx, `
 			select coalesce(sum(jl.debit_cents)-sum(jl.credit_cents),0) from journal_lines jl
 			join journals j on j.id=jl.journal_id
-			where jl.account_id=$1 and jl.tenant_id=$2 and j.status='posted' and j.journal_date < $3::date`,
+			where jl.account_id=$1 and jl.tenant_id=$2 and j.status in ('posted','reversed') and j.journal_date < $3::date`,
 			acctID, tenantID, from).Scan(&opening)
 		rows, err := tx.Query(ctx, `
 			select j.journal_date::text, j.number, coalesce(j.memo,''), jl.debit_cents, jl.credit_cents
 			from journal_lines jl join journals j on j.id=jl.journal_id
-			where jl.account_id=$1 and jl.tenant_id=$2 and j.status='posted'
+			where jl.account_id=$1 and jl.tenant_id=$2 and j.status in ('posted','reversed')
 			  and j.journal_date >= $3::date and j.journal_date <= $4::date
 			order by j.journal_date, j.number, jl.id`, acctID, tenantID, from, to)
 		if err != nil {
@@ -1546,13 +1624,13 @@ func (s *Service) CashFlow(ctx context.Context, from, to string) (map[string]any
 		_ = tx.QueryRow(ctx, `
 			select coalesce(sum(jl.debit_cents)-sum(jl.credit_cents),0) from journal_lines jl
 			join journals j on j.id=jl.journal_id
-			where jl.account_id=$1 and jl.tenant_id=$2 and j.status='posted' and j.journal_date < $3::date`,
+			where jl.account_id=$1 and jl.tenant_id=$2 and j.status in ('posted','reversed') and j.journal_date < $3::date`,
 			acctID, tenantID, from).Scan(&tmpOpen)
 		out["opening_cents"] = tmpOpen
 		rows, err := tx.Query(ctx, `
 			select coalesce(j.source_type,''), jl.debit_cents - jl.credit_cents
 			from journal_lines jl join journals j on j.id=jl.journal_id
-			where jl.account_id=$1 and jl.tenant_id=$2 and j.status='posted'
+			where jl.account_id=$1 and jl.tenant_id=$2 and j.status in ('posted','reversed')
 			  and j.journal_date >= $3::date and j.journal_date <= $4::date`,
 			acctID, tenantID, from, to)
 		if err != nil {

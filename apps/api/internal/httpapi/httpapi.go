@@ -130,6 +130,66 @@ func (s *Server) app(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("POST /v1/auth/mfa/verify", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Challenge string `json:"challenge"`
+			Code      string `json:"code"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.App.VerifyMFA(r.Context(), in.Challenge, in.Code)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/auth/mfa/enroll", func(w http.ResponseWriter, r *http.Request) {
+		secret, err := s.App.EnrollMFA(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"secret": secret, "otp_auth_url": "otpauth://totp/Flow?secret=" + secret})
+	})
+	mux.HandleFunc("POST /v1/auth/mfa/confirm", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Code string `json:"code"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		codes, err := s.App.ConfirmMFA(r.Context(), in.Code)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"status": "enabled", "recovery_codes": codes})
+	})
+	mux.HandleFunc("POST /v1/auth/mfa/disable", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Code string `json:"code"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.App.DisableMFA(r.Context(), in.Code); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "disabled"})
+	})
+	mux.HandleFunc("POST /v1/auth/revoke-all", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.App.RevokeAllSessions(r.Context()); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "revoked"})
+	})
 	mux.HandleFunc("POST /v1/auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
 	})
@@ -2141,18 +2201,19 @@ func (s *Server) acct(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /v1/bills", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Number string                    `json:"number"`
-			Vendor string                    `json:"vendor_name"`
-			Issue  string                    `json:"issue_date"`
-			Due    string                    `json:"due_date"`
-			Memo   string                    `json:"memo"`
-			Lines  []accounting.DocLineInput `json:"lines"`
+			Number          string                    `json:"number"`
+			Vendor          string                    `json:"vendor_name"`
+			PurchaseOrderID string                    `json:"purchase_order_id"`
+			Issue           string                    `json:"issue_date"`
+			Due             string                    `json:"due_date"`
+			Memo            string                    `json:"memo"`
+			Lines           []accounting.DocLineInput `json:"lines"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		id, err := s.Acct.CreateBill(r.Context(), in.Number, in.Vendor, in.Issue, in.Due, in.Memo, in.Lines)
+		id, err := s.Acct.CreateBillPO(r.Context(), in.Number, in.Vendor, in.PurchaseOrderID, in.Issue, in.Due, in.Memo, in.Lines)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -2538,7 +2599,7 @@ func (s *Server) acct(mux *http.ServeMux) {
 		if asOf == "" {
 			asOf = time.Now().UTC().Format("2006-01-02")
 		}
-		rows, td, tc, err := s.Acct.TrialBalanceFiltered(r.Context(), asOf, r.URL.Query().Get("entity_code"), r.URL.Query().Get("cost_center_code"), r.URL.Query().Get("project_code"))
+		rows, td, tc, err := s.Acct.TrialBalanceFilteredDept(r.Context(), asOf, r.URL.Query().Get("entity_code"), r.URL.Query().Get("cost_center_code"), r.URL.Query().Get("project_code"), r.URL.Query().Get("department_code"))
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -2633,6 +2694,8 @@ func (s *Server) acct(mux *http.ServeMux) {
 			"balanced": assets == liab+equity+retained,
 		})
 	})
+	s.acctP5(mux)
+	s.phase6(mux)
 }
 
 func (s *Server) flex(mux *http.ServeMux) {
@@ -3145,7 +3208,16 @@ func (s *Server) ProcessOutbox(ctx context.Context) (int, error) {
 		}
 		return nil
 	})
-	return processed, err
+	if err != nil {
+		return processed, err
+	}
+	// Webhook deliveries ride the same tick (HTTP receivers get events).
+	if n, werr := s.Acct.DeliverWebhooks(ctx, 20); werr != nil {
+		return processed + n, werr
+	} else {
+		processed += n
+	}
+	return processed, nil
 }
 
 func sendResend(ctx context.Context, key, from, to, subject, body string) error {
@@ -3170,11 +3242,48 @@ func sendResend(ctx context.Context, key, from, to, subject, body string) error 
 	return nil
 }
 
-// OpenAPI returns a minimal spec for the typed client.
+// OpenAPI returns the route surface. Paths are listed so clients and
+// reviewers can see the real API without reading the mux.
 func OpenAPI() map[string]any {
+	paths := map[string]any{}
+	add := func(p, summary string) {
+		paths[p] = map[string]any{"summary": summary}
+	}
+	for _, p := range []string{
+		"/v1/auth/signup", "/v1/auth/login", "/v1/auth/refresh", "/v1/auth/logout",
+		"/v1/auth/forgot", "/v1/auth/reset", "/v1/auth/verify",
+		"/v1/auth/mfa/verify", "/v1/auth/mfa/enroll", "/v1/auth/mfa/confirm",
+		"/v1/auth/mfa/disable", "/v1/auth/revoke-all",
+		"/v1/me", "/v1/tenants", "/v1/members", "/v1/api-keys",
+		"/v1/packs/us/install", "/v1/packs/uk/install", "/v1/packs/gm/install",
+		"/v1/employees", "/v1/employees/{id}", "/v1/employees/terms",
+		"/v1/departments", "/v1/entities", "/v1/cost-centers", "/v1/projects",
+		"/v1/leave-requests", "/v1/time-entries", "/v1/shifts", "/v1/clock/in", "/v1/clock/out",
+		"/v1/me/employee", "/v1/me/team", "/v1/me/payslip/{lineID}/pdf",
+		"/v1/pay-cycles", "/v1/pay-runs", "/v1/pay-runs/{id}/calculate",
+		"/v1/pay-runs/{id}/approve", "/v1/pay-runs/{id}/post", "/v1/pay-runs/{id}/accrue",
+		"/v1/accounts", "/v1/journals", "/v1/invoices", "/v1/bills", "/v1/payments",
+		"/v1/parties", "/v1/budgets", "/v1/assets", "/v1/bank/reconciliations",
+		"/v1/tax-codes", "/v1/tax/compute", "/v1/reports/vat-return",
+		"/v1/ap-policies", "/v1/purchase-orders", "/v1/goods-receipts",
+		"/v1/expenses", "/v1/inventory/items", "/v1/inventory/moves",
+		"/v1/payment-runs", "/v1/recurring-invoices", "/v1/dunning-levels",
+		"/v1/bank-accounts", "/v1/bank-import-rules", "/v1/fx/revalue",
+		"/v1/fiscal-calendars", "/v1/reports/trial-balance", "/v1/reports/pl",
+		"/v1/reports/balance-sheet", "/v1/reports/cashflow", "/v1/reports/consolidated-tb",
+		"/v1/imports/csv", "/v1/webhooks", "/v1/webhooks/deliveries",
+		"/v1/ops/alerts", "/v1/ops/backups", "/v1/module-permissions",
+		"/v1/exports/employees.csv", "/v1/exports/trial-balance.csv", "/v1/audit-report.csv",
+		"/v1/agents/today", "/v1/agents/detectors", "/v1/agents/tools",
+		"/v1/agents/actions", "/v1/agents/actions/pending", "/v1/agents/memories",
+		"/v1/agents/knowledge", "/v1/agents/gaps", "/v1/rules", "/v1/meta/objects",
+		"/v1/health", "/openapi.json",
+	} {
+		add(p, "Flow API")
+	}
 	return map[string]any{
 		"openapi": "3.1.0",
 		"info":    map[string]any{"title": "Flow API", "version": "1.0.0"},
-		"paths":   map[string]any{},
+		"paths":   paths,
 	}
 }

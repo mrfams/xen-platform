@@ -15,6 +15,9 @@ export default function Payroll() {
   const [ps, setPs] = useState("2024-01-01");
   const [pe, setPe] = useState("2024-01-31");
   const [payDate, setPayDate] = useState("2024-01-31");
+  const [groups, setGroups] = useState<any[]>([]);
+  const [groupId, setGroupId] = useState("");
+  useEffect(() => { api.payGroups().then(setGroups).catch(() => setGroups([])); }, []);
 
   async function load() {
     try { setRuns(await api.payRuns()); setError(""); }
@@ -33,7 +36,9 @@ export default function Payroll() {
     e.preventDefault();
     setBusy(true); setError(""); setMsg("");
     try {
-      const created: any = await api.createPayRun({ label, period_start: ps, period_end: pe, pay_date: payDate });
+      const body: any = { label, period_start: ps, period_end: pe, pay_date: payDate };
+      if (groupId) body.pay_group_id = groupId;
+      const created: any = await api.createPayRun(body);
       const calc: any = await api.calculatePayRun(created.id);
       setSelected(calc);
       setMsg(`Calculated: ${calc.lines?.length ?? 0} employee lines.`);
@@ -56,6 +61,11 @@ export default function Payroll() {
             <label>Period start</label><input type="date" value={ps} onChange={(e) => setPs(e.target.value)} />
             <label>Period end</label><input type="date" value={pe} onChange={(e) => setPe(e.target.value)} />
             <label>Pay date</label><input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+            <label>Pay group (all staff if blank)</label>
+            <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">All staff</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.name ?? g.code ?? g.id}</option>)}
+            </select>
             <button className="primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "Working…" : "Create + calculate"}</button>
           </form>
           <h3>Runs</h3>

@@ -14,8 +14,8 @@ func TestOnboardDraftPackByCountry(t *testing.T) {
 		{"us", "us-2024", false},
 		{"UK", "uk-2024", false},
 		{"GB", "uk-2024", false},
-		{"GM", "", true},
-		{"Gambia", "", true},
+		{"GM", "gm-2026", false},
+		{"Gambia", "gm-2026", false},
 		{"ZZ", "", true},
 		{"", "us-2024", false}, // legacy default for old callers
 	}

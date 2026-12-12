@@ -11,6 +11,7 @@ const NAV = [
   ["/chat", "Chat"],
   ["/agents", "Agents"],
   ["/employees", "Employees"],
+  ["/me", "My record"],
   ["/payroll", "Payroll"],
   ["/accounting", "Accounting"],
   ["/reports", "Reports"],

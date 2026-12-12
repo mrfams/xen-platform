@@ -20,6 +20,7 @@ const (
 	keyUserID
 	keyRole
 	keyActorType
+	keyScopes
 )
 
 // WithRequestID stores the request ID.
@@ -41,6 +42,51 @@ func WithAuth(ctx context.Context, tenantID, userID, role, actorType string) con
 	ctx = context.WithValue(ctx, keyUserID, userID)
 	ctx = context.WithValue(ctx, keyRole, role)
 	return context.WithValue(ctx, keyActorType, actorType)
+}
+
+// WithAuthScopes also stores API-key scopes (nil = session, unrestricted).
+func WithAuthScopes(ctx context.Context, tenantID, userID, role, actorType string, scopes []string) context.Context {
+	ctx = WithAuth(ctx, tenantID, userID, role, actorType)
+	return context.WithValue(ctx, keyScopes, scopes)
+}
+
+// APIScopes returns stored scopes, or nil when the caller is a session
+// (no key scopes). A non-nil empty slice means a key with no scopes.
+func APIScopes(ctx context.Context) []string {
+	if v, ok := ctx.Value(keyScopes).([]string); ok {
+		return v
+	}
+	return nil
+}
+
+// HasScope reports whether the caller may act under scope.
+// Sessions (nil scopes) may do everything. A key may do what its
+// scopes say: "read" allows reads, "write" allows writes, "admin"
+// allows both. An empty but non-nil scope list (legacy keys) allows
+// everything, so existing keys keep working.
+func HasScope(ctx context.Context, scope string) bool {
+	scopes := APIScopes(ctx)
+	if scopes == nil || len(scopes) == 0 {
+		return true
+	}
+	for _, s := range scopes {
+		if s == scope || s == "admin" {
+			return true
+		}
+		if scope == "read" && s == "write" {
+			// write implies read, so dashboards still work.
+			return true
+		}
+	}
+	return false
+}
+
+// RequireScope returns an error when the caller's key lacks scope.
+func RequireScope(ctx context.Context, scope string) error {
+	if !HasScope(ctx, scope) {
+		return Forbidden("api key lacks " + scope + " scope")
+	}
+	return nil
 }
 
 // TenantID returns the tenant from the verified session. Never from a header.

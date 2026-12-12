@@ -57,6 +57,17 @@ var Registry = []Tool{
 	{Key: "knowledge.write", Risk: "write_draft"},
 	{Key: "gap.log", Risk: "write_draft"},
 	{Key: "journal.draft", Risk: "write_draft"},
+	{Key: "expense.draft", Risk: "write_draft"},
+	{Key: "expense.approve_draft", Risk: "write_draft"},
+	{Key: "po.draft", Risk: "write_draft"},
+	{Key: "grn.draft", Risk: "write_draft"},
+	{Key: "inventory.draft", Risk: "write_draft"},
+	{Key: "payment_run.draft", Risk: "write_draft"},
+	{Key: "tax_code.draft", Risk: "write_draft"},
+	{Key: "fx.revalue_draft", Risk: "write_draft"},
+	{Key: "asset.dispose_draft", Risk: "write_draft"},
+	{Key: "bank.import_draft", Risk: "write_draft"},
+	{Key: "recurring_invoice.draft", Risk: "write_draft"},
 	{Key: "invoice.draft", Risk: "write_draft"},
 	{Key: "bill.draft", Risk: "write_draft"},
 	{Key: "bill.payment_draft", Risk: "write_draft"},
@@ -409,9 +420,10 @@ func (s *Service) RunDetectors(ctx context.Context) ([]Finding, error) {
 
 // OnboardDraft turns onboarding answers into a draft config summary.
 // The human approves before anything is installed. Pack choice follows
-// the country answer: US -> us-2024, UK/GB -> uk-2024. Any other country
-// has no pack yet, so the draft takes the self-serve path (rules and
-// accounts entered as data) instead of forcing a US pack.
+// the country answer: US -> us-2024, UK/GB -> uk-2024, GM/GAMBIA ->
+// gm-2026. Any other country has no pack yet, so the draft takes the
+// self-serve path (rules and accounts entered as data) instead of
+// forcing a known pack.
 func OnboardDraft(answers map[string]any) map[string]any {
 	country, _ := answers["country"].(string)
 	country = strings.ToUpper(strings.TrimSpace(country))
@@ -428,6 +440,9 @@ func OnboardDraft(answers map[string]any) map[string]any {
 		steps = []string{"install pack", "add employees", "confirm pay frequency", "set agent policy caps"}
 	case "UK", "GB":
 		pack, selfServe = "uk-2024", false
+		steps = []string{"install pack", "add employees", "confirm pay frequency", "set agent policy caps"}
+	case "GM", "GAMBIA":
+		pack, selfServe = "gm-2026", false
 		steps = []string{"install pack", "add employees", "confirm pay frequency", "set agent policy caps"}
 	}
 	return map[string]any{

@@ -180,8 +180,12 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		// Attach latest term per employee.
+		// Attach latest term per employee (masked for members/viewers).
 		for i := range out {
+			if !s.canSeePay(ctx, tx, out[i].ID) {
+				maskView(&out[i])
+				continue
+			}
 			var t TermView
 			qerr := tx.QueryRow(ctx, `
 				select id, kind, amount_cents, coalesce(hours_per_period::text,''), coalesce(fte::text,'1'), pay_frequency, effective_from::text, coalesce(effective_to::text,'')
@@ -211,24 +215,51 @@ func (s *Service) GetEmployee(ctx context.Context, id string) (EmployeeView, err
 			return httpx.NotFound("employee not found")
 		}
 		_ = json.Unmarshal(custom, &out.CustomFields)
-		rows, err := tx.Query(ctx, `
-			select id, kind, amount_cents, coalesce(hours_per_period::text,''), coalesce(fte::text,'1'), pay_frequency, effective_from::text, coalesce(effective_to::text,'')
-			from employment_terms where tenant_id=$1 and employee_id=$2 order by effective_from desc`,
-			httpx.TenantID(ctx), id)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var t TermView
-			if err := rows.Scan(&t.ID, &t.Kind, &t.AmountCents, &t.HoursPerPeriod, &t.FTE, &t.PayFrequency, &t.EffectiveFrom, &t.EffectiveTo); err != nil {
+		if !s.canSeePay(ctx, tx, id) {
+			maskView(&out)
+		} else {
+			rows, err := tx.Query(ctx, `
+				select id, kind, amount_cents, coalesce(hours_per_period::text,''), coalesce(fte::text,'1'), pay_frequency, effective_from::text, coalesce(effective_to::text,'')
+				from employment_terms where tenant_id=$1 and employee_id=$2 order by effective_from desc`,
+				httpx.TenantID(ctx), id)
+			if err != nil {
 				return err
 			}
-			out.Terms = append(out.Terms, t)
+			defer rows.Close()
+			for rows.Next() {
+				var t TermView
+				if err := rows.Scan(&t.ID, &t.Kind, &t.AmountCents, &t.HoursPerPeriod, &t.FTE, &t.PayFrequency, &t.EffectiveFrom, &t.EffectiveTo); err != nil {
+					return err
+				}
+				out.Terms = append(out.Terms, t)
+			}
+			if err := rows.Err(); err != nil {
+				return err
+			}
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
+}
+
+// canSeePay reports whether the caller may see pay amounts and bank
+// hints for employeeID: managers and above, or the employee themself
+// (linked login). Members and viewers see masked views.
+func (s *Service) canSeePay(ctx context.Context, tx pgx.Tx, employeeID string) bool {
+	if httpx.HasRole(httpx.Role(ctx), "manager") {
+		return true
+	}
+	var linked string
+	qerr := tx.QueryRow(ctx, `
+		select coalesce(employee_id::text,'') from memberships
+		where tenant_id=$1 and user_id=$2 limit 1`, httpx.TenantID(ctx), httpx.UserID(ctx)).Scan(&linked)
+	return qerr == nil && linked != "" && linked == employeeID
+}
+
+// maskView hides pay terms and bank hints for callers without pay rights.
+func maskView(v *EmployeeView) {
+	v.Terms = nil
+	v.BankLast4 = ""
 }
 
 // CreateTerm adds employment terms.

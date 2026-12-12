@@ -300,14 +300,26 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			fedExpr, fedVer, _ = loadRuleFor(ctx, tx, s, "uk_paye", tCountry)
 			cumFed = fedExpr != ""
 		}
+		if fedExpr == "" {
+			// Gambia PAYE is a monthly non-cumulative table (GRA).
+			fedExpr, fedVer, _ = loadRuleFor(ctx, tx, s, "gm_paye", tCountry)
+		}
 		ficaExpr, _, _ := loadRuleFor(ctx, tx, s, "us_fica", tCountry)
 		if ficaExpr == "" {
 			// UK employee NIC is per-period, never cumulative.
 			ficaExpr, _, _ = loadRuleFor(ctx, tx, s, "uk_employee_nic", tCountry)
 		}
+		if ficaExpr == "" {
+			// Gambia employee NPF: 5% of basic (SSHFC).
+			ficaExpr, _, _ = loadRuleFor(ctx, tx, s, "gm_employee_npf", tCountry)
+		}
 		futaExpr, _, _ := loadRuleFor(ctx, tx, s, "us_futa", tCountry)
 		if futaExpr == "" {
 			futaExpr, _, _ = loadRuleFor(ctx, tx, s, "uk_employer_nic", tCountry)
+		}
+		if futaExpr == "" {
+			// Gambia employer NPF: 10% of basic (SSHFC).
+			futaExpr, _, _ = loadRuleFor(ctx, tx, s, "gm_employer_npf", tCountry)
 		}
 		stateExpr, _, _ := loadRuleFor(ctx, tx, s, "us_state_tax", tCountry) // optional; missing = 0
 		_ = fedVer

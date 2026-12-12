@@ -186,6 +186,63 @@ func (s *Service) RunDetectorsExtra(ctx context.Context) ([]Finding, error) {
 			}
 			rows13.Close()
 		}
+		// Phase 5/6 detectors: overdue bills, held credit invoices,
+		// pending expenses, low stock, stale bank lines.
+		rowsB, err := tx.Query(ctx, `
+			select id, number from bills
+			where tenant_id=$1 and status='approved' and due_date < current_date limit 50`, tenantID)
+		if err == nil {
+			for rowsB.Next() {
+				var id, num string
+				_ = rowsB.Scan(&id, &num)
+				findings = append(findings, Finding{Kind: "overdue_bill", Detail: "Approved bill overdue: " + num, Entity: id})
+			}
+			rowsB.Close()
+		}
+		rowsC, err := tx.Query(ctx, `
+			select id, number from invoices
+			where tenant_id=$1 and status='draft' and coalesce(memo,'') like '%credit_hold%' limit 50`, tenantID)
+		if err == nil {
+			for rowsC.Next() {
+				var id, num string
+				_ = rowsC.Scan(&id, &num)
+				findings = append(findings, Finding{Kind: "credit_hold_invoice", Detail: "Invoice blocked by credit hold: " + num, Entity: id})
+			}
+			rowsC.Close()
+		}
+		rowsD, err := tx.Query(ctx, `
+			select id, number from expense_claims
+			where tenant_id=$1 and status='draft' and created_at < now() - interval '3 days' limit 50`, tenantID)
+		if err == nil {
+			for rowsD.Next() {
+				var id, num string
+				_ = rowsD.Scan(&id, &num)
+				findings = append(findings, Finding{Kind: "expense_waiting", Detail: "Expense claim waits over 3 days: " + num, Entity: id})
+			}
+			rowsD.Close()
+		}
+		rowsE, err := tx.Query(ctx, `
+			select id, number from purchase_orders
+			where tenant_id=$1 and status='ordered' and issue_date < current_date - 30 limit 50`, tenantID)
+		if err == nil {
+			for rowsE.Next() {
+				var id, num string
+				_ = rowsE.Scan(&id, &num)
+				findings = append(findings, Finding{Kind: "po_stale", Detail: "Open purchase order over 30 days: " + num, Entity: id})
+			}
+			rowsE.Close()
+		}
+		rowsF, err := tx.Query(ctx, `
+			select id, coalesce(routing_last4,''), coalesce(account_last4,'') from employee_bank
+			where tenant_id=$1 and coalesce(created_at,now()) < now() - interval '90 days' limit 50`, tenantID)
+		if err == nil {
+			for rowsF.Next() {
+				var id string
+				_ = rowsF.Scan(&id, new(string), new(string))
+				findings = append(findings, Finding{Kind: "stale_bank", Detail: "Bank details not reviewed in 90 days", Entity: id})
+			}
+			rowsF.Close()
+		}
 		return nil
 	})
 	if findings == nil {

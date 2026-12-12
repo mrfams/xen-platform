@@ -497,6 +497,133 @@ func (e *Executor) Execute(ctx context.Context, toolKey string, payload any) (st
 			return "", err
 		}
 		return "outbox:queued", nil
+	case "expense.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.ExpenseInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad expense payload")
+		}
+		id, _, _, err := e.Acct.CreateExpense(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "expense:" + id, nil
+	case "expense.approve_draft":
+		id := str(pm, "claim_id")
+		if id == "" {
+			id = str(pm, "expense_id")
+		}
+		if id == "" {
+			return "", httpx.BadRequest("claim_id required")
+		}
+		if err := e.Acct.ApproveExpense(ctx, id); err != nil {
+			return "", err
+		}
+		return "expense_approved:" + id, nil
+	case "po.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.POInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad po payload")
+		}
+		id, err := e.Acct.CreatePO(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "purchase_order:" + id, nil
+	case "grn.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.GRNInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad grn payload")
+		}
+		id, err := e.Acct.CreateGRN(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "goods_receipt:" + id, nil
+	case "inventory.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.MoveInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad inventory payload")
+		}
+		out, err := e.Acct.RecordMove(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("stock_move:%v", out["id"]), nil
+	case "payment_run.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.PayRunInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad payment run payload")
+		}
+		id, total, err := e.Acct.CreatePaymentRun(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("payment_run:%s:%d", id, total), nil
+	case "tax_code.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.TaxCode
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad tax code payload")
+		}
+		id, err := e.Acct.CreateTaxCode(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "tax_code:" + id, nil
+	case "fx.revalue_draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.FXRevalInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad fx payload")
+		}
+		out, err := e.Acct.FXRevalue(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("fx_revaluation:%v", out["id"]), nil
+	case "asset.dispose_draft":
+		id := str(pm, "asset_id")
+		if id == "" {
+			return "", httpx.BadRequest("asset_id required")
+		}
+		out, err := e.Acct.DisposeAsset(ctx, id, str(pm, "date"), intVal(pm, "proceeds_cents"), str(pm, "cash_account_code"))
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("asset_disposed:%v", out["id"]), nil
+	case "bank.import_draft":
+		raw, _ := json.Marshal(pm)
+		var in struct {
+			BankAccountID string                  `json:"bank_account_id"`
+			StmtDate      string                  `json:"statement_date"`
+			StmtBalance   int64                   `json:"statement_balance_cents"`
+			Lines         []accounting.BankLineInput `json:"lines"`
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad bank import payload")
+		}
+		id, out, err := e.Acct.ImportBankLines(ctx, in.BankAccountID, in.StmtDate, in.StmtBalance, in.Lines)
+		if err != nil {
+			return "", err
+		}
+		_ = out
+		return "bank_import:" + id, nil
+	case "recurring_invoice.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.RecurringInvInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad recurring invoice payload")
+		}
+		id, err := e.Acct.CreateRecurringInvoice(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "recurring_invoice:" + id, nil
 	default:
 		return "", httpx.BadRequest("tool " + toolKey + " has no executor yet")
 	}

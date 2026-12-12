@@ -467,3 +467,67 @@ API_INTERNAL_URL=
 - Proof: factory arch10 565 passed 0 failed. Regressions: agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37, arch9 255/0, arch0 222/0. Vet clean.
 - Not proven: multi-entity per-worker country tax rules inside one tenant (Phase 7), Gambia payroll (Phase 7; a statutory kind row stored as data is not Gambia proof), multi-currency report blending stays open, weekly group periods use caller-supplied dates. Web screens for Phase 4 are Phase 8. Parity not claimed.
 
+
+## Phase 5-8 update (2026-12-13)
+
+- Migration 0018: tax codes, AP policies, purchase orders and goods
+  receipts, expense claims, inventory items and stock moves, payment
+  runs, bank accounts and import rules, FX revaluation events, asset
+  disposal fields, fiscal calendars, budget dimensions, intercompany
+  loans, saved reports, attachments, webhooks, import batches, backup
+  runs, ops alerts, MFA fields, session families, module permissions.
+- VAT: tax codes are data (rate bps, compound, reverse charge, output
+  and input accounts). Exclusive, inclusive and compound math in
+  integer cents. Proof: 100000 at 2000 bps gives tax 20000 and gross
+  120000; inclusive 120000 gives net 100000; compound on net 5000, on
+  tax 6000 (arch11).
+- Maker-checker is policy data. Creator cannot approve own bill (403);
+  two distinct approvers needed at threshold: partial then approved.
+  Same rule gates payment-run execute and expense approve.
+- Purchasing: PO, goods receipt, bill with po_line_id, three-way match
+  reports ordered 1000, received 800, billed 1000, diff 200 units and
+  10000 cents exact. Big mismatch is reported, not hidden.
+- Expenses: VAT split per line from its tax code. Net 10000 gives tax
+  2000, total 12000. Pay posts once; second pay is 409.
+- Inventory: FIFO and weighted average as data. FIFO lots 10 at 100 and
+  10 at 200: issue 15 gives COGS 2000, value left 1000. Weighted
+  average 150: issue 15 gives COGS 2250, value left 750. Post-COGS
+  journal ties to valuation movement to the cent.
+- Payment run: total 75000 exact, creator blocked, second execute
+  rejected.
+- FX revalue: USD 100000 at old 800000 micros is 80000, at new 900000
+  is 90000, gain 10000. Same event again is 409 (no double count).
+- Asset: cost 100000, life 10 months, monthly 10000. Three months
+  depreciation 30000. Dispose for 90000: book 70000, gain 20000.
+- Intercompany loan: 1000000 at 500 bps for 30 days gives 4110.
+- Trial balance balances. Account balances exact: tax receivable 1006110
+  (2000 + 1000000 + 4110), disposal gain -20000, COGS 4250, inventory
+  -4250.
+- Bugs found and fixed by this proof: inclusive VAT tax was recomputed
+  on net (double count); nullif empty strings broke NOT NULL columns in
+  PO lines, expense lines, stock moves, expense pay and payment runs;
+  weighted-average issue used signed (negative) quantity; FX duplicate
+  returned 500 instead of 409; budget create used the old unique key
+  after migration 0018 changed it.
+- Gambia (Phase 7): pack gm-2026 as data. GRA monthly PAYE table on
+  gross, SSHFC NPF employee 5 percent, employer 10 percent of gross.
+  Employer cost in the engine is employee FICA plus employer NPF:
+  15 percent of gross. FPS 15 percent stays a tenant-added rule; the
+  pack does not claim it. Proof (arch12, 177/0): band edges exact
+  4165/12505/24980/41595/133270; monthly gross 500000 gives PAYE 17480,
+  NPF 25000, employer 75000, net 457520; 600000 gives 34935/30000/
+  90000/535065; 300000 gives 0/15000/45000/285000; 200000 gives
+  0/10000/30000/190000.
+- Phase 6 code is in (scoped API keys, MFA TOTP, session families,
+  field masking, CSV import, webhook delivery, ops alerts, backups)
+  and compiles. No exact-cent proof was run for Phase 6 flows in this
+  pass except regressions. SSO OIDC/SAML/SCIM are NOT implemented (no
+  IdP library in go.mod) and stay open. Chrome click-through of the
+  Phase 8 screens was not done in this pass; the web build passes.
+- Regressions this pass: factory arch11 72/0, arch12 177/0, arch10
+  565/0, arch0 222/0; agentcheck 34/34; livecheck ALL PASSED;
+  acctcheck 37/37. Go build and vet clean. Web build clean.
+- Not proven: fiscal calendars per entity, period lock and year-end
+  close proof, bank import exact counts, budget-by-dimension forecast
+  sums, self-serve drill, seeded 100-company generator, pack
+  conformance harness. Parity not claimed.

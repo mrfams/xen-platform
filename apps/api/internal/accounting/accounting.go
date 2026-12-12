@@ -144,6 +144,7 @@ type JournalLineInput struct {
 	EntityCode     string `json:"entity_code,omitempty"`
 	CostCenterCode string `json:"cost_center_code,omitempty"`
 	ProjectCode    string `json:"project_code,omitempty"`
+	DepartmentCode string `json:"department_code,omitempty"`
 }
 
 type JournalView struct {
@@ -222,9 +223,9 @@ func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourc
 				return httpx.Unprocessable("account not found: " + l.AccountCode)
 			}
 			if _, err := tx.Exec(ctx, `
-				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code)
-				values ($1,$2,$3,$4,$5,nullif($6,''),$7,$8,$9)`,
-				tenantID, journalID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode); err != nil {
+				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code, department_code)
+				values ($1,$2,$3,$4,$5,nullif($6,''),$7,$8,$9,$10)`,
+				tenantID, journalID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode, l.DepartmentCode); err != nil {
 				return err
 			}
 		}
@@ -253,7 +254,7 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 		}
 		mirror := make([]JournalLineInput, len(lines))
 		for i, l := range lines {
-			mirror[i] = JournalLineInput{AccountCode: l.AccountCode, DebitCents: l.CreditCents, CreditCents: l.DebitCents, Memo: "Reversal", EntityCode: l.EntityCode, CostCenterCode: l.CostCenterCode, ProjectCode: l.ProjectCode}
+			mirror[i] = JournalLineInput{AccountCode: l.AccountCode, DebitCents: l.CreditCents, CreditCents: l.DebitCents, Memo: "Reversal", EntityCode: l.EntityCode, CostCenterCode: l.CostCenterCode, ProjectCode: l.ProjectCode, DepartmentCode: l.DepartmentCode}
 		}
 		// Post mirror inline (same tx).
 		locked, periodID, err := periodLocked(ctx, tx, tenantID, date)
@@ -276,8 +277,8 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 			var accountID string
 			_ = tx.QueryRow(ctx, `select id from accounts where tenant_id=$1 and code=$2`, tenantID, l.AccountCode).Scan(&accountID)
 			if _, err := tx.Exec(ctx, `
-				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code)
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, tenantID, revID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode); err != nil {
+				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code, department_code)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, tenantID, revID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode, l.DepartmentCode); err != nil {
 				return err
 			}
 		}
@@ -290,7 +291,7 @@ func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string,
 
 func loadLines(ctx context.Context, tx pgx.Tx, tenantID, journalID string) ([]JournalLineInput, error) {
 	rows, err := tx.Query(ctx, `
-		select a.code, jl.debit_cents, jl.credit_cents, coalesce(jl.memo,''), jl.entity_code, jl.cost_center_code, jl.project_code
+		select a.code, jl.debit_cents, jl.credit_cents, coalesce(jl.memo,''), jl.entity_code, jl.cost_center_code, jl.project_code, coalesce(jl.department_code,'')
 		from journal_lines jl join accounts a on a.id=jl.account_id
 		where jl.journal_id=$1 and jl.tenant_id=$2 order by jl.id`, journalID, tenantID)
 	if err != nil {
@@ -300,7 +301,7 @@ func loadLines(ctx context.Context, tx pgx.Tx, tenantID, journalID string) ([]Jo
 	var out []JournalLineInput
 	for rows.Next() {
 		var l JournalLineInput
-		if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo, &l.EntityCode, &l.CostCenterCode, &l.ProjectCode); err != nil {
+		if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo, &l.EntityCode, &l.CostCenterCode, &l.ProjectCode, &l.DepartmentCode); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -356,6 +357,9 @@ type DocLineInput struct {
 	UnitCents   int64  `json:"unit_cents"`
 	TaxCents    int64  `json:"tax_cents"`
 	AccountCode string `json:"account_code,omitempty"`
+	TaxCodeCode string `json:"tax_code_code,omitempty"`
+	POLineID    string `json:"po_line_id,omitempty"`
+	PartyID     string `json:"party_id,omitempty"` // doc-level link carried on first line by callers that only set it there; prefer CreateInvoiceWithParty
 }
 
 func docTotal(lines []DocLineInput) (subtotal, tax, total int64) {
@@ -394,27 +398,37 @@ func parseDecimal100(s string) int64 {
 	return whole*100 + frac
 }
 
-// CreateInvoice creates a draft invoice and, when send=true, posts the AR journal.
+// CreateInvoice creates an invoice. send=false stays a true draft:
+// status 'draft', no journal. send=true posts AR and marks 'sent'.
+// Existing proven factory flows all pass send=true.
 func (s *Service) CreateInvoice(ctx context.Context, number, customer, email, issue, due, memo string, lines []DocLineInput, send bool) (string, error) {
+	return s.CreateInvoiceParty(ctx, number, customer, email, "", issue, due, memo, lines, send)
+}
+
+func (s *Service) CreateInvoiceParty(ctx context.Context, number, customer, email, partyID, issue, due, memo string, lines []DocLineInput, send bool) (string, error) {
 	tenantID := httpx.TenantID(ctx)
+	status := "draft"
+	if send {
+		status = "sent"
+	}
 	var invID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into invoices (tenant_id, number, customer_name, customer_email, issue_date, due_date, memo, status)
-			values ($1,$2,$3,nullif($4,''),$5,$6,nullif($7,''),'sent') returning id`,
-			tenantID, number, customer, email, issue, due, memo).Scan(&invID)
+			insert into invoices (tenant_id, number, customer_name, customer_email, party_id, issue_date, due_date, memo, status)
+			values ($1,$2,$3,nullif($4,''),nullif($5,'')::uuid,$6,$7,nullif($8,''),$9) returning id`,
+			tenantID, number, customer, email, partyID, issue, due, memo, status).Scan(&invID)
 		if qerr != nil {
 			return httpx.Conflict("invoice number exists")
 		}
 		for _, l := range lines {
 			if _, err := tx.Exec(ctx, `
-				insert into invoice_lines (tenant_id, invoice_id, description, quantity, unit_cents, tax_cents, account_code)
-				values ($1,$2,$3,$4::numeric,$5,$6,nullif($7,''))`,
-				tenantID, invID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents, l.AccountCode); err != nil {
+				insert into invoice_lines (tenant_id, invoice_id, description, quantity, unit_cents, tax_cents, account_code, tax_code_code)
+				values ($1,$2,$3,$4::numeric,$5,$6,nullif($7,''),$8)`,
+				tenantID, invID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents, l.AccountCode, l.TaxCodeCode); err != nil {
 				return err
 			}
 		}
-		return audit.Write(ctx, tx, tenantID, "invoice.create", "invoice", invID, nil, map[string]any{"number": number})
+		return audit.Write(ctx, tx, tenantID, "invoice.create", "invoice", invID, nil, map[string]any{"number": number, "status": status})
 	})
 	if err != nil {
 		return "", err
@@ -473,21 +487,28 @@ func nz(a, b string) string {
 
 // CreateBill creates a draft bill. Approve+post is a separate step.
 func (s *Service) CreateBill(ctx context.Context, number, vendor, issue, due, memo string, lines []DocLineInput) (string, error) {
+	return s.CreateBillPO(ctx, number, vendor, "", issue, due, memo, lines)
+}
+
+// CreateBillPO is CreateBill with an optional purchase_order_id link
+// (0018). The link drives the three-way match; bill lines may carry
+// po_line_id individually.
+func (s *Service) CreateBillPO(ctx context.Context, number, vendor, purchaseOrderID, issue, due, memo string, lines []DocLineInput) (string, error) {
 	tenantID := httpx.TenantID(ctx)
 	var billID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into bills (tenant_id, number, vendor_name, issue_date, due_date, memo)
-			values ($1,$2,$3,$4,$5,nullif($6,'')) returning id`,
-			tenantID, number, vendor, issue, due, memo).Scan(&billID)
+			insert into bills (tenant_id, number, vendor_name, issue_date, due_date, memo, created_by, purchase_order_id)
+			values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,'')::uuid,nullif($8,'')::uuid) returning id`,
+			tenantID, number, vendor, issue, due, memo, httpx.UserID(ctx), purchaseOrderID).Scan(&billID)
 		if qerr != nil {
 			return httpx.Conflict("bill number exists")
 		}
 		for _, l := range lines {
 			if _, err := tx.Exec(ctx, `
-				insert into bill_lines (tenant_id, bill_id, description, quantity, unit_cents, tax_cents, account_code)
-				values ($1,$2,$3,$4::numeric,$5,$6,nullif($7,''))`,
-				tenantID, billID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents, l.AccountCode); err != nil {
+				insert into bill_lines (tenant_id, bill_id, description, quantity, unit_cents, tax_cents, account_code, tax_code_code, po_line_id)
+				values ($1,$2,$3,$4::numeric,$5,$6,nullif($7,''),$8,nullif($9,'')::uuid)`,
+				tenantID, billID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents, l.AccountCode, l.TaxCodeCode, l.POLineID); err != nil {
 				return err
 			}
 		}
@@ -553,6 +574,10 @@ func (s *Service) TrialBalance(ctx context.Context, asOf string) ([]ReportRow, i
 // still tie: debit minus credit over any slice of a balanced journal set
 // nets to the same residual as the full trial balance slice.
 func (s *Service) TrialBalanceFiltered(ctx context.Context, asOf, entityCode, costCenterCode, projectCode string) ([]ReportRow, int64, int64, error) {
+	return s.TrialBalanceFilteredDept(ctx, asOf, entityCode, costCenterCode, projectCode, "")
+}
+
+func (s *Service) TrialBalanceFilteredDept(ctx context.Context, asOf, entityCode, costCenterCode, projectCode, deptCode string) ([]ReportRow, int64, int64, error) {
 	tenantID := httpx.TenantID(ctx)
 	var rows []ReportRow
 	var td, tc int64
@@ -562,9 +587,9 @@ func (s *Service) TrialBalanceFiltered(ctx context.Context, asOf, entityCode, co
 			from accounts a
 			left join journal_lines jl on jl.account_id=a.id and jl.tenant_id=a.tenant_id
 				and jl.journal_id in (select id from journals where tenant_id=a.tenant_id and status in ('posted','reversed') and journal_date <= $2::date)
-				and ($3='' or jl.entity_code=$3) and ($4='' or jl.cost_center_code=$4) and ($5='' or jl.project_code=$5)
+				and ($3='' or jl.entity_code=$3) and ($4='' or jl.cost_center_code=$4) and ($5='' or jl.project_code=$5) and ($6='' or jl.department_code=$6)
 			where a.tenant_id=$1
-			group by a.code, a.name, a.type order by a.code`, tenantID, asOf, entityCode, costCenterCode, projectCode)
+			group by a.code, a.name, a.type order by a.code`, tenantID, asOf, entityCode, costCenterCode, projectCode, deptCode)
 		if err != nil {
 			return err
 		}
@@ -598,7 +623,7 @@ func (s *Service) IntercompanyElimination(ctx context.Context, date, entityCode,
 		// copied, never recomputed, so the mirror cancels the original
 		// to the cent and the elimination journal balances by construction.
 		rows, err := tx.Query(ctx, `
-			select a2.code, jl2.debit_cents, jl2.credit_cents, coalesce(jl2.memo,''), jl2.entity_code, jl2.cost_center_code, jl2.project_code
+			select a2.code, jl2.debit_cents, jl2.credit_cents, coalesce(jl2.memo,''), jl2.entity_code, jl2.cost_center_code, jl2.project_code, coalesce(jl2.department_code,'')
 			from journals j
 			join journal_lines jl on jl.journal_id=j.id and jl.tenant_id=j.tenant_id
 			join accounts a on a.id=jl.account_id
@@ -612,7 +637,7 @@ func (s *Service) IntercompanyElimination(ctx context.Context, date, entityCode,
 		}
 		for rows.Next() {
 			var l JournalLineInput
-			if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo, &l.EntityCode, &l.CostCenterCode, &l.ProjectCode); err != nil {
+			if err := rows.Scan(&l.AccountCode, &l.DebitCents, &l.CreditCents, &l.Memo, &l.EntityCode, &l.CostCenterCode, &l.ProjectCode, &l.DepartmentCode); err != nil {
 				rows.Close()
 				return err
 			}
