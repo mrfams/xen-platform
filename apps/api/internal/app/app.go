@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -183,12 +185,40 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 			currency = "USD"
 		}
 		slug := auth.Slugify(in.CompanyName)
-		qerr = tx.QueryRow(ctx, `
-			insert into tenants (name, slug, country, currency) values ($1,$2,$3,$4)
-			on conflict (slug) do update set slug = tenants.slug || '-' || substr(gen_random_uuid()::text,1,8)
-			returning id`, in.CompanyName, slug, country, currency).Scan(&tenantID)
-		if qerr != nil {
-			return qerr
+	// Signup must ALWAYS create a new tenant. On slug conflict, retry
+	// with a suffixed slug in a savepoint - never return an existing
+	// tenant id (that would give the new user access to another
+	// company's data).
+		for attempt := 0; ; attempt++ {
+			trySlug := slug
+			if attempt > 0 {
+				trySlug = fmt.Sprintf("%s-%d-%s", slug, attempt, randomSuffix())
+			}
+			if _, serr := tx.Exec(ctx, "savepoint signup_tenant"); serr != nil {
+				return serr
+			}
+			qerr = tx.QueryRow(ctx, `
+				insert into tenants (name, slug, country, currency) values ($1,$2,$3,$4)
+				returning id`, in.CompanyName, trySlug, country, currency).Scan(&tenantID)
+			if qerr == nil {
+				if _, rerr := tx.Exec(ctx, "release savepoint signup_tenant"); rerr != nil {
+					return rerr
+				}
+				break
+			}
+			var pgErr *pgconn.PgError
+			if !errors.As(qerr, &pgErr) || pgErr.Code != "23505" {
+				return qerr
+			}
+			if _, rerr := tx.Exec(ctx, "rollback to savepoint signup_tenant"); rerr != nil {
+				return rerr
+			}
+			if _, rerr := tx.Exec(ctx, "release savepoint signup_tenant"); rerr != nil {
+				return rerr
+			}
+			if attempt >= 5 {
+				return httpx.Internal("could not create tenant")
+			}
 		}
 		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
 			return qerr
@@ -385,4 +415,13 @@ func (s *Service) CreateAPIKey(ctx context.Context, name string, scopes []string
 		return audit.Write(ctx, tx, tenantID, "api_key.create", "api_key", id, nil, map[string]any{"name": name})
 	})
 	return id, raw, err
+}
+
+// randomSuffix returns 8 hex chars for slug disambiguation.
+func randomSuffix() string {
+	b := make([]byte, 4)
+	if _, err := rand.Read(b); err != nil {
+		return "x"
+	}
+	return hex.EncodeToString(b)
 }

@@ -272,7 +272,14 @@ All tables carry `tenant_id` and `created_at`, plus RLS policy.
   post → pay. Credit notes reduce invoice remaining. Straight-line
   depreciation is integer-cents and idempotent per month. Bank lines
   auto-match posted journals by amount. Reports: trial balance, general
-  ledger, cash flow, AR/AP aging.
+  ledger, cash flow, AR/AP aging (AR aging subtracts issued credit notes).
+- Verification: a local factory (`tools/factory.mjs`) creates seeded
+  companies (US/UK, many industries/sizes/frequencies) with known-correct
+  answers and checks payroll, documents, depreciation, locks and reports
+  against independent math (6 companies × 2 months = 375 checks, green).
+  It caught two real bugs: AR aging ignoring credit notes, and same-name
+  signup returning an existing tenant id. Signup now always creates a new
+  tenant (slug conflict retries with a suffixed slug in a savepoint).
 
 **Agents and approvals**
 - `agent_runs`

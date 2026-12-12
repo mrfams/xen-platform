@@ -558,11 +558,12 @@ func (s *Service) Aging(ctx context.Context, kind string, asOf string) (map[stri
 				  when i.due_date >= $2::date - 60 then '31-60'
 				  when i.due_date >= $2::date - 90 then '61-90'
 				  else '90+' end as bucket,
-				  coalesce(sum(total),0) - coalesce(sum(paid),0) as open_cents
+				  coalesce(sum(total),0) - coalesce(sum(paid),0) - coalesce(sum(credited),0) as open_cents
 				from (
 				  select i2.id, i2.due_date,
 				    (select coalesce(sum(il.quantity*il.unit_cents),0)::bigint + coalesce(sum(il.tax_cents),0) from invoice_lines il where il.invoice_id=i2.id) as total,
-				    (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i2.id and p.kind='invoice_payment') as paid
+				    (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i2.id and p.kind='invoice_payment') as paid,
+				    (select coalesce(sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents),0) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=i2.id and cn.status='issued') as credited
 				  from invoices i2 where i2.tenant_id=$1 and i2.status in ('sent','partial')
 				) i
 				group by bucket`

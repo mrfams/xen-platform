@@ -38,6 +38,9 @@ database all pass, in CI and locally.
 - [x] Forced RLS on every tenant table. `app.tenant_id` / `app.user_id` per tx.
 - [x] Tenant comes from the verified session membership, never from a client header.
 - [x] Signup: create company + owner + first membership in one transaction.
+      Same-name signup always creates a NEW tenant (slug retry in a savepoint;
+      never returns an existing tenant id). Proven live: two signups with the
+      same company name get different tenant ids.
 - [x] Passwords: Argon2id, tuned cost, rehash-on-login. Never logged.
 - [ ] Sessions: short access token + rotating refresh token, reuse detection,
       revoke-all on password change.
@@ -201,6 +204,20 @@ posts a balanced journal, and emails payslips (or queues them in the outbox).
 
 Exit check: the ledger balances after every flow (manual, invoice, payroll).
 Reports reconcile to the journal to the cent.
+
+- [x] Factory (`tools/factory.mjs`, local-only like other check scripts):
+      seeded deterministic companies across US/UK, industries, sizes,
+      frequencies, salary/hourly/part-time. Each company: payroll
+      calculate→approve→post, invoices/bills/payments/credit notes, asset
+      depreciation, period lock. Known-correct oracle checks (gross, net,
+      trial balance, cash-flow opening+net=closing, AR aging sums incl.
+      issued credit notes) plus traps (overpay rejected, credit reduces
+      remaining, locked-period posting rejected, duplicate depreciation
+      409, double pay-run post rejected, cross-tenant empty read).
+      Full run 6 companies × 2 months: 375 passed, 0 failed, ~70s/company.
+      The factory found and proved two bugs: AR aging ignored issued
+      credit notes (fixed), and same-name signup returned the existing
+      tenant (fixed, see Phase B). Parallel two-run retest: both pass.
 
 ## Phase F — Agentic layer (the muscles)
 
