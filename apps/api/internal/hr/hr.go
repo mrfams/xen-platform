@@ -335,6 +335,133 @@ func (s *Service) DecideLeave(ctx context.Context, leaveID string, approve bool)
 	})
 }
 
+// LeaveBalanceView is the computed balance for one employee, kind and year.
+// Days are in hundredths (2500 = 25 days). Used days come from approved
+// leave in that year; pending days are shown apart and not deducted.
+type LeaveBalanceView struct {
+	EmployeeID        string `json:"employee_id"`
+	Kind              string `json:"kind"`
+	Year              int    `json:"year"`
+	EntitledHundredths int64  `json:"entitled_hundredths"`
+	CarryoverHundredths int64 `json:"carryover_hundredths"`
+	AdjustmentsHundredths int64 `json:"adjustments_hundredths"`
+	UsedHundredths    int64  `json:"used_hundredths"`
+	PendingHundredths int64  `json:"pending_hundredths"`
+	AvailableHundredths int64 `json:"available_hundredths"`
+}
+
+// SetLeaveBalance sets the entitlement and carryover for one employee,
+// kind and year. It creates the row when missing.
+func (s *Service) SetLeaveBalance(ctx context.Context, employeeID, kind string, year int, entitled, carryover int64) error {
+	if employeeID == "" || year < 2000 || year > 2100 || entitled < 0 || carryover < 0 {
+		return httpx.BadRequest("employee, year, entitled and carryover required")
+	}
+	if kind == "" {
+		kind = "pto"
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			insert into leave_balances (tenant_id, employee_id, kind, year, ent_hundredths, carryover_hundredths)
+			values ($1,$2,$3,$4,$5,$6)
+			on conflict (tenant_id, employee_id, kind, year) do update set
+			  ent_hundredths=excluded.ent_hundredths, carryover_hundredths=excluded.carryover_hundredths`,
+			httpx.TenantID(ctx), employeeID, kind, year, entitled, carryover)
+		if err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "leave.balance.set", "employee", employeeID, nil,
+			map[string]any{"kind": kind, "year": year, "entitled_hundredths": entitled, "carryover_hundredths": carryover})
+	})
+}
+
+// AdjustLeave adds or removes hundredths of a day (positive grants more,
+// negative reduces). The balance row is created when missing.
+func (s *Service) AdjustLeave(ctx context.Context, employeeID, kind string, year int, delta int64, reason string) error {
+	if employeeID == "" || delta == 0 || year < 2000 || year > 2100 {
+		return httpx.BadRequest("employee, year and non-zero delta required")
+	}
+	if kind == "" {
+		kind = "pto"
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			insert into leave_balances (tenant_id, employee_id, kind, year) values ($1,$2,$3,$4)
+			on conflict (tenant_id, employee_id, kind, year) do nothing`,
+			httpx.TenantID(ctx), employeeID, kind, year); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into leave_adjustments (tenant_id, employee_id, kind, year, delta_hundredths, reason)
+			values ($1,$2,$3,$4,$5,nullif($6,''))`,
+			httpx.TenantID(ctx), employeeID, kind, year, delta, reason); err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "leave.adjust", "employee", employeeID, nil,
+			map[string]any{"kind": kind, "year": year, "delta_hundredths": delta, "reason": reason})
+	})
+}
+
+// ListLeaveBalances returns computed balances for one employee in a year.
+// Kinds come from balance rows and from leave requests in that year.
+func (s *Service) ListLeaveBalances(ctx context.Context, employeeID string, year int) ([]LeaveBalanceView, error) {
+	if year == 0 {
+		year = time.Now().UTC().Year()
+	}
+	out := []LeaveBalanceView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select kind from (
+			  select kind from leave_balances where tenant_id=$1 and employee_id=$2 and year=$3
+			  union
+			  select kind from leave_requests where tenant_id=$1 and employee_id=$2
+			    and start_date < make_date($3+1,1,1) and end_date >= make_date($3,1,1)
+			) k order by kind`, httpx.TenantID(ctx), employeeID, year)
+		if err != nil {
+			return err
+		}
+		var kinds []string
+		for rows.Next() {
+			var k string
+			if err := rows.Scan(&k); err != nil {
+				rows.Close()
+				return err
+			}
+			kinds = append(kinds, k)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, kind := range kinds {
+			v := LeaveBalanceView{EmployeeID: employeeID, Kind: kind, Year: year}
+			_ = tx.QueryRow(ctx, `
+				select ent_hundredths, carryover_hundredths from leave_balances
+				where tenant_id=$1 and employee_id=$2 and kind=$3 and year=$4`,
+				httpx.TenantID(ctx), employeeID, kind, year).Scan(&v.EntitledHundredths, &v.CarryoverHundredths)
+			_ = tx.QueryRow(ctx, `
+				select coalesce(sum(delta_hundredths),0) from leave_adjustments
+				where tenant_id=$1 and employee_id=$2 and kind=$3 and year=$4`,
+				httpx.TenantID(ctx), employeeID, kind, year).Scan(&v.AdjustmentsHundredths)
+			_ = tx.QueryRow(ctx, `
+				select coalesce(sum((least(end_date, make_date($4,12,31)) - greatest(start_date, make_date($4,1,1)) + 1)*100),0)
+				from leave_requests where tenant_id=$1 and employee_id=$2 and kind=$3
+				  and status='approved'
+				  and start_date <= make_date($4,12,31) and end_date >= make_date($4,1,1)`,
+				httpx.TenantID(ctx), employeeID, kind, year).Scan(&v.UsedHundredths)
+			_ = tx.QueryRow(ctx, `
+				select coalesce(sum((least(end_date, make_date($4,12,31)) - greatest(start_date, make_date($4,1,1)) + 1)*100),0)
+				from leave_requests where tenant_id=$1 and employee_id=$2 and kind=$3
+				  and status='pending'
+				  and start_date <= make_date($4,12,31) and end_date >= make_date($4,1,1)`,
+				httpx.TenantID(ctx), employeeID, kind, year).Scan(&v.PendingHundredths)
+			v.AvailableHundredths = v.EntitledHundredths + v.CarryoverHundredths + v.AdjustmentsHundredths - v.UsedHundredths
+			out = append(out, v)
+		}
+		return nil
+	})
+	return out, err
+}
+
 // TimeEntryView is the API shape for a time entry.
 type TimeEntryView struct {
 	ID         string `json:"id"`

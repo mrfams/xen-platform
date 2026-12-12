@@ -129,6 +129,10 @@ with zero code change and zero deploy, and the rule test passes.
 - [x] Payroll journal mapping: rules map pay elements to accounts (Phase E).
       Rule `payroll_journal_mapping` params; US pack codes are fallback.
 - [ ] UI: employees list/detail/create, pay cycles, pay runs, payslip view.
+- [x] Leave balances: per employee, kind and year. Entitlement, carryover
+      and manual adjustments are data; used days come from approved leave,
+      pending days shown apart. Proven live (25d + 5 carry + 1 grant -
+      3 used = 28 available, 2 pending).
 - [x] Tests: golden payroll cases (full month, mid-period start, overtime,
       cap hit on Social Security), rounding, void/reverse, tenant isolation.
       Golden Go tests in `payroll_test.go` incl. `TestYearToDateCaps`

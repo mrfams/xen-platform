@@ -317,6 +317,60 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": status})
 	})
+	mux.HandleFunc("GET /v1/leave-balances", func(w http.ResponseWriter, r *http.Request) {
+		year := 0
+		if y := r.URL.Query().Get("year"); y != "" {
+			for _, c := range y {
+				if c < '0' || c > '9' {
+					httpx.WriteError(w, httpx.BadRequest("year must be a number"))
+					return
+				}
+				year = year*10 + int(c-'0')
+			}
+		}
+		out, err := s.HR.ListLeaveBalances(r.Context(), r.URL.Query().Get("employee_id"), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/leave-balances", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID          string `json:"employee_id"`
+			Kind                string `json:"kind"`
+			Year                int    `json:"year"`
+			EntitledHundredths  int64  `json:"entitled_hundredths"`
+			CarryoverHundredths int64  `json:"carryover_hundredths"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.SetLeaveBalance(r.Context(), in.EmployeeID, in.Kind, in.Year, in.EntitledHundredths, in.CarryoverHundredths); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/leave-adjustments", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID      string `json:"employee_id"`
+			Kind            string `json:"kind"`
+			Year            int    `json:"year"`
+			DeltaHundredths int64  `json:"delta_hundredths"`
+			Reason          string `json:"reason"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.AdjustLeave(r.Context(), in.EmployeeID, in.Kind, in.Year, in.DeltaHundredths, in.Reason); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
 	mux.HandleFunc("GET /v1/time-entries", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.HR.ListTimeEntries(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 		if err != nil {
