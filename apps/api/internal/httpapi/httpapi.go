@@ -259,16 +259,39 @@ func (s *Server) hr(mux *http.ServeMux) {
 			Kind       string `json:"kind"`
 			Hours      string `json:"hours"`
 			Note       string `json:"note"`
+			Status     string `json:"status"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note); err != nil {
+		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note, in.Status); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/time-entries/{id}/decide", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in struct {
+			Approve bool `json:"approve"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.DecideTimeEntry(r.Context(), r.PathValue("id"), in.Approve); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		status := "rejected"
+		if in.Approve {
+			status = "approved"
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": status})
 	})
 	mux.HandleFunc("POST /v1/shifts", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -420,6 +443,210 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "terminated"})
 	})
+	mux.HandleFunc("POST /v1/departments", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name     string `json:"name"`
+			Code     string `json:"code"`
+			ParentID string `json:"parent_id"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.CreateDepartment(r.Context(), in.Name, in.Code, in.ParentID)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/departments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListDepartments(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("PATCH /v1/employees/{id}/fields", func(w http.ResponseWriter, r *http.Request) {
+		var fields map[string]string
+		if err := httpx.DecodeJSON(r, &fields); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.UpdateEmployeeFields(r.Context(), r.PathValue("id"), fields); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/employees/{id}/role-history", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListRoleHistory(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/employees/{id}/documents", func(w http.ResponseWriter, r *http.Request) {
+		var in hr.DocumentInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		in.EmployeeID = r.PathValue("id")
+		out, err := s.HR.CreateDocument(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/documents", func(w http.ResponseWriter, r *http.Request) {
+		days := 0
+		if y := r.URL.Query().Get("expiring_within_days"); y != "" {
+			for _, c := range y {
+				if c < '0' || c > '9' {
+					httpx.WriteError(w, httpx.BadRequest("expiring_within_days must be a number"))
+					return
+				}
+				days = days*10 + int(c-'0')
+			}
+		}
+		out, err := s.HR.ListDocuments(r.Context(), r.URL.Query().Get("employee_id"), days)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/onboarding-steps", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string `json:"employee_id"`
+			StepKey    string `json:"step_key"`
+			Label      string `json:"label"`
+			DueDate    string `json:"due_date"`
+			Status     string `json:"status"`
+			Note       string `json:"note"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.SetOnboardingStep(r.Context(), in.EmployeeID, in.StepKey, in.Label, in.DueDate, in.Status, in.Note); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/onboarding-steps", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListOnboarding(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/profile-changes", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string `json:"employee_id"`
+			Field      string `json:"field"`
+			NewValue   string `json:"new_value"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.CreateProfileChange(r.Context(), in.EmployeeID, in.Field, in.NewValue)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/profile-changes", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListProfileChanges(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("status"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/profile-changes/{id}/decide", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in struct {
+			Approve bool `json:"approve"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.DecideProfileChange(r.Context(), r.PathValue("id"), in.Approve); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("POST /v1/holidays", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Country     string `json:"country"`
+			Region      string `json:"region"`
+			Name        string `json:"name"`
+			HolidayDate string `json:"holiday_date"`
+			Recurring   bool   `json:"recurring"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.CreateHoliday(r.Context(), in.Country, in.Region, in.Name, in.HolidayDate, in.Recurring)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/holidays", func(w http.ResponseWriter, r *http.Request) {
+		year := 0
+		if y := r.URL.Query().Get("year"); y != "" {
+			for _, c := range y {
+				if c < '0' || c > '9' {
+					httpx.WriteError(w, httpx.BadRequest("year must be a number"))
+					return
+				}
+				year = year*10 + int(c-'0')
+			}
+		}
+		out, err := s.HR.ListHolidays(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/leave-accrual", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string            `json:"employee_id"`
+			AsOf       string            `json:"as_of"`
+			Params     hr.AccrualParams  `json:"params"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if in.Params.Kind == "" && in.EmployeeID != "" {
+			// params are tenant rule data; the caller passes the resolved values.
+		}
+		earned, err := s.HR.AccrueLeave(r.Context(), in.EmployeeID, in.AsOf, in.Params)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"earned_hundredths": earned})
+	})
 }
 
 func (s *Server) pay(mux *http.ServeMux) {
@@ -479,12 +706,13 @@ func (s *Server) pay(mux *http.ServeMux) {
 			PeriodStart string `json:"period_start"`
 			PeriodEnd   string `json:"period_end"`
 			PayDate     string `json:"pay_date"`
+			RunType     string `json:"run_type"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		id, err := s.Payroll.CreateRun(r.Context(), in.Label, in.PeriodStart, in.PeriodEnd, in.PayDate)
+		id, err := s.Payroll.CreateRun(r.Context(), in.Label, in.PeriodStart, in.PeriodEnd, in.PayDate, in.RunType)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -649,6 +877,160 @@ func (s *Server) pay(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /v1/payslips/{id}", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Payroll.GetPayslip(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/benefit-plans", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Code string `json:"code"`
+			Name string `json:"name"`
+			Kind string `json:"kind"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Payroll.CreateBenefitPlan(r.Context(), in.Code, in.Name, in.Kind)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/benefit-plans", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListBenefitPlans(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/benefit-enrollments", func(w http.ResponseWriter, r *http.Request) {
+		var in payroll.EnrollmentInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Payroll.CreateEnrollment(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/benefit-enrollments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListEnrollments(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/benefit-enrollments/{id}/end", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EffectiveTo string `json:"effective_to"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		if err := s.Payroll.EndEnrollment(r.Context(), r.PathValue("id"), in.EffectiveTo); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ended"})
+	})
+	mux.HandleFunc("POST /v1/garnishments", func(w http.ResponseWriter, r *http.Request) {
+		var in payroll.GarnishmentInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Payroll.CreateGarnishment(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/garnishments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListGarnishments(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/garnishments/{id}/end", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EffectiveTo string `json:"effective_to"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		if err := s.Payroll.EndGarnishment(r.Context(), r.PathValue("id"), in.EffectiveTo); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ended"})
+	})
+	mux.HandleFunc("POST /v1/pay-components", func(w http.ResponseWriter, r *http.Request) {
+		var in payroll.ComponentCreateInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Payroll.CreateComponent(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/pay-components", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListComponents(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/pay-runs/{id}/bank-file", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.PaymentFileForRun(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/payroll/tax-export", func(w http.ResponseWriter, r *http.Request) {
+		year := 0
+		if y := r.URL.Query().Get("year"); y != "" {
+			for _, c := range y {
+				if c < '0' || c > '9' {
+					httpx.WriteError(w, httpx.BadRequest("year must be a number"))
+					return
+				}
+				year = year*10 + int(c-'0')
+			}
+		}
+		out, err := s.Payroll.TaxExport(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/payroll/year-end", func(w http.ResponseWriter, r *http.Request) {
+		year := 0
+		if y := r.URL.Query().Get("year"); y != "" {
+			for _, c := range y {
+				if c < '0' || c > '9' {
+					httpx.WriteError(w, httpx.BadRequest("year must be a number"))
+					return
+				}
+				year = year*10 + int(c-'0')
+			}
+		}
+		out, err := s.Payroll.YearEndForm(r.Context(), r.URL.Query().Get("employee_id"), year)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return

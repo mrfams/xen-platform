@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -40,6 +41,7 @@ type LineView struct {
 	StateCents    int64  `json:"state_tax_cents"`
 	FICACents     int64  `json:"fica_cents"`
 	OtherCents    int64  `json:"other_deductions_cents"`
+	GarnishmentCents int64 `json:"garnishment_cents"`
 	EmployerCents int64  `json:"employer_cost_cents"`
 	NetCents      int64  `json:"net_cents"`
 	Breakdown     any    `json:"breakdown,omitempty"`
@@ -52,27 +54,38 @@ type RunView struct {
 	PeriodEnd   string     `json:"period_end"`
 	PayDate     string     `json:"pay_date"`
 	Status      string     `json:"status"`
+	RunType     string     `json:"run_type,omitempty"`
 	Lines       []LineView `json:"lines,omitempty"`
 	Totals      any        `json:"totals,omitempty"`
 	JournalID   string     `json:"journal_id,omitempty"`
 	ReversalOf  string     `json:"reversal_of,omitempty"`
 }
 
-// CreateRun drafts a pay run shell.
-func (s *Service) CreateRun(ctx context.Context, label, periodStart, periodEnd, payDate string) (string, error) {
+// CreateRun drafts a pay run shell. runType is data: regular,
+// off_cycle, bonus or retro. Empty means regular.
+func (s *Service) CreateRun(ctx context.Context, label, periodStart, periodEnd, payDate string, runTypes ...string) (string, error) {
+	runType := "regular"
+	if len(runTypes) > 0 && runTypes[0] != "" {
+		runType = strings.ToLower(runTypes[0])
+	}
+	switch runType {
+	case "regular", "off_cycle", "bonus", "retro":
+	default:
+		return "", httpx.BadRequest("run_type must be regular, off_cycle, bonus or retro")
+	}
 	if label == "" {
 		label = "Pay run " + periodStart + " to " + periodEnd
 	}
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into pay_runs (tenant_id, label, period_start, period_end, pay_date, created_by)
-			values ($1,$2,$3,$4,$5,nullif($6,'')::uuid) returning id`,
-			httpx.TenantID(ctx), label, periodStart, periodEnd, payDate, httpx.UserID(ctx)).Scan(&id)
+			insert into pay_runs (tenant_id, label, period_start, period_end, pay_date, run_type, created_by)
+			values ($1,$2,$3,$4,$5,$6,nullif($7,'')::uuid) returning id`,
+			httpx.TenantID(ctx), label, periodStart, periodEnd, payDate, runType, httpx.UserID(ctx)).Scan(&id)
 		if qerr != nil {
 			return qerr
 		}
-		return audit.Write(ctx, tx, httpx.TenantID(ctx), "payroll.run.create", "pay_run", id, nil, map[string]any{"label": label})
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "payroll.run.create", "pay_run", id, nil, map[string]any{"label": label, "run_type": runType})
 	})
 	return id, err
 }
@@ -140,17 +153,62 @@ type CalcInput struct {
 	// PeriodNo is the count of periods in this tax year including this
 	// one (UK PAYE month number). 0 = not set; rule may ignore it.
 	PeriodNo int
+
+	// Complete-batch inputs. All amounts are facts; rates stay in rules.
+	RunType         string // regular|off_cycle|bonus|retro ("" = regular)
+	SupplementalBPS int64  // flat federal bps for off-cycle/bonus/retro, 0 = normal rules
+	NetFloorCents   int64  // rule net_pay_floor: garnishments never drive net below this
+	GarnFloorCents  int64  // rule garnishment_floor: protected disposable pay per period
+	RetroCents      int64  // retroactive earning adjustments (taxable this period)
+	Benefits        []BenefitInput
+	Components      []ComponentInput
+	Garnishments    []GarnInput
+}
+
+// BenefitInput is one active benefit enrollment for the period.
+type BenefitInput struct {
+	Code            string
+	Kind            string // pretax|deduction|employer_cost (employee side)
+	CalcType        string // fixed|pct_gross|pct_taxable
+	EmployeeCents   int64
+	EmployeeBPS     int64
+	EmployerCents   int64
+	EmployerBPS     int64
+	AnnualCapCents  int64 // 0 = no cap
+	PaidToDateCents int64 // employee amount already taken this calendar year
+}
+
+// ComponentInput is one recurring pay component for the period.
+type ComponentInput struct {
+	Code        string
+	Kind        string // earning|pretax|deduction|employer_cost
+	CalcType    string // fixed|pct_gross|pct_base
+	AmountCents int64
+	PctBPS      int64
+}
+
+// GarnInput is one active garnishment order for the period.
+type GarnInput struct {
+	Code              string
+	Creditor          string
+	Priority          int
+	CalcType          string // fixed|pct_disposable
+	AmountCents       int64
+	PctBPS            int64
+	PerPeriodCapCents int64 // 0 = no per-period cap
+	TotalCapCents     int64 // 0 = no total cap
+	PaidToDateCents   int64
 }
 
 // Calculate computes every employee line using tenant rules (packs).
 // Tax math: deterministic integer cents. Rules supply rates/bands as data.
 func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) {
 	tenantID := httpx.TenantID(ctx)
-	var ps, pe, payDate, status, label string
+	var ps, pe, payDate, status, label, runType string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			select label, period_start::text, period_end::text, pay_date::text, status
-			from pay_runs where id=$1 and tenant_id=$2`, runID, tenantID).Scan(&label, &ps, &pe, &payDate, &status)
+			select label, period_start::text, period_end::text, pay_date::text, status, coalesce(run_type,'regular')
+			from pay_runs where id=$1 and tenant_id=$2`, runID, tenantID).Scan(&label, &ps, &pe, &payDate, &status, &runType)
 		if qerr != nil {
 			return httpx.NotFound("pay run not found")
 		}
@@ -175,6 +233,9 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 		stateExpr, _, _ := loadRule(ctx, tx, s, "us_state_tax") // optional; missing = 0
 		_ = fedVer
 		otMult := s.overtimeMultiplier(ctx, tx)
+		suppBPS := s.supplementalBPS(ctx, tx)
+		netFloor := s.paramFloor(ctx, tx, "net_pay_floor")
+		garnFloor := s.paramFloor(ctx, tx, "garnishment_floor")
 
 		rows, err := tx.Query(ctx, `
 			select e.id, e.first_name, e.last_name, e.start_date::text, coalesce(e.end_date::text,''),
@@ -239,6 +300,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				PeriodStart: ps, PeriodEnd: pe,
 				OvertimeMultiplierX100: otMult,
 				FedExpr: fedExpr, FicaExpr: ficaExpr, FutaExpr: futaExpr, StateExpr: stateExpr, CumFed: cumFed,
+				RunType: runType, SupplementalBPS: suppBPS, NetFloorCents: netFloor, GarnFloorCents: garnFloor,
 			}
 			// Time entries in the period.
 			var regH, otH string
@@ -248,6 +310,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				       coalesce(sum(hours) filter (where kind <> 'overtime'),0)::text,
 				       coalesce(sum(hours) filter (where kind = 'overtime'),0)::text
 				from time_entries where tenant_id=$1 and employee_id=$2
+				  and status = 'approved'
 				  and work_date between $3::date and $4::date`, tenantID, e.id, ps, pe).Scan(&tcount, &regH, &otH)
 			if qerr != nil {
 				return qerr
@@ -333,6 +396,18 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			if in.TYDFicaPaidBeforeCents < 0 {
 				in.TYDFicaPaidBeforeCents = 0
 			}
+			// Benefits, components and garnishments active in the period.
+			// Paid-to-date sums prior lines this calendar year (benefit caps
+			// and garnishment totals). Values come from breakdown JSON.
+			// Recurring benefits, components and garnishments belong to
+			// regular runs. Off-cycle, bonus and retro runs pay only the
+			// amounts named for them (adjustments), taxed at the
+			// supplemental flat rate when a rule sets one.
+			if runType == "regular" {
+				in.Benefits = s.loadBenefits(ctx, tx, tenantID, e.id, ps, pe)
+				in.Components = s.loadComponents(ctx, tx, tenantID, e.id, ps, pe)
+				in.Garnishments = s.loadGarnishments(ctx, tx, tenantID, e.id, ps, pe)
+			}
 			// Approved unpaid leave days inside the worked window.
 			qerr = tx.QueryRow(ctx, `
 				select coalesce(sum(
@@ -350,7 +425,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			// Adjustments effective in the period, not yet consumed, plus
 			// adjustments this same run already consumed (recalculation).
 			adjRows, err := tx.Query(ctx, `
-				select id, kind, amount_cents from pay_adjustments
+				select id, kind, amount_cents, coalesce(code,'') from pay_adjustments
 				where tenant_id=$1 and employee_id=$2
 				  and effective_date between $3::date and $4::date
 				  and (consumed_run_id is null or consumed_run_id=$5::uuid)
@@ -360,13 +435,17 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			}
 			var adjIDs []string
 			for adjRows.Next() {
-				var id, kind string
+				var id, kind, code string
 				var amt int64
-				if err := adjRows.Scan(&id, &kind, &amt); err != nil {
+				if err := adjRows.Scan(&id, &kind, &amt, &code); err != nil {
 					adjRows.Close()
 					return err
 				}
 				adjIDs = append(adjIDs, id)
+				if code == "retro" && kind == "earning" {
+					in.RetroCents += amt
+					continue
+				}
 				switch kind {
 				case "earning":
 					in.AdjEarning += amt
@@ -392,10 +471,10 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			breakdown, _ := json.Marshal(line.Breakdown)
 			_, err = tx.Exec(ctx, `
 				insert into pay_run_lines (tenant_id, pay_run_id, employee_id, gross_cents, pretax_cents,
-				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, employer_cost_cents, net_cents, breakdown)
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, garnishment_cents, employer_cost_cents, net_cents, breakdown)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
 				tenantID, runID, e.id, line.GrossCents, line.PretaxCents, line.FederalCents, line.StateCents,
-				line.FICACents, line.OtherCents, line.EmployerCents, line.NetCents, breakdown)
+				line.FICACents, line.OtherCents, line.GarnishmentCents, line.EmployerCents, line.NetCents, breakdown)
 			if err != nil {
 				return err
 			}
@@ -414,9 +493,11 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			totals["state_tax_cents"] += line.StateCents
 			totals["fica_cents"] += line.FICACents
 			totals["other_deductions_cents"] += line.OtherCents
+			totals["garnishment_cents"] += line.GarnishmentCents
 			totals["employer_cost_cents"] += line.EmployerCents
 			totals["net_cents"] += line.NetCents
 		}
+		_ = payDate
 		totalsJSON, _ := json.Marshal(totals)
 		_, err = tx.Exec(ctx, `update pay_runs set status='calculated', totals=$2 where id=$1`, runID, totalsJSON)
 		if err != nil {
@@ -499,6 +580,132 @@ func (s *Service) overtimeMultiplier(ctx context.Context, tx pgx.Tx) int64 {
 	return p.MultiplierX100
 }
 
+// supplementalBPS reads rule supplemental_tax_bps params (bps).
+// Missing rule or bad params mean 0 (normal income tax rules apply).
+func (s *Service) supplementalBPS(ctx context.Context, tx pgx.Tx) int64 {
+	_, params, _, err := s.Rules.ActiveExpression(ctx, tx, "supplemental_tax_bps")
+	if err != nil || len(params) == 0 {
+		return 0
+	}
+	var p struct {
+		BPS int64 `json:"bps"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.BPS < 0 {
+		return 0
+	}
+	return p.BPS
+}
+
+// paramFloor reads a cents floor from a rule params {amount_cents}.
+// Missing rule means 0. Used for net_pay_floor and garnishment_floor.
+func (s *Service) paramFloor(ctx context.Context, tx pgx.Tx, code string) int64 {
+	_, params, _, err := s.Rules.ActiveExpression(ctx, tx, code)
+	if err != nil || len(params) == 0 {
+		return 0
+	}
+	var p struct {
+		AmountCents int64 `json:"amount_cents"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.AmountCents < 0 {
+		return 0
+	}
+	return p.AmountCents
+}
+
+// loadBenefits returns active enrollments overlapping the period, with
+// employee amounts already taken this calendar year (from breakdown).
+func (s *Service) loadBenefits(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe string) []BenefitInput {
+	rows, err := tx.Query(ctx, `
+		select p.code, p.kind, e.calc_type, e.employee_cents, e.employee_bps,
+		       e.employer_cents, e.employer_bps, e.annual_cap_cents
+		from benefit_enrollments e join benefit_plans p on p.id=e.plan_id
+		where e.tenant_id=$1 and e.employee_id=$2 and e.status='active' and p.active=true
+		  and e.effective_from <= $4::date and (e.effective_to is null or e.effective_to >= $3::date)
+		order by p.code`, tenantID, employeeID, ps, pe)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []BenefitInput
+	for rows.Next() {
+		var b BenefitInput
+		if err := rows.Scan(&b.Code, &b.Kind, &b.CalcType, &b.EmployeeCents, &b.EmployeeBPS, &b.EmployerCents, &b.EmployerBPS, &b.AnnualCapCents); err != nil {
+			return nil
+		}
+		var paid int64
+		b.PaidToDateCents = paidToDate(ctx, tx, tenantID, employeeID, ps, "benefits", b.Code, "employee_cents")
+		_ = paid
+		out = append(out, b)
+	}
+	return out
+}
+
+func (s *Service) loadComponents(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe string) []ComponentInput {
+	rows, err := tx.Query(ctx, `
+		select code, kind, calc_type, amount_cents, pct_bps from pay_components
+		where tenant_id=$1 and employee_id=$2 and status='active'
+		  and effective_from <= $4::date and (effective_to is null or effective_to >= $3::date)
+		order by code`, tenantID, employeeID, ps, pe)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []ComponentInput
+	for rows.Next() {
+		var c ComponentInput
+		if err := rows.Scan(&c.Code, &c.Kind, &c.CalcType, &c.AmountCents, &c.PctBPS); err != nil {
+			return nil
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func (s *Service) loadGarnishments(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe string) []GarnInput {
+	rows, err := tx.Query(ctx, `
+		select code, coalesce(creditor,''), priority, calc_type, amount_cents, pct_bps,
+		       per_period_cap_cents, total_cap_cents from garnishments
+		where tenant_id=$1 and employee_id=$2 and status='active'
+		  and effective_from <= $4::date and (effective_to is null or effective_to >= $3::date)
+		order by priority, code`, tenantID, employeeID, ps, pe)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []GarnInput
+	for rows.Next() {
+		var g GarnInput
+		if err := rows.Scan(&g.Code, &g.Creditor, &g.Priority, &g.CalcType, &g.AmountCents, &g.PctBPS, &g.PerPeriodCapCents, &g.TotalCapCents); err != nil {
+			return nil
+		}
+		g.PaidToDateCents = paidToDate(ctx, tx, tenantID, employeeID, ps, "garnishments", g.Code, "taken_cents")
+		out = append(out, g)
+	}
+	return out
+}
+
+// paidToDate sums a breakdown array field for prior runs this calendar year.
+// It reads JSON with SQL so old lines without the field count as zero.
+func paidToDate(ctx context.Context, tx pgx.Tx, tenantID, employeeID, periodStart, arrayKey, code, amountKey string) int64 {
+	var total int64
+	qerr := tx.QueryRow(ctx, fmt.Sprintf(`
+		select coalesce(sum((elem->>'%s')::bigint),0)
+		from pay_run_lines prl join pay_runs pr on pr.id=prl.pay_run_id
+		where prl.tenant_id=$1 and prl.employee_id=$2 and pr.tenant_id=$1
+		  and pr.period_start >= date_trunc('year', $3::date)::date and pr.period_start < $3::date
+		  and pr.status in ('calculated','pending_approval','approved','posted','paid')
+		  and jsonb_typeof(prl.breakdown->'%s')='array'
+		  and exists (select 1 from jsonb_array_elements(prl.breakdown->'%s') elem where elem->>'code'=$4)`, amountKey, arrayKey, arrayKey),
+		tenantID, employeeID, periodStart, code).Scan(&total)
+	if qerr != nil {
+		return 0
+	}
+	if total < 0 {
+		return 0
+	}
+	return total
+}
+
 // JournalMapping returns payroll journal account codes. Codes come from the
 // tenant rule payroll_journal_mapping params when present; the US pack codes
 // are the fallback so a tenant with no mapping rule still posts.
@@ -565,7 +772,10 @@ func calcLine(in CalcInput) (LineView, error) {
 	periods := payPeriodsPerYear(in.Freq)
 	var base int64
 	var regH, otH int64
-	switch in.Kind {
+	if in.RunType != "" && in.RunType != "regular" {
+		base = 0 // off-cycle, bonus and retro runs pay only the amounts below
+	} else {
+		switch in.Kind {
 	case "hourly":
 		if in.HasTime {
 			regH = in.RegularHoursHundredths
@@ -591,14 +801,88 @@ func calcLine(in CalcInput) (LineView, error) {
 		// FTE scale with half-up rounding, integer cents only.
 		perPeriod = (perPeriod*in.FTEHundredths + 50) / 100
 		base = int64(money.Prorate(money.Cents(perPeriod), worked, periodDays))
+		}
 	}
 
-	// Adjustments. Pretax amounts reduce the taxable base for every tax rule.
-	gross := base + in.AdjEarning
-	if gross < 0 {
-		gross = 0
+	// Recurring components (fixed, % of base, or % of provisional gross).
+	compEarn, compPretax, compDed, compEmployer := int64(0), int64(0), int64(0), int64(0)
+	for _, c := range in.Components {
+		amt := c.AmountCents
+		if c.CalcType == "pct_base" {
+			amt = pctOf(base, c.PctBPS)
+		} else if c.CalcType == "pct_gross" {
+			amt = pctOf(base+in.AdjEarning+in.RetroCents, c.PctBPS)
+		}
+		switch c.Kind {
+		case "earning":
+			compEarn += amt
+		case "pretax":
+			compPretax += amt
+		case "deduction":
+			compDed += amt
+		case "employer_cost":
+			compEmployer += amt
+		}
 	}
-	pretax := in.AdjPretax
+	provGross := base + in.AdjEarning + in.RetroCents + compEarn
+	if provGross < 0 {
+		provGross = 0
+	}
+	fixedPretaxAll := in.AdjPretax + compPretax
+	// Benefits. % of gross uses provisional gross; % of taxable uses gross
+	// minus fixed pretax. Annual caps limit employee amount this calendar year.
+	benPretax, benDeduction, benEmployer := int64(0), int64(0), int64(0)
+	type benOut struct {
+		Code          string `json:"code"`
+		Kind          string `json:"kind"`
+		EmployeeCents int64  `json:"employee_cents"`
+		EmployerCents int64  `json:"employer_cents"`
+	}
+	benBreak := []benOut{}
+	for _, b := range in.Benefits {
+		basePct := provGross
+		if b.CalcType == "pct_taxable" {
+			basePct = provGross - fixedPretaxAll
+			if basePct < 0 {
+				basePct = 0
+			}
+		}
+		emp := b.EmployeeCents
+		if b.CalcType == "pct_gross" || b.CalcType == "pct_taxable" {
+			emp = pctOf(basePct, b.EmployeeBPS)
+		}
+		employerAmt := b.EmployerCents
+		if b.CalcType == "pct_gross" || b.CalcType == "pct_taxable" {
+			employerAmt = pctOf(basePct, b.EmployerBPS)
+		}
+		if b.AnnualCapCents > 0 {
+			left := b.AnnualCapCents - b.PaidToDateCents
+			if left < 0 {
+				left = 0
+			}
+			if emp > left {
+				emp = left
+			}
+		}
+		if emp < 0 {
+			emp = 0
+		}
+		if employerAmt < 0 {
+			employerAmt = 0
+		}
+		benEmployer += employerAmt
+		switch b.Kind {
+		case "pretax":
+			benPretax += emp
+		case "employer_cost":
+			benEmployer += emp
+		default:
+			benDeduction += emp
+		}
+		benBreak = append(benBreak, benOut{b.Code, b.Kind, emp, employerAmt})
+	}
+	gross := provGross
+	pretax := in.AdjPretax + compPretax + benPretax
 	if pretax > gross {
 		pretax = gross
 	}
@@ -641,6 +925,10 @@ func calcLine(in CalcInput) (LineView, error) {
 			federal = 0
 		}
 	}
+	// Supplemental flat rate for bonus/off-cycle/retro runs (rule data).
+	if in.RunType != "" && in.RunType != "regular" && in.SupplementalBPS > 0 {
+		federal = int64(money.Percent(money.Cents(taxable), in.SupplementalBPS))
+	}
 	if in.FicaExpr == "" {
 		return LineView{}, fmt.Errorf("FICA rule is not installed; install a tax pack first")
 	}
@@ -670,15 +958,67 @@ func calcLine(in CalcInput) (LineView, error) {
 		}
 		state = v
 	}
-	employer := fica + futa + in.AdjEmployer
-	other := in.AdjDeduction
-	net := gross - pretax - federal - state - fica - other
+	employer := fica + futa + in.AdjEmployer + compEmployer + benEmployer
+	other := in.AdjDeduction + compDed + benDeduction
+	// Disposable pay after mandatory deductions protects the floor.
+	disposable := gross - pretax - federal - state - fica - other
+	if disposable < 0 {
+		disposable = 0
+	}
+	protectedAmt := in.NetFloorCents
+	if in.GarnFloorCents > protectedAmt {
+		protectedAmt = in.GarnFloorCents
+	}
+	garns := append([]GarnInput(nil), in.Garnishments...)
+	sortGarn(garns)
+	type garnOut struct {
+		Code       string `json:"code"`
+		Creditor   string `json:"creditor,omitempty"`
+		Priority   int    `json:"priority"`
+		TakenCents int64  `json:"taken_cents"`
+	}
+	garnBreak := []garnOut{}
+	garnTotal := int64(0)
+	remaining := disposable
+	for _, g := range garns {
+		want := g.AmountCents
+		if g.CalcType == "pct_disposable" {
+			want = pctOf(disposable, g.PctBPS)
+		}
+		if g.PerPeriodCapCents > 0 && want > g.PerPeriodCapCents {
+			want = g.PerPeriodCapCents
+		}
+		if g.TotalCapCents > 0 {
+			left := g.TotalCapCents - g.PaidToDateCents
+			if left < 0 {
+				left = 0
+			}
+			if want > left {
+				want = left
+			}
+		}
+		room := remaining - protectedAmt
+		if room < 0 {
+			room = 0
+		}
+		if want > room {
+			want = room
+		}
+		if want < 0 {
+			want = 0
+		}
+		garnBreak = append(garnBreak, garnOut{g.Code, g.Creditor, g.Priority, want})
+		garnTotal += want
+		remaining -= want
+	}
+	net := disposable - garnTotal
 	if net < 0 {
 		net = 0
 	}
 	line := LineView{
 		GrossCents: gross, PretaxCents: pretax, FederalCents: federal,
 		StateCents: state, FICACents: fica, OtherCents: other,
+		GarnishmentCents: garnTotal,
 		EmployerCents: employer, NetCents: net,
 	}
 	line.Breakdown = map[string]any{
@@ -706,8 +1046,42 @@ func calcLine(in CalcInput) (LineView, error) {
 		"period_number":               in.PeriodNo,
 		"cumulative":              in.CumFed,
 		"base_pay_cents":          base,
+		"run_type":                  runTypeOf(in),
+		"retro_cents":               in.RetroCents,
+		"component_earning_cents":   compEarn,
+		"component_pretax_cents":    compPretax,
+		"component_deduction_cents": compDed,
+		"component_employer_cents":  compEmployer,
+		"benefits":                  benBreak,
+		"benefit_pretax_cents":      benPretax,
+		"benefit_deduction_cents":   benDeduction,
+		"benefit_employer_cents":    benEmployer,
+		"garnishments":              garnBreak,
+		"garnishment_cents":         garnTotal,
+		"disposable_cents":          disposable,
+		"protected_cents":           protectedAmt,
+		"net_floor_cents":           in.NetFloorCents,
 	}
 	return line, nil
+}
+
+// pctOf returns amount * bps / 10000 rounded half-up. All integer math.
+func pctOf(amount, bps int64) int64 {
+	if amount <= 0 || bps <= 0 {
+		return 0
+	}
+	return (amount*bps + 5000) / 10000
+}
+
+func runTypeOf(in CalcInput) string {
+	if in.RunType == "" {
+		return "regular"
+	}
+	return in.RunType
+}
+
+func sortGarn(g []GarnInput) {
+	sort.SliceStable(g, func(i, j int) bool { return g[i].Priority < g[j].Priority })
 }
 
 // overtimeCents: rateCents * overtimeHoursHundredths * multiplierX100 / 10000,
@@ -992,9 +1366,9 @@ func (s *Service) GetRun(ctx context.Context, runID string) (RunView, error) {
 		var totals []byte
 		var journalID, reversalOf *string
 		qerr := tx.QueryRow(ctx, `
-			select id, label, period_start::text, period_end::text, pay_date::text, status, totals, journal_id::text, reversal_of::text
+			select id, label, period_start::text, period_end::text, pay_date::text, status, coalesce(run_type,'regular'), totals, journal_id::text, reversal_of::text
 			from pay_runs where id=$1 and tenant_id=$2`, runID, tenantID).Scan(
-			&v.ID, &v.Label, &v.PeriodStart, &v.PeriodEnd, &v.PayDate, &v.Status, &totals, &journalID, &reversalOf)
+			&v.ID, &v.Label, &v.PeriodStart, &v.PeriodEnd, &v.PayDate, &v.Status, &v.RunType, &totals, &journalID, &reversalOf)
 		if qerr != nil {
 			return httpx.NotFound("pay run not found")
 		}
@@ -1008,7 +1382,7 @@ func (s *Service) GetRun(ctx context.Context, runID string) (RunView, error) {
 		rows, err := tx.Query(ctx, `
 			select prl.id, prl.employee_id, e.first_name||' '||e.last_name, prl.gross_cents, prl.pretax_cents,
 			       prl.federal_tax_cents, prl.state_tax_cents, prl.fica_cents, prl.other_deductions_cents,
-			       prl.employer_cost_cents, prl.net_cents, prl.breakdown
+			       prl.garnishment_cents, prl.employer_cost_cents, prl.net_cents, prl.breakdown
 			from pay_run_lines prl join employees e on e.id=prl.employee_id
 			where prl.pay_run_id=$1 and prl.tenant_id=$2 order by e.last_name`, runID, tenantID)
 		if err != nil {
@@ -1019,7 +1393,7 @@ func (s *Service) GetRun(ctx context.Context, runID string) (RunView, error) {
 			var l LineView
 			var bd []byte
 			if err := rows.Scan(&l.ID, &l.EmployeeID, &l.Name, &l.GrossCents, &l.PretaxCents, &l.FederalCents,
-				&l.StateCents, &l.FICACents, &l.OtherCents, &l.EmployerCents, &l.NetCents, &bd); err != nil {
+				&l.StateCents, &l.FICACents, &l.OtherCents, &l.GarnishmentCents, &l.EmployerCents, &l.NetCents, &bd); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(bd, &l.Breakdown)
@@ -1036,7 +1410,7 @@ func (s *Service) ListRuns(ctx context.Context, limit, offset int) ([]RunView, e
 	var out []RunView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select id, label, period_start::text, period_end::text, pay_date::text, status, totals
+			select id, label, period_start::text, period_end::text, pay_date::text, status, coalesce(run_type,'regular'), totals
 			from pay_runs where tenant_id=$1 order by created_at desc limit $2 offset $3`,
 			tenantID, limit, offset)
 		if err != nil {
@@ -1046,7 +1420,7 @@ func (s *Service) ListRuns(ctx context.Context, limit, offset int) ([]RunView, e
 		for rows.Next() {
 			var v RunView
 			var totals []byte
-			if err := rows.Scan(&v.ID, &v.Label, &v.PeriodStart, &v.PeriodEnd, &v.PayDate, &v.Status, &totals); err != nil {
+			if err := rows.Scan(&v.ID, &v.Label, &v.PeriodStart, &v.PeriodEnd, &v.PayDate, &v.Status, &v.RunType, &totals); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(totals, &v.Totals)
@@ -1117,6 +1491,7 @@ func (s *Service) CreateCorrectionRun(ctx context.Context, orig RunView, journal
 			neg("state_tax_cents", l.StateCents)
 			neg("fica_cents", l.FICACents)
 			neg("other_deductions_cents", l.OtherCents)
+		neg("garnishment_cents", l.GarnishmentCents)
 			neg("employer_cost_cents", l.EmployerCents)
 			neg("net_cents", l.NetCents)
 		}
@@ -1133,10 +1508,10 @@ func (s *Service) CreateCorrectionRun(ctx context.Context, orig RunView, journal
 			bd, _ := json.Marshal(map[string]any{"correction_of_run": orig.ID, "original_line_id": l.ID})
 			if _, err := tx.Exec(ctx, `
 				insert into pay_run_lines (tenant_id, pay_run_id, employee_id, gross_cents, pretax_cents,
-				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, employer_cost_cents, net_cents, breakdown)
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+				  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, garnishment_cents, employer_cost_cents, net_cents, breakdown)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
 				tenantID, id, l.EmployeeID, -l.GrossCents, -l.PretaxCents, -l.FederalCents, -l.StateCents,
-				-l.FICACents, -l.OtherCents, -l.EmployerCents, -l.NetCents, bd); err != nil {
+				-l.FICACents, -l.OtherCents, -l.GarnishmentCents, -l.EmployerCents, -l.NetCents, bd); err != nil {
 				return err
 			}
 		}

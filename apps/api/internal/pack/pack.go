@@ -201,6 +201,9 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 	}); err != nil {
 		return err
 	}
+	if err := completeBatchRules(ctx, tx, tenantID, "US", "2024-01-01", "IRS 2024", "ach", 2200); err != nil {
+		return err
+	}
 	// Payroll workflow: draft -> pending_approval -> approved -> posted.
 	steps, _ := json.Marshal([]map[string]any{
 		{"state": "draft", "next": "pending_approval"},
@@ -232,6 +235,27 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 	}
 	return audit.Write(ctx, tx, tenantID, "pack.install", "pack", p.Key, nil,
 		map[string]any{"key": p.Key, "year": p.Year})
+}
+
+// completeBatchRules installs the data-driven pay-completeness rules:
+// supplemental flat tax for bonus/off-cycle/retro runs (US 22%, 2200bps),
+// net-pay and garnishment floors (0 = no floor set here), and the bank-file
+// scheme (ACH for US, BACS for UK). Missing rules are safe in the engine
+// (0 / fallback), so these are seeds a tenant can edit, not code constants.
+func completeBatchRules(ctx context.Context, tx pgx.Tx, tenantID, country, effFrom, source, scheme string, suppBPS int64) error {
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "supplemental_tax_bps", "supplemental_tax", "0", map[string]any{"bps": suppBPS}, []map[string]any{}); err != nil {
+		return err
+	}
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "net_pay_floor", "net_pay_guard", "0", map[string]any{"amount_cents": 0}, []map[string]any{}); err != nil {
+		return err
+	}
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "garnishment_floor", "net_pay_guard", "0", map[string]any{"amount_cents": 0}, []map[string]any{}); err != nil {
+		return err
+	}
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "payment_file_format", "bank_file", "0", map[string]any{"scheme": scheme}, []map[string]any{}); err != nil {
+		return err
+	}
+	return nil
 }
 
 func installRule(ctx context.Context, tx pgx.Tx, tenantID, code, module, expr string, params any, tests []map[string]any) error {
@@ -393,6 +417,9 @@ func InstallUK(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error 
 		"wages_payable": "2110", "payroll_tax_payable": "2100",
 	}
 	if err := installRuleFor(ctx, tx, tenantID, "GB", "2024-04-06", "HMRC 2024/25", "payroll_journal_mapping", "payroll_journal", "0", journalParams, []map[string]any{}); err != nil {
+		return err
+	}
+	if err := completeBatchRules(ctx, tx, tenantID, "GB", "2024-04-06", "HMRC 2024/25", "bacs", 0); err != nil {
 		return err
 	}
 	steps, _ := json.Marshal([]map[string]any{

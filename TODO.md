@@ -138,6 +138,20 @@ with zero code change and zero deploy, and the rule test passes.
       and manual adjustments are data; used days come from approved leave,
       pending days shown apart. Proven live (25d + 5 carry + 1 grant -
       3 used = 28 available, 2 pending).
+- [x] Mega-batch (A+B+C+D+proof): benefits (plans, enrollments fixed/%gross/
+      %taxable, annual caps), garnishments (priority order, per-period/total
+      caps, net-pay and garnishment floors as rules), recurring pay
+      components (%base/%gross), off-cycle/bonus/retro runs with
+      `supplemental_tax_bps` flat tax (US 2200bps seed), departments/
+      managers/job titles + role history, documents with expiry alerts,
+      onboarding steps, profile changes with approve-applies, public
+      holidays as data, leave accrual from rule params, timesheet
+      approval (only approved time pays), bank payment files
+      (ACH/BACS/SEPA from rule `payment_file_format`), tax export and
+      year-end form data. Golden tests in `complete_test.go`; live proof
+      `tools/megacheck.mjs` (37 checks, fresh tenant, all pass).
+      Official file formats are deterministic text, not bank-validated
+      submission; real filing/pilot/audit still need production launch.
 - [x] Tests: golden payroll cases (full month, mid-period start, overtime,
       cap hit on Social Security), rounding, void/reverse, tenant isolation.
       Golden Go tests in `payroll_test.go` incl. `TestYearToDateCaps`

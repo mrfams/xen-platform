@@ -3,6 +3,7 @@ package hr
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"strings"
 	"time"
@@ -31,6 +32,11 @@ type EmployeeView struct {
 	FirstName    string         `json:"first_name"`
 	LastName     string         `json:"last_name"`
 	Email        string         `json:"email,omitempty"`
+	Phone        string         `json:"phone,omitempty"`
+	JobTitle     string         `json:"job_title,omitempty"`
+	EmployeeNumber string       `json:"employee_number,omitempty"`
+	DepartmentID string         `json:"department_id,omitempty"`
+	ManagerID    string         `json:"manager_id,omitempty"`
 	Status       string         `json:"status"`
 	StartDate    string         `json:"start_date"`
 	EndDate      string         `json:"end_date,omitempty"`
@@ -51,12 +57,17 @@ type TermView struct {
 }
 
 type CreateEmployeeInput struct {
-	FirstName    string         `json:"first_name"`
-	LastName     string         `json:"last_name"`
-	Email        string         `json:"email"`
-	Status       string         `json:"status"`
-	StartDate    string         `json:"start_date"` // YYYY-MM-DD
-	CustomFields map[string]any `json:"custom_fields"`
+	FirstName      string         `json:"first_name"`
+	LastName       string         `json:"last_name"`
+	Email          string         `json:"email"`
+	Phone          string         `json:"phone"`
+	JobTitle       string         `json:"job_title"`
+	EmployeeNumber string         `json:"employee_number"`
+	DepartmentID   string         `json:"department_id"`
+	ManagerID      string         `json:"manager_id"`
+	Status         string         `json:"status"`
+	StartDate      string         `json:"start_date"` // YYYY-MM-DD
+	CustomFields   map[string]any `json:"custom_fields"`
 }
 
 type CreateTermInput struct {
@@ -96,13 +107,15 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 			return err
 		}
 		qerr := tx.QueryRow(ctx, `
-			insert into employees (tenant_id, first_name, last_name, email, status, start_date, custom_fields)
-			values ($1,$2,$3,nullif($4,''),$5,$6,$7)
-			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Status, in.StartDate, customJSON).Scan(&out.ID)
+			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields)
+			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12)
+			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
-		out.FirstName, out.LastName, out.Email, out.Status, out.StartDate = in.FirstName, in.LastName, in.Email, in.Status, in.StartDate
+		out.FirstName, out.LastName, out.Email, out.Phone, out.JobTitle, out.EmployeeNumber = in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber
+		out.DepartmentID, out.ManagerID = in.DepartmentID, in.ManagerID
+		out.Status, out.StartDate = in.Status, in.StartDate
 		out.CustomFields = in.CustomFields
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.create", "employee", out.ID, nil,
 			map[string]any{"name": in.FirstName + " " + in.LastName})
@@ -122,7 +135,7 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 			return err
 		}
 		rows, err := tx.Query(ctx, `
-			select e.id, e.first_name, e.last_name, coalesce(e.email,''), e.status,
+			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status,
 			       e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields,
 			       coalesce(b.account_last4,'')
 			from employees e
@@ -137,7 +150,7 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 		for rows.Next() {
 			var v EmployeeView
 			var custom []byte
-			if err := rows.Scan(&v.ID, &v.FirstName, &v.LastName, &v.Email, &v.Status, &v.StartDate, &v.EndDate, &custom, &v.BankLast4); err != nil {
+			if err := rows.Scan(&v.ID, &v.FirstName, &v.LastName, &v.Email, &v.Phone, &v.JobTitle, &v.EmployeeNumber, &v.DepartmentID, &v.ManagerID, &v.Status, &v.StartDate, &v.EndDate, &custom, &v.BankLast4); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(custom, &v.CustomFields)
@@ -169,10 +182,10 @@ func (s *Service) GetEmployee(ctx context.Context, id string) (EmployeeView, err
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var custom []byte
 		qerr := tx.QueryRow(ctx, `
-			select e.id, e.first_name, e.last_name, coalesce(e.email,''), e.status, e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields, coalesce(b.account_last4,'')
+			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status, e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields, coalesce(b.account_last4,'')
 			from employees e left join employee_bank b on b.employee_id=e.id and b.tenant_id=e.tenant_id
 			where e.id=$1 and e.tenant_id=$2`, id, httpx.TenantID(ctx)).Scan(
-			&out.ID, &out.FirstName, &out.LastName, &out.Email, &out.Status, &out.StartDate, &out.EndDate, &custom, &out.BankLast4)
+			&out.ID, &out.FirstName, &out.LastName, &out.Email, &out.Phone, &out.JobTitle, &out.EmployeeNumber, &out.DepartmentID, &out.ManagerID, &out.Status, &out.StartDate, &out.EndDate, &custom, &out.BankLast4)
 		if qerr != nil {
 			return httpx.NotFound("employee not found")
 		}
@@ -243,19 +256,26 @@ func (s *Service) SetBank(ctx context.Context, employeeID, holder, routingLast4,
 }
 
 // AddTimeEntry records hours. Uniqueness is (employee, date, kind).
-func (s *Service) AddTimeEntry(ctx context.Context, employeeID, workDate, kind string, hours string, note string) error {
+func (s *Service) AddTimeEntry(ctx context.Context, employeeID, workDate, kind string, hours string, note string, statuses ...string) error {
 	if hours == "" {
 		return httpx.BadRequest("hours required")
 	}
 	if kind == "" {
 		kind = "regular"
 	}
+	status := "approved"
+	if len(statuses) > 0 && statuses[0] != "" {
+		status = statuses[0]
+	}
+	if status != "pending" && status != "approved" && status != "rejected" {
+		return httpx.BadRequest("status must be pending, approved or rejected")
+	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
-			insert into time_entries (tenant_id, employee_id, work_date, hours, kind, note)
-			values ($1,$2,$3,$4::numeric,$5,nullif($6,''))
-			on conflict (tenant_id, employee_id, work_date, kind) do update set hours=excluded.hours, note=excluded.note`,
-			httpx.TenantID(ctx), employeeID, workDate, hours, kind, note)
+			insert into time_entries (tenant_id, employee_id, work_date, hours, kind, note, status)
+			values ($1,$2,$3,$4::numeric,$5,nullif($6,''),$7)
+			on conflict (tenant_id, employee_id, work_date, kind) do update set hours=excluded.hours, note=excluded.note, status=excluded.status`,
+			httpx.TenantID(ctx), employeeID, workDate, hours, kind, note, status)
 		return err
 	})
 }
@@ -558,7 +578,527 @@ func (s *Service) ListTimeEntries(ctx context.Context, employeeID, from, to stri
 	return out, err
 }
 
-// TerminateEmployee sets end_date and status=terminated. A terminated
+// ---------- Departments, documents, onboarding, profiles, holidays ----------
+
+type DepartmentView struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Code     string `json:"code,omitempty"`
+	ParentID string `json:"parent_id,omitempty"`
+}
+
+func (s *Service) CreateDepartment(ctx context.Context, name, code, parentID string) (DepartmentView, error) {
+	if strings.TrimSpace(name) == "" {
+		return DepartmentView{}, httpx.BadRequest("name required")
+	}
+	var out DepartmentView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into departments (tenant_id, name, code, parent_id)
+			values ($1,$2,nullif($3,''),nullif($4,'')::uuid)
+			on conflict (tenant_id, code) do update set name=excluded.name, parent_id=excluded.parent_id
+			returning id`, httpx.TenantID(ctx), name, code, parentID).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out.Name, out.Code, out.ParentID = name, code, parentID
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "department.create", "department", out.ID, nil, map[string]any{"name": name})
+	})
+	return out, err
+}
+
+func (s *Service) ListDepartments(ctx context.Context) ([]DepartmentView, error) {
+	out := []DepartmentView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, name, coalesce(code,''), coalesce(parent_id::text,'')
+			from departments where tenant_id=$1 order by name`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v DepartmentView
+			if err := rows.Scan(&v.ID, &v.Name, &v.Code, &v.ParentID); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// UpdateEmployeeFields changes job_title, department, manager or phone and
+// records each change in role history. Only these fields may change here.
+func (s *Service) UpdateEmployeeFields(ctx context.Context, employeeID string, fields map[string]string) error {
+	allowed := map[string]string{
+		"job_title": "job_title", "phone": "phone", "employee_number": "employee_number",
+		"department_id": "department_id", "manager_id": "manager_id", "email": "email",
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		for key, val := range fields {
+			col, ok := allowed[key]
+			if !ok {
+				return httpx.BadRequest("field not allowed: " + key)
+			}
+			var oldVal string
+			q := `select coalesce(` + col + `::text,'') from employees where id=$1 and tenant_id=$2`
+			if err := tx.QueryRow(ctx, q, employeeID, httpx.TenantID(ctx)).Scan(&oldVal); err != nil {
+				return httpx.NotFound("employee not found")
+			}
+			var updErr error
+			if col == "department_id" || col == "manager_id" {
+				updErr = tx.QueryRow(ctx, `update employees set `+col+`=nullif($2,'')::uuid where id=$1 and tenant_id=$3 returning id`, employeeID, val, httpx.TenantID(ctx)).Scan(new(string))
+			} else {
+				updErr = tx.QueryRow(ctx, `update employees set `+col+`=$2 where id=$1 and tenant_id=$3 returning id`, employeeID, val, httpx.TenantID(ctx)).Scan(new(string))
+			}
+			if updErr != nil {
+				return updErr
+			}
+			if _, err := tx.Exec(ctx, `
+				insert into employee_role_history (tenant_id, employee_id, field, old_value, new_value, changed_by)
+				values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,'')::uuid)`,
+				httpx.TenantID(ctx), employeeID, key, oldVal, val, httpx.UserID(ctx)); err != nil {
+				return err
+			}
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.update", "employee", employeeID, nil, fields)
+	})
+}
+
+type RoleHistoryView struct {
+	ID            string `json:"id"`
+	EmployeeID    string `json:"employee_id"`
+	Field         string `json:"field"`
+	OldValue      string `json:"old_value,omitempty"`
+	NewValue      string `json:"new_value,omitempty"`
+	EffectiveFrom string `json:"effective_from"`
+	CreatedAt     string `json:"created_at"`
+}
+
+func (s *Service) ListRoleHistory(ctx context.Context, employeeID string) ([]RoleHistoryView, error) {
+	out := []RoleHistoryView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, field, coalesce(old_value,''), coalesce(new_value,''), effective_from::text, created_at::text
+			from employee_role_history where tenant_id=$1 and employee_id=$2 order by created_at desc limit 200`,
+			httpx.TenantID(ctx), employeeID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v RoleHistoryView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.Field, &v.OldValue, &v.NewValue, &v.EffectiveFrom, &v.CreatedAt); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type DocumentView struct {
+	ID         string `json:"id"`
+	EmployeeID string `json:"employee_id"`
+	DocType    string `json:"doc_type"`
+	Title      string `json:"title"`
+	Issuer     string `json:"issuer,omitempty"`
+	IssueDate  string `json:"issue_date,omitempty"`
+	ExpiryDate string `json:"expiry_date,omitempty"`
+	Reference  string `json:"reference,omitempty"`
+	Note       string `json:"note,omitempty"`
+	DaysToExpiry int  `json:"days_to_expiry,omitempty"`
+}
+
+type DocumentInput struct {
+	EmployeeID string `json:"employee_id"`
+	DocType    string `json:"doc_type"`
+	Title      string `json:"title"`
+	Issuer     string `json:"issuer"`
+	IssueDate  string `json:"issue_date"`
+	ExpiryDate string `json:"expiry_date"`
+	Reference  string `json:"reference"`
+	Note       string `json:"note"`
+}
+
+func (s *Service) CreateDocument(ctx context.Context, in DocumentInput) (DocumentView, error) {
+	if in.EmployeeID == "" || strings.TrimSpace(in.Title) == "" {
+		return DocumentView{}, httpx.BadRequest("employee_id and title required")
+	}
+	if in.DocType == "" {
+		in.DocType = "other"
+	}
+	var out DocumentView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into employee_documents (tenant_id, employee_id, doc_type, title, issuer, issue_date, expiry_date, reference, note)
+			values ($1,$2,$3,$4,nullif($5,''),nullif($6,'')::date,nullif($7,'')::date,nullif($8,''),nullif($9,''))
+			returning id`, httpx.TenantID(ctx), in.EmployeeID, in.DocType, in.Title, in.Issuer, in.IssueDate, in.ExpiryDate, in.Reference, in.Note).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = DocumentView{ID: out.ID, EmployeeID: in.EmployeeID, DocType: in.DocType, Title: in.Title, Issuer: in.Issuer, IssueDate: in.IssueDate, ExpiryDate: in.ExpiryDate, Reference: in.Reference, Note: in.Note}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.document.create", "employee", in.EmployeeID, nil, map[string]any{"doc_type": in.DocType, "title": in.Title})
+	})
+	return out, err
+}
+
+func (s *Service) ListDocuments(ctx context.Context, employeeID string, expiringWithinDays int) ([]DocumentView, error) {
+	out := []DocumentView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, doc_type, title, coalesce(issuer,''), coalesce(issue_date::text,''),
+			       coalesce(expiry_date::text,''), coalesce(reference,''), coalesce(note,''),
+			       case when expiry_date is null then 0 else (expiry_date - current_date) end
+			from employee_documents where tenant_id=$1 and ($2='' or employee_id=$2::uuid)
+			  and ($3<=0 or (expiry_date is not null and expiry_date <= current_date + $3::int))
+			order by expiry_date nulls last, created_at desc limit 500`, httpx.TenantID(ctx), employeeID, expiringWithinDays)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v DocumentView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.DocType, &v.Title, &v.Issuer, &v.IssueDate, &v.ExpiryDate, &v.Reference, &v.Note, &v.DaysToExpiry); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type OnboardView struct {
+	ID           string `json:"id"`
+	EmployeeID   string `json:"employee_id"`
+	StepKey      string `json:"step_key"`
+	Label        string `json:"label"`
+	DueDate      string `json:"due_date,omitempty"`
+	Status       string `json:"status"`
+	CompletedAt  string `json:"completed_at,omitempty"`
+}
+
+func (s *Service) SetOnboardingStep(ctx context.Context, employeeID, stepKey, label, dueDate, status, note string) error {
+	if employeeID == "" || label == "" {
+		return httpx.BadRequest("employee_id and label required")
+	}
+	if stepKey == "" {
+		stepKey = "step"
+	}
+	if status == "" {
+		status = "pending"
+	}
+	switch status {
+	case "pending", "done", "skipped":
+	default:
+		return httpx.BadRequest("status must be pending, done or skipped")
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			insert into onboarding_steps (tenant_id, employee_id, step_key, label, due_date, status, completed_at, completed_by, note)
+			values ($1,$2,$3,$4,nullif($5,'')::date,$6,
+			        case when $6='done' then now() else null end,
+			        case when $6='done' then nullif($7,'')::uuid else null end, nullif($8,''))
+			on conflict (tenant_id, employee_id, step_key) do update set
+			  label=excluded.label, due_date=excluded.due_date, status=excluded.status,
+			  completed_at=excluded.completed_at, completed_by=excluded.completed_by, note=excluded.note`,
+			httpx.TenantID(ctx), employeeID, stepKey, label, dueDate, status, httpx.UserID(ctx), note)
+		if err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "onboarding.step", "employee", employeeID, nil, map[string]any{"step": stepKey, "status": status})
+	})
+}
+
+func (s *Service) ListOnboarding(ctx context.Context, employeeID string) ([]OnboardView, error) {
+	out := []OnboardView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, step_key, label, coalesce(due_date::text,''), status, coalesce(completed_at::text,'')
+			from onboarding_steps where tenant_id=$1 and ($2='' or employee_id=$2::uuid)
+			order by employee_id, step_key limit 500`, httpx.TenantID(ctx), employeeID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v OnboardView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.StepKey, &v.Label, &v.DueDate, &v.Status, &v.CompletedAt); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+type ProfileChangeView struct {
+	ID         string `json:"id"`
+	EmployeeID string `json:"employee_id"`
+	Field      string `json:"field"`
+	NewValue   string `json:"new_value"`
+	Status     string `json:"status"`
+}
+
+func (s *Service) CreateProfileChange(ctx context.Context, employeeID, field, newValue string) (ProfileChangeView, error) {
+	allowed := map[string]bool{"job_title": true, "phone": true, "email": true, "employee_number": true, "department_id": true, "manager_id": true}
+	if employeeID == "" || !allowed[field] {
+		return ProfileChangeView{}, httpx.BadRequest("employee_id and valid field required")
+	}
+	var out ProfileChangeView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into profile_change_requests (tenant_id, employee_id, field, new_value, requested_by)
+			values ($1,$2,$3,$4,nullif($5,'')::uuid) returning id`,
+			httpx.TenantID(ctx), employeeID, field, newValue, httpx.UserID(ctx)).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = ProfileChangeView{ID: out.ID, EmployeeID: employeeID, Field: field, NewValue: newValue, Status: "pending"}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "profile.change.create", "employee", employeeID, nil, map[string]any{"field": field})
+	})
+	return out, err
+}
+
+func (s *Service) ListProfileChanges(ctx context.Context, employeeID, status string) ([]ProfileChangeView, error) {
+	out := []ProfileChangeView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, field, new_value, status from profile_change_requests
+			where tenant_id=$1 and ($2='' or employee_id=$2::uuid) and ($3='' or status=$3)
+			order by created_at desc limit 200`, httpx.TenantID(ctx), employeeID, status)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v ProfileChangeView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.Field, &v.NewValue, &v.Status); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (s *Service) DecideProfileChange(ctx context.Context, changeID string, approve bool) error {
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return err
+	}
+	status := "rejected"
+	if approve {
+		status = "approved"
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var empID, field, newVal string
+		qerr := tx.QueryRow(ctx, `select employee_id, field, new_value from profile_change_requests where id=$1 and tenant_id=$2 and status='pending'`, changeID, httpx.TenantID(ctx)).Scan(&empID, &field, &newVal)
+		if qerr != nil {
+			return httpx.Conflict("profile change not pending")
+		}
+		if _, err := tx.Exec(ctx, `update profile_change_requests set status=$2, decided_by=nullif($3,'')::uuid, decided_at=now() where id=$1 and tenant_id=$4`, changeID, status, httpx.UserID(ctx), httpx.TenantID(ctx)); err != nil {
+			return err
+		}
+		if approve {
+			if err := s.applyProfileField(ctx, tx, empID, field, newVal); err != nil {
+				return err
+			}
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "profile.change.decide", "employee", empID, nil, map[string]any{"change_id": changeID, "status": status, "field": field})
+	})
+}
+
+func (s *Service) applyProfileField(ctx context.Context, tx pgx.Tx, employeeID, field, newVal string) error {
+	var oldVal string
+	q := `select coalesce(` + field + `::text,'') from employees where id=$1 and tenant_id=$2`
+	if err := tx.QueryRow(ctx, q, employeeID, httpx.TenantID(ctx)).Scan(&oldVal); err != nil {
+		return err
+	}
+	isUUID := field == "department_id" || field == "manager_id"
+	var err error
+	if isUUID {
+		_, err = tx.Exec(ctx, `update employees set `+field+`=nullif($2,'')::uuid where id=$1 and tenant_id=$3`, employeeID, newVal, httpx.TenantID(ctx))
+	} else {
+		_, err = tx.Exec(ctx, `update employees set `+field+`=$2 where id=$1 and tenant_id=$3`, employeeID, newVal, httpx.TenantID(ctx))
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		insert into employee_role_history (tenant_id, employee_id, field, old_value, new_value, changed_by)
+		values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,'')::uuid)`,
+		httpx.TenantID(ctx), employeeID, field, oldVal, newVal, httpx.UserID(ctx))
+	return err
+}
+
+type HolidayView struct {
+	ID          string `json:"id"`
+	Country     string `json:"country"`
+	Region      string `json:"region"`
+	Name        string `json:"name"`
+	HolidayDate string `json:"holiday_date"`
+	Recurring   bool   `json:"recurring"`
+}
+
+func (s *Service) CreateHoliday(ctx context.Context, country, region, name, holidayDate string, recurring bool) (HolidayView, error) {
+	if name == "" || holidayDate == "" {
+		return HolidayView{}, httpx.BadRequest("name and holiday_date required")
+	}
+	var out HolidayView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			insert into public_holidays (tenant_id, country, region, name, holiday_date, recurring)
+			values ($1,$2,$3,$4,$5::date,$6)
+			on conflict (tenant_id, country, region, name, holiday_date) do update set recurring=excluded.recurring
+			returning id`, httpx.TenantID(ctx), country, region, name, holidayDate, recurring).Scan(&out.ID)
+		if qerr != nil {
+			return qerr
+		}
+		out = HolidayView{ID: out.ID, Country: country, Region: region, Name: name, HolidayDate: holidayDate, Recurring: recurring}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "holiday.create", "holiday", out.ID, nil, map[string]any{"name": name, "date": holidayDate})
+	})
+	return out, err
+}
+
+func (s *Service) ListHolidays(ctx context.Context, year int) ([]HolidayView, error) {
+	out := []HolidayView{}
+	if year == 0 {
+		year = time.Now().UTC().Year()
+	}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, country, region, name, holiday_date::text, recurring from public_holidays
+			where tenant_id=$1 and (extract(year from holiday_date)=$2 or recurring)
+			order by holiday_date, name limit 500`, httpx.TenantID(ctx), year)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v HolidayView
+			if err := rows.Scan(&v.ID, &v.Country, &v.Region, &v.Name, &v.HolidayDate, &v.Recurring); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// ---------- Leave accrual (rule params as data) ----------
+
+// AccrualResult is the earned leave for one employee up to a date.
+// Policy lives in rule `leave_accrual` params: {kind, monthly_hundredths,
+// max_hundredths, carryover_hundredths}. Missing = no accrual.
+type AccrualParams struct {
+	Kind               string `json:"kind"`
+	MonthlyHundredths  int64  `json:"monthly_hundredths"`
+	MaxHundredths      int64  `json:"max_hundredths"`
+	CarryoverHundredths int64 `json:"carryover_hundredths"`
+}
+
+func EarnedThrough(startDate, asOf string, monthlyHundredths, maxHundredths int64) int64 {
+	start, err1 := time.Parse("2006-01-02", startDate)
+	asof, err2 := time.Parse("2006-01-02", asOf)
+	if err1 != nil || err2 != nil || asof.Before(start) || monthlyHundredths <= 0 {
+		return 0
+	}
+	months := (asof.Year()-start.Year())*12 + int(asof.Month()-start.Month())
+	if asof.Day() < start.Day() {
+		months--
+	}
+	if months < 0 {
+		months = 0
+	}
+	earned := int64(months) * monthlyHundredths
+	if maxHundredths > 0 && earned > maxHundredths {
+		earned = maxHundredths
+	}
+	return earned
+}
+
+// AccrueLeave applies earned-minus-current accrual for this year as a
+// leave adjustment when the earnable amount exceeds what is already credited.
+// It never reduces a balance. Idempotent per accrual run key in the reason.
+func (s *Service) AccrueLeave(ctx context.Context, employeeID string, asOf string, p AccrualParams) (int64, error) {
+	if employeeID == "" || p.MonthlyHundredths <= 0 {
+		return 0, httpx.BadRequest("employee and monthly_hundredths required")
+	}
+	if p.Kind == "" {
+		p.Kind = "pto"
+	}
+	if asOf == "" {
+		asOf = time.Now().UTC().Format("2006-01-02")
+	}
+	yearVal := 0
+	fmt.Sscanf(asOf[:4], "%d", &yearVal)
+	var earned int64
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var startDate string
+		qerr := tx.QueryRow(ctx, `select start_date::text from employees where id=$1 and tenant_id=$2`, employeeID, httpx.TenantID(ctx)).Scan(&startDate)
+		if qerr != nil {
+			return httpx.NotFound("employee not found")
+		}
+		earned = EarnedThrough(startDate, asOf, p.MonthlyHundredths, p.MaxHundredths)
+		var ent, carry, adj int64
+		_ = tx.QueryRow(ctx, `select ent_hundredths, carryover_hundredths from leave_balances where tenant_id=$1 and employee_id=$2 and kind=$3 and year=$4`, httpx.TenantID(ctx), employeeID, p.Kind, yearVal).Scan(&ent, &carry)
+		_ = tx.QueryRow(ctx, `select coalesce(sum(delta_hundredths),0) from leave_adjustments where tenant_id=$1 and employee_id=$2 and kind=$3 and year=$4`, httpx.TenantID(ctx), employeeID, p.Kind, yearVal).Scan(&adj)
+		credited := ent + carry + adj
+		delta := earned - credited
+		if delta <= 0 {
+			return nil
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into leave_balances (tenant_id, employee_id, kind, year) values ($1,$2,$3,$4)
+			on conflict (tenant_id, employee_id, kind, year) do nothing`,
+			httpx.TenantID(ctx), employeeID, p.Kind, yearVal); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into leave_adjustments (tenant_id, employee_id, kind, year, delta_hundredths, reason)
+			values ($1,$2,$3,$4,$5,$6)`,
+			httpx.TenantID(ctx), employeeID, p.Kind, yearVal, delta, "accrual:"+asOf); err != nil {
+			return err
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "leave.accrue", "employee", employeeID, nil, map[string]any{"kind": p.Kind, "earned_hundredths": earned, "delta_hundredths": delta})
+	})
+	return earned, err
+}
+
+// ---------- Timesheet approval ----------
+
+func (s *Service) DecideTimeEntry(ctx context.Context, entryID string, approve bool) error {
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return err
+	}
+	status := "rejected"
+	if approve {
+		status = "approved"
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			update time_entries set status=$2, approved_by=nullif($3,'')::uuid, approved_at=now()
+			where id=$1 and tenant_id=$4 and status='pending'`,
+			entryID, status, httpx.UserID(ctx), httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.Conflict("time entry not pending")
+		}
+		var empID string
+		_ = tx.QueryRow(ctx, `select employee_id from time_entries where id=$1`, entryID).Scan(&empID)
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "time.decide", "employee", empID, nil, map[string]any{"entry_id": entryID, "status": status})
+	})
+}
+
 // employee still appears in pay runs for periods they worked.
 func (s *Service) TerminateEmployee(ctx context.Context, employeeID, endDate string) error {
 	if endDate == "" {
