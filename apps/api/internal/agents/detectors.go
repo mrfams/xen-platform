@@ -102,6 +102,56 @@ func (s *Service) RunDetectorsExtra(ctx context.Context) ([]Finding, error) {
 			}
 			rows7.Close()
 		}
+		// Overdue approved bills waiting to be paid.
+		rows8, err := tx.Query(ctx, `
+			select id, number from bills
+			where tenant_id=$1 and status in ('approved','partial') and due_date < current_date limit 50`, tenantID)
+		if err == nil {
+			for rows8.Next() {
+				var id, num string
+				_ = rows8.Scan(&id, &num)
+				findings = append(findings, Finding{Kind: "overdue_bill", Detail: "Bill overdue: " + num, Entity: id})
+			}
+			rows8.Close()
+		}
+		// Bank lines not matched for over 7 days.
+		rows9, err := tx.Query(ctx, `
+			select id, description from bank_lines
+			where tenant_id=$1 and not matched and txn_date < current_date - 7 limit 50`, tenantID)
+		if err == nil {
+			for rows9.Next() {
+				var id, desc string
+				_ = rows9.Scan(&id, &desc)
+				findings = append(findings, Finding{Kind: "unreconciled_bank_line", Detail: "Unreconciled bank line old: " + desc, Entity: id})
+			}
+			rows9.Close()
+		}
+		// Active asset with no depreciation this month.
+		rows10, err := tx.Query(ctx, `
+			select fa.id, fa.name from fixed_assets fa
+			where fa.tenant_id=$1 and fa.status='active'
+			  and not exists (select 1 from depreciation_entries de where de.asset_id=fa.id and de.period_month=to_char(current_date,'YYYY-MM'))
+			  and fa.acquired_date < current_date limit 50`, tenantID)
+		if err == nil {
+			for rows10.Next() {
+				var id, name string
+				_ = rows10.Scan(&id, &name)
+				findings = append(findings, Finding{Kind: "depreciation_due", Detail: "Depreciation due this month: " + name, Entity: id})
+			}
+			rows10.Close()
+		}
+		// Draft bills waiting for approval.
+		rows11, err := tx.Query(ctx, `
+			select id, number from bills
+			where tenant_id=$1 and status='draft' and created_at < now() - interval '2 days' limit 50`, tenantID)
+		if err == nil {
+			for rows11.Next() {
+				var id, num string
+				_ = rows11.Scan(&id, &num)
+				findings = append(findings, Finding{Kind: "bill_draft_old", Detail: "Draft bill waits: " + num, Entity: id})
+			}
+			rows11.Close()
+		}
 		return nil
 	})
 	if findings == nil {
@@ -115,7 +165,8 @@ func Provenance(kind string) string {
 	switch kind {
 	case "missing_bank", "missing_terms", "document_expiring", "leave_waiting",
 		"timesheet_waiting", "draft_journal_old", "no_pay_run_soon",
-		"profile_change_waiting", "overdue_invoice", "pay_run_due":
+		"profile_change_waiting", "overdue_invoice", "pay_run_due",
+		"overdue_bill", "unreconciled_bank_line", "depreciation_due", "bill_draft_old":
 		return "detector"
 	default:
 		return "agent"

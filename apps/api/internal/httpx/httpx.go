@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -113,6 +114,7 @@ func WriteError(w http.ResponseWriter, err error) {
 	writeBody(w, 500, map[string]any{
 		"error": map[string]string{"code": "internal", "message": "internal error"},
 	})
+	slog.Error("internal error", "err", err)
 }
 
 // WriteJSON writes a success body.

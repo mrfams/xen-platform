@@ -258,6 +258,165 @@ func (e *Executor) Execute(ctx context.Context, toolKey string, payload any) (st
 			return "", err
 		}
 		return "invoice:" + id, nil
+	case "bill.draft":
+		var in struct {
+			Number string                    `json:"number"`
+			Vendor string                    `json:"vendor_name"`
+			Issue  string                    `json:"issue_date"`
+			Due    string                    `json:"due_date"`
+			Memo   string                    `json:"memo"`
+			Lines  []accounting.DocLineInput `json:"lines"`
+			Approve bool                     `json:"approve"`
+			Post   bool                      `json:"post"`
+		}
+		raw, _ := json.Marshal(pm)
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad bill payload")
+		}
+		id, err := e.Acct.CreateBill(ctx, in.Number, in.Vendor, in.Issue, in.Due, in.Memo, in.Lines)
+		if err != nil {
+			return "", err
+		}
+		if in.Approve {
+			_ = e.Acct.ApproveBill(ctx, id)
+		}
+		if in.Post {
+			if _, perr := e.Acct.PostBill(ctx, id); perr != nil {
+				return "bill:" + id, perr
+			}
+		}
+		return "bill:" + id, nil
+	case "bill.payment_draft":
+		billID := str(pm, "bill_id")
+		if billID == "" {
+			billID = str(pm, "id")
+		}
+		amt := intVal(pm, "amount_cents")
+		if billID == "" || amt <= 0 {
+			return "", httpx.BadRequest("bill_id and amount_cents required")
+		}
+		if err := e.Acct.RecordBillPayment(ctx, billID, amt, str(pm, "date"), str(pm, "method"), str(pm, "bank_account_code")); err != nil {
+			return "", err
+		}
+		return "bill_payment:" + billID, nil
+	case "credit_note.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.CreditNoteInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad credit note payload")
+		}
+		if in.IssueDate == "" && str(pm, "issue_date") != "" {
+			in.IssueDate = str(pm, "issue_date")
+		}
+		id, err := e.Acct.CreateCreditNote(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "credit_note:" + id, nil
+	case "invoice.void_draft":
+		id := str(pm, "invoice_id")
+		if id == "" {
+			id = str(pm, "id")
+		}
+		if id == "" {
+			return "", httpx.BadRequest("invoice_id required")
+		}
+		if err := e.Acct.VoidInvoice(ctx, id); err != nil {
+			return "", err
+		}
+		return "invoice_void:" + id, nil
+	case "party.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.PartyInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad party payload")
+		}
+		p, err := e.Acct.CreateParty(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "party:" + p.ID, nil
+	case "bank.reconcile_draft":
+		var in struct {
+			BankAccountCode  string                       `json:"bank_account_code"`
+			StatementDate    string                       `json:"statement_date"`
+			StatementBalance int64                        `json:"statement_balance_cents"`
+			Lines            []accounting.BankLineInput `json:"lines"`
+		}
+		raw, _ := json.Marshal(pm)
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad bank reconciliation payload")
+		}
+		id, err := e.Acct.CreateReconciliation(ctx, in.BankAccountCode, in.StatementDate, in.StatementBalance, in.Lines)
+		if err != nil {
+			return "", err
+		}
+		return "bank_reconciliation:" + id, nil
+	case "budget.draft":
+		raw, _ := json.Marshal(pm)
+		var in struct {
+			Name  string                         `json:"name"`
+			Year  int                            `json:"year"`
+			Lines []accounting.BudgetLineInput `json:"lines"`
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad budget payload")
+		}
+		id, err := e.Acct.CreateBudget(ctx, in.Name, in.Year, in.Lines)
+		if err != nil {
+			return "", err
+		}
+		return "budget:" + id, nil
+	case "asset.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.AssetInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad asset payload")
+		}
+		a, err := e.Acct.CreateAsset(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		pm2 := str(pm, "period_month")
+		if pm2 != "" {
+			_, _, _ = e.Acct.PostDepreciation(ctx, a.ID, pm2)
+		}
+		return "fixed_asset:" + a.ID, nil
+	case "recurring.draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.RecurringInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad recurring payload")
+		}
+		id, err := e.Acct.CreateRecurring(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		return "recurring_journal:" + id, nil
+	case "fx.rate_draft":
+		raw, _ := json.Marshal(pm)
+		var in accounting.FXInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad fx payload")
+		}
+		if err := e.Acct.SetFXRate(ctx, in); err != nil {
+			return "", err
+		}
+		return "fx_rate:" + in.Base + "/" + in.Quote, nil
+	case "opening.draft":
+		raw, _ := json.Marshal(pm)
+		var in struct {
+			AsOfDate string                      `json:"as_of_date"`
+			Items    []accounting.OpeningInput `json:"items"`
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return "", httpx.BadRequest("bad opening payload")
+		}
+		jid, err := e.Acct.SetOpeningBalances(ctx, in.AsOfDate, in.Items)
+		if err != nil {
+			return "", err
+		}
+		return "opening:" + jid, nil
 	case "memory.write":
 		m, err := e.Agents.CreateMemory(ctx, Memory{
 			UserID: str(pm, "user_id"), AgentID: str(pm, "agent_id"),
@@ -366,6 +525,23 @@ func boolVal(m map[string]any, k string, def bool) bool {
 		}
 	}
 	return def
+}
+
+func intVal(m map[string]any, k string) int64 {
+	if v, ok := m[k]; ok {
+		switch x := v.(type) {
+		case float64:
+			return int64(x)
+		case int64:
+			return x
+		case int:
+			return int64(x)
+		case json.Number:
+			n, _ := x.Int64()
+			return n
+		}
+	}
+	return 0
 }
 
 var _ = fmt.Sprintf

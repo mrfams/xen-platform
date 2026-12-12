@@ -84,6 +84,12 @@ func DefaultUS2024() USPack {
 			{Code: "5010", Name: "Wages Expense", Type: "expense", Normal: "debit"},
 			{Code: "5020", Name: "Payroll Tax Expense", Type: "expense", Normal: "debit"},
 			{Code: "5030", Name: "Office Expense", Type: "expense", Normal: "debit"},
+			{Code: "1510", Name: "Fixed Assets", Type: "asset", Normal: "debit"},
+			{Code: "1520", Name: "Accumulated Depreciation", Type: "asset", Normal: "credit"},
+			{Code: "2105", Name: "Sales Tax Payable", Type: "liability", Normal: "credit"},
+			{Code: "4090", Name: "FX Gain", Type: "income", Normal: "credit"},
+			{Code: "5040", Name: "Depreciation Expense", Type: "expense", Normal: "debit"},
+			{Code: "5050", Name: "FX Loss", Type: "expense", Normal: "debit"},
 		},
 		PayElements: []PayElement{
 			{Code: "base_pay", Name: "Base Pay", Kind: "earning"},
@@ -194,6 +200,9 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 	if err := installRule(ctx, tx, tenantID, "payroll_journal_mapping", "payroll_journal", "0", journalParams, []map[string]any{}); err != nil {
 		return err
 	}
+	if err := installRule(ctx, tx, tenantID, "accounting_journal_mapping", "accounting_journal", "0", acctMappingParams(), []map[string]any{}); err != nil {
+		return err
+	}
 	// State tax placeholder: 0% until a tenant adds their own state rule.
 	// A tenant approves a rule named us_state_tax to turn this on.
 	if err := installRule(ctx, tx, tenantID, "us_state_tax", "state_income_tax", "gross_cents * 0", map[string]any{}, []map[string]any{
@@ -237,8 +246,18 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 		map[string]any{"key": p.Key, "year": p.Year})
 }
 
+// acctMappingParams are the default accounting codes as data.
+// A tenant edits the accounting_journal_mapping rule to change any code.
+func acctMappingParams() map[string]any {
+	return map[string]any{
+		"cash": "1010", "receivable": "1100", "payable": "2010",
+		"tax_payable": "2100", "revenue": "4010",
+		"default_expense": "5030", "asset": "1510", "accum": "1520",
+		"depreciation": "5040", "opening_equity": "3010",
+	}
+}
+
 // completeBatchRules installs the data-driven pay-completeness rules:
-// supplemental flat tax for bonus/off-cycle/retro runs (US 22%, 2200bps),
 // net-pay and garnishment floors (0 = no floor set here), and the bank-file
 // scheme (ACH for US, BACS for UK). Missing rules are safe in the engine
 // (0 / fallback), so these are seeds a tenant can edit, not code constants.
@@ -325,6 +344,12 @@ func DefaultUK2024() USPack {
 			{Code: "5010", Name: "Wages Expense", Type: "expense", Normal: "debit"},
 			{Code: "5020", Name: "Payroll Tax Expense", Type: "expense", Normal: "debit"},
 			{Code: "5030", Name: "Office Expense", Type: "expense", Normal: "debit"},
+			{Code: "1510", Name: "Fixed Assets", Type: "asset", Normal: "debit"},
+			{Code: "1520", Name: "Accumulated Depreciation", Type: "asset", Normal: "credit"},
+			{Code: "2105", Name: "Sales Tax Payable", Type: "liability", Normal: "credit"},
+			{Code: "4090", Name: "FX Gain", Type: "income", Normal: "credit"},
+			{Code: "5040", Name: "Depreciation Expense", Type: "expense", Normal: "debit"},
+			{Code: "5050", Name: "FX Loss", Type: "expense", Normal: "debit"},
 		},
 		PayElements: payElems,
 		Federal: TaxRule{
@@ -417,6 +442,9 @@ func InstallUK(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error 
 		"wages_payable": "2110", "payroll_tax_payable": "2100",
 	}
 	if err := installRuleFor(ctx, tx, tenantID, "GB", "2024-04-06", "HMRC 2024/25", "payroll_journal_mapping", "payroll_journal", "0", journalParams, []map[string]any{}); err != nil {
+		return err
+	}
+	if err := installRuleFor(ctx, tx, tenantID, "GB", "2024-04-06", "HMRC 2024/25", "accounting_journal_mapping", "accounting_journal", "0", acctMappingParams(), []map[string]any{}); err != nil {
 		return err
 	}
 	if err := completeBatchRules(ctx, tx, tenantID, "GB", "2024-04-06", "HMRC 2024/25", "bacs", 0); err != nil {

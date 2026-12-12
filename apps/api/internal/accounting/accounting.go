@@ -11,10 +11,14 @@ import (
 	"flow/api/internal/audit"
 	"flow/api/internal/db"
 	"flow/api/internal/httpx"
+	"flow/api/internal/rules"
 )
 
 // Service operates on accounting tables.
-type Service struct{ Store *db.Store }
+type Service struct {
+	Store *db.Store
+	Rules *rules.Service
+}
 
 func (s *Service) tenant(ctx context.Context, fn func(pgx.Tx) error) error {
 	return s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), fn)
@@ -347,6 +351,7 @@ type DocLineInput struct {
 	Quantity    string `json:"quantity"` // decimal string
 	UnitCents   int64  `json:"unit_cents"`
 	TaxCents    int64  `json:"tax_cents"`
+	AccountCode string `json:"account_code,omitempty"`
 }
 
 func docTotal(lines []DocLineInput) (subtotal, tax, total int64) {
@@ -399,9 +404,9 @@ func (s *Service) CreateInvoice(ctx context.Context, number, customer, email, is
 		}
 		for _, l := range lines {
 			if _, err := tx.Exec(ctx, `
-				insert into invoice_lines (tenant_id, invoice_id, description, quantity, unit_cents, tax_cents)
-				values ($1,$2,$3,$4::numeric,$5,$6)`,
-				tenantID, invID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents); err != nil {
+				insert into invoice_lines (tenant_id, invoice_id, description, quantity, unit_cents, tax_cents, account_code)
+				values ($1,$2,$3,$4::numeric,$5,$6,nullif($7,''))`,
+				tenantID, invID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents, l.AccountCode); err != nil {
 				return err
 			}
 		}
@@ -411,17 +416,30 @@ func (s *Service) CreateInvoice(ctx context.Context, number, customer, email, is
 		return "", err
 	}
 	if send {
-		sub, tax, total := docTotal(lines)
-		_ = sub
-		_, _, _ = tax, total, total
-		// Post AR journal: Dr AR, Cr Revenue (subtotal), Cr Tax payable (tax).
 		jlines := []JournalLineInput{
-			{AccountCode: "1100", DebitCents: total},
-			{AccountCode: "4010", CreditCents: subtotal(lines)},
+			{AccountCode: "1000", DebitCents: 0},
 		}
-		if taxCents(lines) > 0 {
-			jlines = append(jlines, JournalLineInput{AccountCode: "2100", CreditCents: taxCents(lines)})
+		jlines = jlines[:0]
+		sub, tax, total := docTotal(lines)
+		m, _ := s.MappingPublic(ctx)
+		ar := codeOr(m, "receivable", "1100")
+		rev := codeOr(m, "revenue", "4010")
+		taxp := codeOr(m, "tax_payable", "2100")
+		jlines = append(jlines, JournalLineInput{AccountCode: ar, DebitCents: total})
+		for _, l := range lines {
+			amt := (l.UnitCents * parseDecimal100(l.Quantity)) / 100
+			acct := l.AccountCode
+			if acct == "" {
+				acct = rev
+			}
+			if amt > 0 {
+				jlines = append(jlines, JournalLineInput{AccountCode: acct, CreditCents: amt})
+			}
 		}
+		if tax > 0 {
+			jlines = append(jlines, JournalLineInput{AccountCode: taxp, CreditCents: tax})
+		}
+		_ = sub
 		jid, _, err := s.PostJournal(ctx, issue, "Invoice "+number, "invoice", invID, "inv:"+invID, jlines)
 		if err != nil {
 			return invID, err
@@ -463,9 +481,9 @@ func (s *Service) CreateBill(ctx context.Context, number, vendor, issue, due, me
 		}
 		for _, l := range lines {
 			if _, err := tx.Exec(ctx, `
-				insert into bill_lines (tenant_id, bill_id, description, quantity, unit_cents)
-				values ($1,$2,$3,$4::numeric,$5)`,
-				tenantID, billID, l.Description, nz(l.Quantity, "1"), l.UnitCents); err != nil {
+				insert into bill_lines (tenant_id, bill_id, description, quantity, unit_cents, tax_cents, account_code)
+				values ($1,$2,$3,$4::numeric,$5,$6,nullif($7,''))`,
+				tenantID, billID, l.Description, nz(l.Quantity, "1"), l.UnitCents, l.TaxCents, l.AccountCode); err != nil {
 				return err
 			}
 		}
@@ -474,49 +492,14 @@ func (s *Service) CreateBill(ctx context.Context, number, vendor, issue, due, me
 	return billID, err
 }
 
+// RecordInvoicePayment is kept for compatibility; new code pays via
+// RecordInvoicePaymentV2 (tax-inclusive remaining, credit-note aware).
 // RecordInvoicePayment allocates a payment and posts Dr Cash / Cr AR.
 func (s *Service) RecordInvoicePayment(ctx context.Context, invoiceID string, amount int64, date, method string) error {
-	tenantID := httpx.TenantID(ctx)
-	if amount <= 0 {
-		return httpx.BadRequest("amount must be positive")
-	}
-	var remaining int64
-	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		var total int64
-		qerr := tx.QueryRow(ctx, `
-			select coalesce(sum(quantity*unit_cents),0)::bigint from invoice_lines where invoice_id=$1 and tenant_id=$2`,
-			invoiceID, tenantID).Scan(&total)
-		if qerr != nil {
-			return httpx.NotFound("invoice not found")
-		}
-		var paid int64
-		_ = tx.QueryRow(ctx, `select coalesce(sum(amount_cents),0) from payments where invoice_id=$1 and tenant_id=$2`, invoiceID, tenantID).Scan(&paid)
-		remaining = total - paid
-		if amount > remaining {
-			return httpx.Unprocessable(fmt.Sprintf("overpayment: remaining %d", remaining))
-		}
-		if _, err := tx.Exec(ctx, `
-			insert into payments (tenant_id, kind, invoice_id, amount_cents, paid_date, method)
-			values ($1,'invoice_payment',$2,$3,$4,nullif($5,''))`,
-			tenantID, invoiceID, amount, date, method); err != nil {
-			return err
-		}
-		status := "partial"
-		if amount == remaining {
-			status = "paid"
-		}
-		_, _ = tx.Exec(ctx, `update invoices set status=$2 where id=$1`, invoiceID, status)
-		return audit.Write(ctx, tx, tenantID, "payment.invoice", "invoice", invoiceID, nil, map[string]any{"amount_cents": amount})
-	})
-	if err != nil {
-		return err
-	}
-	_, _, err = s.PostJournal(ctx, date, "Invoice payment", "payment", invoiceID, "pay:"+invoiceID+":"+date, []JournalLineInput{
-		{AccountCode: "1010", DebitCents: amount},
-		{AccountCode: "1100", CreditCents: amount},
-	})
-	return err
+	return s.RecordInvoicePaymentV2(ctx, invoiceID, amount, date, method, "")
 }
+
+// RecordInvoicePayment allocates a payment and posts Dr Cash / Cr AR.
 
 // ---------- Reports ----------
 
@@ -578,7 +561,7 @@ func (s *Service) Aging(ctx context.Context, kind string, asOf string) (map[stri
 				  coalesce(sum(total),0) - coalesce(sum(paid),0) as open_cents
 				from (
 				  select i2.id, i2.due_date,
-				    (select coalesce(sum(quantity*unit_cents),0)::bigint + coalesce(sum(tax_cents),0) from invoice_lines il where il.invoice_id=i2.id) as total,
+				    (select coalesce(sum(il.quantity*il.unit_cents),0)::bigint + coalesce(sum(il.tax_cents),0) from invoice_lines il where il.invoice_id=i2.id) as total,
 				    (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i2.id and p.kind='invoice_payment') as paid
 				  from invoices i2 where i2.tenant_id=$1 and i2.status in ('sent','partial')
 				) i
@@ -594,7 +577,7 @@ func (s *Service) Aging(ctx context.Context, kind string, asOf string) (map[stri
 				  coalesce(sum(total),0) - coalesce(sum(paid),0) as open_cents
 				from (
 				  select b2.id, b2.due_date,
-				    (select coalesce(sum(quantity*unit_cents),0)::bigint from bill_lines bl where bl.bill_id=b2.id) as total,
+				    (select coalesce(sum(bl.quantity*bl.unit_cents),0)::bigint + coalesce(sum(bl.tax_cents),0) from bill_lines bl where bl.bill_id=b2.id) as total,
 				    (select coalesce(sum(amount_cents),0) from payments p where p.bill_id=b2.id and p.kind='bill_payment') as paid
 				  from bills b2 where b2.tenant_id=$1 and b2.status in ('draft','approved','partial')
 				) b

@@ -1175,18 +1175,375 @@ func (s *Server) acct(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"id": id})
 	})
-	mux.HandleFunc("POST /v1/payments", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /v1/invoices", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListInvoices(r.Context(), r.URL.Query().Get("status"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/bills", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListBills(r.Context(), r.URL.Query().Get("status"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/bills/{id}/approve", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Acct.ApproveBill(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "approved"})
+	})
+	mux.HandleFunc("POST /v1/bills/{id}/post", func(w http.ResponseWriter, r *http.Request) {
+		jid, err := s.Acct.PostBill(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "posted", "journal_id": jid})
+	})
+	mux.HandleFunc("POST /v1/invoices/{id}/void", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Acct.VoidInvoice(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "void"})
+	})
+	mux.HandleFunc("POST /v1/credit-notes", func(w http.ResponseWriter, r *http.Request) {
+		var in accounting.CreditNoteInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Acct.CreateCreditNote(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/credit-notes", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListCreditNotes(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/credit-notes/{id}/issue", func(w http.ResponseWriter, r *http.Request) {
+		jid, err := s.Acct.IssueCreditNote(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "issued", "journal_id": jid})
+	})
+	mux.HandleFunc("GET /v1/parties", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListParties(r.Context(), r.URL.Query().Get("kind"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/parties", func(w http.ResponseWriter, r *http.Request) {
+		var in accounting.PartyInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Acct.CreateParty(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("POST /v1/periods/{id}/checklist", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			InvoiceID string `json:"invoice_id"`
-			Amount    int64  `json:"amount_cents"`
-			Date      string `json:"date"`
-			Method    string `json:"method"`
+			Lock  bool `json:"lock"`
+			Force bool `json:"force"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		if in.Lock {
+			checks, err := s.Acct.PeriodCloseChecklistAndLock(r.Context(), r.PathValue("id"), in.Force)
+			if err != nil {
+				httpx.WriteError(w, err)
+				return
+			}
+			httpx.WriteJSON(w, 200, map[string]any{"checks": checks})
+			return
+		}
+		checks, err := s.Acct.PeriodCloseChecklist(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"checks": checks})
+	})
+	mux.HandleFunc("GET /v1/reports/general-ledger", func(w http.ResponseWriter, r *http.Request) {
+		acct := r.URL.Query().Get("account")
+		if acct == "" {
+			httpx.WriteError(w, httpx.BadRequest("account required"))
+			return
+		}
+		from := r.URL.Query().Get("from")
+		to := r.URL.Query().Get("to")
+		if from == "" {
+			from = "2000-01-01"
+		}
+		if to == "" {
+			to = time.Now().UTC().Format("2006-01-02")
+		}
+		lines, opening, err := s.Acct.GeneralLedger(r.Context(), acct, from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"account": acct, "opening_cents": opening, "lines": lines})
+	})
+	mux.HandleFunc("GET /v1/reports/cash-flow", func(w http.ResponseWriter, r *http.Request) {
+		from := r.URL.Query().Get("from")
+		to := r.URL.Query().Get("to")
+		if from == "" {
+			from = "2000-01-01"
+		}
+		if to == "" {
+			to = time.Now().UTC().Format("2006-01-02")
+		}
+		out, err := s.Acct.CashFlow(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/reports/bank-reconciliations", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListReconciliations(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/bank-reconciliations", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			BankAccountCode     string                       `json:"bank_account_code"`
+			StatementDate       string                       `json:"statement_date"`
+			StatementBalance    int64                        `json:"statement_balance_cents"`
+			Lines               []accounting.BankLineInput `json:"lines"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.Acct.RecordInvoicePayment(r.Context(), in.InvoiceID, in.Amount, in.Date, in.Method); err != nil {
+		id, err := s.Acct.CreateReconciliation(r.Context(), in.BankAccountCode, in.StatementDate, in.StatementBalance, in.Lines)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/bank-reconciliations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		view, _, detail, err := s.Acct.GetReconciliation(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"reconciliation": view, "lines": detail})
+	})
+	mux.HandleFunc("POST /v1/bank-reconciliations/{id}/lines/{lineId}/match", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			JournalID string `json:"journal_id"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		if err := s.Acct.MatchBankLine(r.Context(), r.PathValue("id"), r.PathValue("lineId"), in.JournalID); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "matched"})
+	})
+	mux.HandleFunc("POST /v1/budgets", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name  string                          `json:"name"`
+			Year  int                             `json:"year"`
+			Lines []accounting.BudgetLineInput  `json:"lines"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Acct.CreateBudget(r.Context(), in.Name, in.Year, in.Lines)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/budgets/{id}/vs-actual", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.BudgetVsActual(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/fixed-assets", func(w http.ResponseWriter, r *http.Request) {
+		var in accounting.AssetInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Acct.CreateAsset(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/fixed-assets", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListAssets(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/fixed-assets/{id}/depreciate", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			PeriodMonth string `json:"period_month"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		amt, jid, err := s.Acct.PostDepreciation(r.Context(), r.PathValue("id"), in.PeriodMonth)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"amount_cents": amt, "journal_id": jid})
+	})
+	mux.HandleFunc("POST /v1/fx-rates", func(w http.ResponseWriter, r *http.Request) {
+		var in accounting.FXInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Acct.SetFXRate(r.Context(), in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /v1/fx-rates/convert", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		var amt int64
+		for _, c := range q.Get("amount_cents") {
+			if c < '0' || c > '9' {
+				if c != '-' {
+					httpx.WriteError(w, httpx.BadRequest("amount_cents must be a number"))
+					return
+				}
+			}
+		}
+		_ = q.Get("amount_cents")
+		amtStr := q.Get("amount_cents")
+		for _, c := range amtStr {
+			if c >= '0' && c <= '9' {
+				amt = amt*10 + int64(c-'0')
+			}
+		}
+		converted, rate, err := s.Acct.ConvertCents(r.Context(), amt, q.Get("from"), q.Get("to"), q.Get("date"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"converted_cents": converted, "rate_micros": rate})
+	})
+	mux.HandleFunc("POST /v1/opening-balances", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			AsOfDate string                      `json:"as_of_date"`
+			Items    []accounting.OpeningInput `json:"items"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		jid, err := s.Acct.SetOpeningBalances(r.Context(), in.AsOfDate, in.Items)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"journal_id": jid})
+	})
+	mux.HandleFunc("GET /v1/opening-balances", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListOpeningBalances(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/recurring-journals", func(w http.ResponseWriter, r *http.Request) {
+		var in accounting.RecurringInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		id, err := s.Acct.CreateRecurring(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]string{"id": id})
+	})
+	mux.HandleFunc("GET /v1/recurring-journals", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListRecurring(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/recurring-journals/run-due", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			AsOf string `json:"as_of"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		n, err := s.Acct.RunDueRecurring(r.Context(), in.AsOf)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"posted": n})
+	})
+	mux.HandleFunc("POST /v1/payments", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			InvoiceID string `json:"invoice_id"`
+			BillID    string `json:"bill_id"`
+			Amount    int64  `json:"amount_cents"`
+			Date      string `json:"date"`
+			Method    string `json:"method"`
+			BankCode  string `json:"bank_account_code"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if in.BillID != "" {
+			if err := s.Acct.RecordBillPayment(r.Context(), in.BillID, in.Amount, in.Date, in.Method, in.BankCode); err != nil {
+				httpx.WriteError(w, err)
+				return
+			}
+			httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
+			return
+		}
+		if err := s.Acct.RecordInvoicePaymentV2(r.Context(), in.InvoiceID, in.Amount, in.Date, in.Method, in.BankCode); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}

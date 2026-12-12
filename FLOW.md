@@ -262,13 +262,17 @@ All tables carry `tenant_id` and `created_at`, plus RLS policy.
 - `time_entries`, `leave_requests`
 
 **Accounting and finance**
-- `accounts` (chart of accounts)
-- `journals`
-- `journal_lines` (debit/credit)
-- `invoices`
-- `bills`
-- `payments` (records only in v1)
-- `periods` (accounting periods, open/closed)
+- `accounts` (chart of accounts), `journals`, `journal_lines` (debit/credit)
+- `invoices`, `bills`, `payments` (records only in v1), `periods` (open/closed)
+- `parties`, `credit_notes`, `bank_reconciliations`, `bank_lines`, `budgets`,
+  `fixed_assets`, `depreciation_entries`, `fx_rates`, `recurring_journals`,
+  `opening_balances`
+- Account mapping is data: rule `accounting_journal_mapping` (seeded by the
+  US and UK packs, fallback codes in Go). Bills follow draft → approve →
+  post → pay. Credit notes reduce invoice remaining. Straight-line
+  depreciation is integer-cents and idempotent per month. Bank lines
+  auto-match posted journals by amount. Reports: trial balance, general
+  ledger, cash flow, AR/AP aging.
 
 **Agents and approvals**
 - `agent_runs`

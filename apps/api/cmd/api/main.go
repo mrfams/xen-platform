@@ -62,7 +62,7 @@ func main() {
 		Store: store, App: svc,
 		HR:      &hr.Service{Store: store, Meta: metaSvc},
 		Payroll: &payroll.Service{Store: store, Rules: rulesSvc},
-		Acct:    &accounting.Service{Store: store},
+		Acct:    &accounting.Service{Store: store, Rules: rulesSvc},
 		Rules:   rulesSvc, Meta: metaSvc,
 		Agents: &agents.Service{Store: store, LLM: llm},
 		Resend: cfg.ResendAPIKey, From: cfg.EmailFrom,

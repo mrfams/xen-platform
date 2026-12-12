@@ -1,26 +1,44 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "../../../lib/api";
+import { api, money } from "../../../lib/api";
 
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
+function m(c: number) { return `$${money(c)}`; }
 
 export default function Reports() {
   const [tb, setTb] = useState<any>(null);
   const [pl, setPl] = useState<any>(null);
   const [bs, setBs] = useState<any>(null);
+  const [aging, setAging] = useState<any>(null);
+  const [cf, setCf] = useState<any>(null);
+  const [gl, setGl] = useState<any>(null);
+  const [glAccount, setGlAccount] = useState("1010");
+  const [glFrom, setGlFrom] = useState("2024-01-01");
+  const [glTo, setGlTo] = useState("2024-12-31");
   const [error, setError] = useState("");
   const [asOf, setAsOf] = useState("2024-12-31");
 
   async function load() {
     try {
-      setTb(await api.trialBalance(asOf));
-      setPl(await api.pl(asOf));
-      setBs(await api.balanceSheet(asOf));
+      const [t, p, b, a, c] = await Promise.all([
+        api.trialBalance(asOf), api.pl(asOf), api.balanceSheet(asOf), api.aging(asOf),
+        api.cashFlow("2000-01-01", asOf),
+      ]);
+      setTb(t); setPl(p); setBs(b); setAging(a); setCf(c);
       setError("");
     } catch (e: any) { setError(e?.message ?? "load failed"); }
   }
   useEffect(() => { load(); }, [asOf]);
+
+  async function loadGL() {
+    try {
+      setGl(await api.generalLedger(glAccount, glFrom, glTo));
+      setError("");
+    } catch (e: any) { setError(e?.message ?? "load failed"); }
+  }
+  useEffect(() => { loadGL(); }, []);
+
+  const buckets = ["current", "1-30", "31-60", "61-90", "90+"];
 
   return (
     <div>
@@ -30,26 +48,59 @@ export default function Reports() {
       {error && <div className="error">{error}</div>}
       <div className="grid cols3" style={{ marginTop: 14 }}>
         <section className="card"><h3 style={{ marginTop: 0 }}>P&amp;L</h3>
-          <p>Revenue: <b>{pl ? money(pl.revenue_cents) : "—"}</b></p>
-          <p>Expenses: <b>{pl ? money(pl.expense_cents) : "—"}</b></p>
-          <p>Net: <b>{pl ? money(pl.net_cents) : "—"}</b></p>
+          <p>Revenue: <b>{pl ? m(pl.revenue_cents) : "—"}</b></p>
+          <p>Expenses: <b>{pl ? m(pl.expense_cents) : "—"}</b></p>
+          <p>Net: <b>{pl ? m(pl.net_cents) : "—"}</b></p>
         </section>
         <section className="card"><h3 style={{ marginTop: 0 }}>Balance sheet</h3>
-          <p>Assets: <b>{bs ? money(bs.assets_cents) : "—"}</b></p>
-          <p>Liabilities: <b>{bs ? money(bs.liabilities_cents) : "—"}</b></p>
-          <p>Equity + retained: <b>{bs ? money(bs.equity_cents) : "—"}</b></p>
+          <p>Assets: <b>{bs ? m(bs.assets_cents) : "—"}</b></p>
+          <p>Liabilities: <b>{bs ? m(bs.liabilities_cents) : "—"}</b></p>
+          <p>Equity + retained: <b>{bs ? m(bs.equity_cents) : "—"}</b></p>
           <p>{bs?.balanced ? <span className="badge good">Balanced</span> : <span className="badge warn">Check</span>}</p>
         </section>
         <section className="card"><h3 style={{ marginTop: 0 }}>Trial balance</h3>
-          <p>Debits: <b>{tb ? money(tb.total_debit_cents) : "—"}</b></p>
-          <p>Credits: <b>{tb ? money(tb.total_credit_cents) : "—"}</b></p>
+          <p>Debits: <b>{tb ? m(tb.total_debit_cents) : "—"}</b></p>
+          <p>Credits: <b>{tb ? m(tb.total_credit_cents) : "—"}</b></p>
           <p>{tb?.balanced ? <span className="badge good">Balanced</span> : <span className="badge warn">Not balanced</span>}</p>
         </section>
       </div>
+
+      <div className="grid cols3" style={{ marginTop: 14 }}>
+        <section className="card"><h3 style={{ marginTop: 0 }}>Cash flow</h3>
+          <p>Operating: <b>{cf ? m(cf.operating_cents) : "—"}</b></p>
+          <p>Investing: <b>{cf ? m(cf.investing_cents) : "—"}</b></p>
+          <p>Financing: <b>{cf ? m(cf.financing_cents) : "—"}</b></p>
+          <p>Other: <b>{cf ? m(cf.other_cents) : "—"}</b></p>
+          <p>Opening: <b>{cf ? m(cf.opening_cents) : "—"}</b> · Closing: <b>{cf ? m(cf.closing_cents) : "—"}</b></p>
+          <p className="muted">Split by journal source. Closing = opening + net cash change.</p>
+        </section>
+        <section className="card"><h3 style={{ marginTop: 0 }}>AR aging</h3>
+          {buckets.map((b) => <p key={b}>{b}: <b>{aging?.ar?.[b] !== undefined ? m(aging.ar[b]) : "$0.00"}</b></p>)}
+        </section>
+        <section className="card"><h3 style={{ marginTop: 0 }}>AP aging</h3>
+          {buckets.map((b) => <p key={b}>{b}: <b>{aging?.ap?.[b] !== undefined ? m(aging.ap[b]) : "$0.00"}</b></p>)}
+        </section>
+      </div>
+
+      <section className="card" style={{ marginTop: 14 }}>
+        <h3 style={{ marginTop: 0 }}>General ledger</h3>
+        <label style={{ display: "inline-block", maxWidth: 140 }}>Account</label>
+        <input value={glAccount} onChange={(e) => setGlAccount(e.target.value)} style={{ maxWidth: 140 }} />
+        <label style={{ display: "inline-block", maxWidth: 160 }}>From</label>
+        <input type="date" value={glFrom} onChange={(e) => setGlFrom(e.target.value)} style={{ maxWidth: 160 }} />
+        <label style={{ display: "inline-block", maxWidth: 160 }}>To</label>
+        <input type="date" value={glTo} onChange={(e) => setGlTo(e.target.value)} style={{ maxWidth: 160 }} />
+        <button onClick={loadGL}>Run</button>
+        {gl && <p className="muted">Opening balance: {m(gl.opening_cents)}</p>}
+        <table><thead><tr><th>Date</th><th>Journal</th><th>Memo</th><th className="num">Debit</th><th className="num">Credit</th><th className="num">Running</th></tr></thead>
+        <tbody>{(gl?.lines ?? []).map((l: any, i: number) => <tr key={i}><td>{l.date}</td><td>{l.journal_number}</td><td>{l.memo}</td><td className="num">{m(l.debit_cents)}</td><td className="num">{m(l.credit_cents)}</td><td className="num">{m(l.running_cents)}</td></tr>)}</tbody></table>
+        {(gl?.lines ?? []).length === 0 && <p className="muted">No ledger lines for this account in range.</p>}
+      </section>
+
       <section className="card" style={{ marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>Trial balance detail</h3>
         <table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead>
-        <tbody>{(tb?.rows ?? []).map((r: any) => <tr key={r.code}><td>{r.code}</td><td>{r.name}</td><td>{r.type}</td><td className="num">{money(r.debit_cents)}</td><td className="num">{money(r.credit_cents)}</td></tr>)}</tbody></table>
+        <tbody>{(tb?.rows ?? []).map((r: any) => <tr key={r.code}><td>{r.code}</td><td>{r.name}</td><td>{r.type}</td><td className="num">{m(r.debit_cents)}</td><td className="num">{m(r.credit_cents)}</td></tr>)}</tbody></table>
       </section>
     </div>
   );

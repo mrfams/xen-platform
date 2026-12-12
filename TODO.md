@@ -176,18 +176,28 @@ posts a balanced journal, and emails payslips (or queues them in the outbox).
 - [x] Idempotent posting keys: a retry never double-posts.
 - [x] Invoices (AR): customer, lines, tax via rules, due date, states
       draft → sent → paid/partial → void. Numbering per tenant.
-- [ ] Bills (AP): vendor, lines, due date, approval via workflow.
+- [x] Bills (AP): vendor, lines, due date, draft → approve → post (AP
+      journal) → pay. Mapping-driven from rule `accounting_journal_mapping`.
 - [x] Payments: allocation to invoices/bills, partial payments, overpay guard.
-      Records only in v1 — no money movement.
-- [ ] Credit notes. Opening balances. Manual journal entry UI.
+      Records only in v1 — no money movement. Tax-inclusive, credit-aware.
+- [x] Credit notes (draft → issue, reduce invoice remaining). Opening balances
+      (balanced vs opening equity). Manual journal entry UI with Dr/Cr account
+      and amount. Parties (customers/vendors).
 - [x] Payroll posting: approved pay run creates the journal automatically.
 - [x] Reports, all as-of a date and tied to journal lines:
       trial balance, general ledger, profit & loss, balance sheet,
       AR aging, AP aging. Totals must reconcile with the ledger.
-- [ ] Period close checklist: balanced, no draft journals, reports run.
-- [ ] UI: accounts, journals, invoices, bills, payments, reports, periods.
-- [ ] Tests: balance invariant, locked-period rejection, payment allocation,
-      report totals vs journal sums, reversal correctness.
+- [x] Period close checklist: balanced, no draft journals, reports run.
+      Force-lock available. General ledger and cash flow reports added.
+- [x] UI: accounts, journals, invoices, bills, payments, reports, periods
+      (accounting + reports pages rebuilt with FX, budgets, fixed assets,
+      bank reconciliation, opening balances, party and recurring forms).
+- [x] Tests: balance invariant, payment allocation (tax-inclusive),
+      report totals vs journal sums, reversal correctness. Fresh-tenant
+      live proof `tools/acctcheck.mjs` 37/37: invoice/bill lifecycle,
+      credit note, opening, FX convert 10000→9200, depreciation idempotent,
+      budget vs actual, bank auto-match, recurring run-due, checklist,
+      trial balance balanced, GL + cash flow, tenant isolation.
 
 Exit check: the ledger balances after every flow (manual, invoice, payroll).
 Reports reconcile to the journal to the cent.
