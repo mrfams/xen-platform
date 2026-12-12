@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
+import { badgeClass, moneyFmt } from "../../../lib/ui";
 
 export default function Employees() {
   const [items, setItems] = useState<any[]>([]);
@@ -43,35 +42,47 @@ export default function Employees() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Employees ({total})</h1>
-      <div className="row"><input placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 320 }} /></div>
+      <div className="row spread" style={{ alignItems: "flex-start" }}>
+        <div>
+          <h1 style={{ margin: "0 0 4px" }}>Employees ({total})</h1>
+          <p className="muted" style={{ margin: 0 }}>People, pay terms, and bank details. Salary is hidden from staff who must not see pay.</p>
+        </div>
+        <input placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 260 }} aria-label="Search employees" />
+      </div>
       {error && <div className="error">{error}</div>}
-      {msg && <div className="ok">{msg}</div>}
-      <div className="grid cols2" style={{ marginTop: 14 }}>
-        <section className="card">
-          <h3 style={{ marginTop: 0 }}>Add employee</h3>
-          <form onSubmit={create}>
-            <label>First name</label><input value={first} onChange={(e) => setFirst(e.target.value)} required />
-            <label>Last name</label><input value={last} onChange={(e) => setLast(e.target.value)} required />
-            <label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <label>Start date</label><input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-            <label>Annual salary (USD)</label><input inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} />
-            <button className="primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "Saving…" : "Add employee"}</button>
-          </form>
-        </section>
-        <section className="card">
+      {msg && <div className="ok" style={{ margin: "10px 0" }}>{msg}</div>}
+
+      <section className="card" style={{ marginTop: 14 }}>
+        <div className="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Salary</th><th>Bank</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Status</th><th className="num">Salary</th><th>Bank</th></tr></thead>
             <tbody>
               {items.map((e) => (
-                <tr key={e.id}><td>{e.first_name} {e.last_name}</td><td>{e.email}</td><td>{e.status}</td>
-                <td className="num">{e.terms?.[0] ? money(e.terms[0].amount_cents) : "—"}</td><td>{e.bank_last4 ? "••••" + e.bank_last4 : "—"}</td></tr>
+                <tr key={e.id}>
+                  <td><b>{e.first_name} {e.last_name}</b></td>
+                  <td>{e.email ?? "—"}</td>
+                  <td><span className={`badge ${badgeClass(e.status)}`}>{e.status ?? "—"}</span></td>
+                  <td className="num">{e.terms?.[0] ? moneyFmt(e.terms[0].amount_cents) : "—"}</td>
+                  <td>{e.bank_last4 ? "••••" + e.bank_last4 : "—"}</td>
+                </tr>
               ))}
-              {items.length === 0 && <tr><td colSpan={5} className="muted">No employees yet.</td></tr>}
+              {items.length === 0 && <tr><td colSpan={5} className="muted">No employees yet. Add the first one below.</td></tr>}
             </tbody>
           </table>
-        </section>
-      </div>
+        </div>
+      </section>
+
+      <section className="card" style={{ marginTop: 14, maxWidth: 520 }}>
+        <h3 style={{ marginTop: 0 }}>Add employee</h3>
+        <form onSubmit={create}>
+          <label>First name</label><input value={first} onChange={(e) => setFirst(e.target.value)} required />
+          <label>Last name</label><input value={last} onChange={(e) => setLast(e.target.value)} required />
+          <label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <label>Start date</label><input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <label>Annual salary (USD)</label><input inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} />
+          <button className="primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "Saving…" : "Add employee"}</button>
+        </form>
+      </section>
     </div>
   );
 }

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, money } from "../../../lib/api";
+import { api } from "../../../lib/api";
+import { ActionCard } from "../../../lib/ui";
+import { IconAlert, IconCheck } from "../../../lib/icons";
 
 export default function Today() {
   const [findings, setFindings] = useState<any[]>([]);
@@ -43,37 +45,42 @@ export default function Today() {
 
       <h2>Findings ({findings.length})</h2>
       <section className="card">
-        {findings.length === 0 ? <p className="muted">Nothing found. The agent checks bank details, pay terms, documents, leave, timesheets, journals and pay dates.</p> : (
-          findings.map((f, i) => (
-            <div key={i} className="row spread" style={{ borderBottom: "1px solid var(--line)", padding: "10px 0" }}>
-              <span><b>{f.kind}</b> — {f.detail}</span>
-              <span className="badge">{f.provenance ?? "detector"}</span>
-            </div>
-          ))
+        {findings.length === 0 ? (
+          <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+            <span className="finding-icon ok"><IconCheck /></span>
+            <span>
+              <b>All clear for now.</b>
+              <span className="muted" style={{ display: "block" }}>The agent checks bank details, pay terms, documents, leave, timesheets, journals and pay dates.</span>
+            </span>
+          </div>
+        ) : (
+          findings.map((f, i) => {
+            const ok = ["ok", "info", "good"].includes(String(f.severity || f.level || "").toLowerCase());
+            return (
+              <div key={i} className="finding-row">
+                <span className={`finding-icon${ok ? " ok" : ""}`}>{ok ? <IconCheck /> : <IconAlert />}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b>{f.title || f.kind}</b>
+                  {f.detail && <span style={{ display: "block" }}>{f.detail}</span>}
+                </span>
+                <span className="badge">{f.provenance ?? "detector"}</span>
+              </div>
+            );
+          })
         )}
       </section>
 
-      <h2>Waiting for you ({pending.length})</h2>
-      <section className="card">
-        {pending.length === 0 ? <p className="muted">No drafts wait for approval. <Link href="/chat">Ask the agent</Link> to prepare work.</p> : (
-          pending.map((a) => (
-            <div key={a.id} style={{ borderBottom: "1px solid var(--line)", padding: "12px 0" }}>
-              <div className="row spread">
-                <span><b>{a.tool_key}</b> · {a.risk} · <span className="badge">{a.status}</span></span>
-                <span className="muted">{a.created_at}</span>
-              </div>
-              <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "var(--muted)", margin: "8px 0" }}>{JSON.stringify(a.payload, null, 2)}</pre>
-              {typeof a.payload?.amount_cents === "number" && <p className="money">Amount: {money(a.payload.amount_cents)}</p>}
-              {a.status === "pending" && (
-                <div className="row">
-                  <button className="primary" disabled={busy} onClick={() => decide(a.id, true)}>Approve</button>
-                  <button className="danger" disabled={busy} onClick={() => decide(a.id, false)}>Reject</button>
-                </div>
-              )}
-            </div>
-          ))
-        )}
-      </section>
+      <h2 style={{ marginTop: 22 }}>Waiting for you ({pending.length})</h2>
+      {pending.length === 0 ? (
+        <div className="empty">
+          <p style={{ margin: "0 0 10px" }}>No drafts wait for approval.</p>
+          <Link href="/chat"><button className="primary btn-sm" type="button">Ask the agent</button></Link>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gap: 10 }}>
+          {pending.map((a) => <ActionCard key={a.id} a={a} busy={busy} onDecide={decide} />)}
+        </div>
+      )}
 
       <p className="muted" style={{ marginTop: 14 }}>
         Full queue: <Link href="/approvals">Approvals</Link> · Agent control: <Link href="/agents">Agents</Link>

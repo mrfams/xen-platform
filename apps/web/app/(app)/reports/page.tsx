@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, money } from "../../../lib/api";
+import { moneyFmt } from "../../../lib/ui";
 
 function m(c: number) { return `$${money(c)}`; }
 
@@ -84,23 +85,22 @@ export default function Reports() {
 
       <section className="card" style={{ marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>General ledger</h3>
-        <label style={{ display: "inline-block", maxWidth: 140 }}>Account</label>
-        <input value={glAccount} onChange={(e) => setGlAccount(e.target.value)} style={{ maxWidth: 140 }} />
-        <label style={{ display: "inline-block", maxWidth: 160 }}>From</label>
-        <input type="date" value={glFrom} onChange={(e) => setGlFrom(e.target.value)} style={{ maxWidth: 160 }} />
-        <label style={{ display: "inline-block", maxWidth: 160 }}>To</label>
-        <input type="date" value={glTo} onChange={(e) => setGlTo(e.target.value)} style={{ maxWidth: 160 }} />
-        <button onClick={loadGL}>Run</button>
-        {gl && <p className="muted">Opening balance: {m(gl.opening_cents)}</p>}
-        <table><thead><tr><th>Date</th><th>Journal</th><th>Memo</th><th className="num">Debit</th><th className="num">Credit</th><th className="num">Running</th></tr></thead>
-        <tbody>{(gl?.lines ?? []).map((l: any, i: number) => <tr key={i}><td>{l.date}</td><td>{l.journal_number}</td><td>{l.memo}</td><td className="num">{m(l.debit_cents)}</td><td className="num">{m(l.credit_cents)}</td><td className="num">{m(l.running_cents)}</td></tr>)}</tbody></table>
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <div style={{ maxWidth: 140, flex: "1 1 140px" }}><label>Account</label><input value={glAccount} onChange={(e) => setGlAccount(e.target.value)} /></div>
+          <div style={{ maxWidth: 160, flex: "1 1 160px" }}><label>From</label><input type="date" value={glFrom} onChange={(e) => setGlFrom(e.target.value)} /></div>
+          <div style={{ maxWidth: 160, flex: "1 1 160px" }}><label>To</label><input type="date" value={glTo} onChange={(e) => setGlTo(e.target.value)} /></div>
+          <button className="btn-sm" onClick={loadGL}>Run</button>
+        </div>
+        {gl && <p className="muted">Opening balance: {moneyFmt(gl.opening_cents)}</p>}
+        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Journal</th><th>Memo</th><th className="num">Debit</th><th className="num">Credit</th><th className="num">Running</th></tr></thead>
+        <tbody>{(gl?.lines ?? []).map((l: any, i: number) => <tr key={i}><td>{l.date}</td><td>{l.journal_number}</td><td>{l.memo}</td><td className="num">{moneyFmt(l.debit_cents)}</td><td className="num">{moneyFmt(l.credit_cents)}</td><td className="num">{moneyFmt(l.running_cents)}</td></tr>)}</tbody></table></div>
         {(gl?.lines ?? []).length === 0 && <p className="muted">No ledger lines for this account in range.</p>}
       </section>
 
       <section className="card" style={{ marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>Trial balance detail</h3>
-        <table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead>
-        <tbody>{(tb?.rows ?? []).map((r: any) => <tr key={r.code}><td>{r.code}</td><td>{r.name}</td><td>{r.type}</td><td className="num">{m(r.debit_cents)}</td><td className="num">{m(r.credit_cents)}</td></tr>)}</tbody></table>
+        <div className="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead>
+        <tbody>{(tb?.rows ?? []).map((r: any) => <tr key={r.code}><td>{r.code}</td><td>{r.name}</td><td>{r.type}</td><td className="num">{moneyFmt(r.debit_cents)}</td><td className="num">{moneyFmt(r.credit_cents)}</td></tr>)}</tbody></table></div>
       </section>
     </div>
   );

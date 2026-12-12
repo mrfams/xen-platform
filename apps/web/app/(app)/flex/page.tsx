@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
+import { badgeClass, humanKey } from "../../../lib/ui";
 
 export default function Flex() {
   const [rules, setRules] = useState<any[]>([]);
@@ -66,7 +67,7 @@ export default function Flex() {
           <h3 style={{ marginTop: 0 }}>Rules ({rules.length})</h3>
           {rules.map((r) => (
             <div key={r.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <b>{r.code}</b> · {r.module} · <span className="badge">{r.status}</span>
+              <b>{r.code}</b> · {r.module} · <span className={`badge ${badgeClass(r.status)}`}>{r.status}</span>
               <div className="muted" style={{ fontSize: 13 }}>{r.expression}</div>
             </div>
           ))}
@@ -82,8 +83,8 @@ export default function Flex() {
           <h3 style={{ marginTop: 0 }}>Objects &amp; fields</h3>
           {objects.map((o) => (
             <div key={o.key} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <b>{o.label}</b> {o.is_core && <span className="badge">core</span>}
-              <div className="muted" style={{ fontSize: 13 }}>{(o.fields ?? []).map((f: any) => f.key).join(", ") || "no fields"}</div>
+              <b>{o.label}</b> {o.is_core && <span className="badge accent">core</span>}
+              <div className="chip-row" style={{ marginTop: 6 }}>{(o.fields ?? []).map((f: any) => <span key={f.key} className="badge">{humanKey(f.key)}</span>)}{(o.fields ?? []).length === 0 && <span className="muted" style={{ fontSize: 13 }}>no fields</span>}</div>
             </div>
           ))}
           <h3>Add employee field</h3>

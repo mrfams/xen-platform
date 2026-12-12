@@ -3,6 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "../../../lib/api";
+import { ActionCard } from "../../../lib/ui";
+import { IconPlus, IconSearch, IconSend, IconStop } from "../../../lib/icons";
+
+const STARTERS = [
+  "Run payroll for January 2024",
+  "Who is missing bank details?",
+  "Show open bills and who to pay",
+  "What is waiting for my approval?",
+];
 
 export default function Chat() {
   const [convs, setConvs] = useState<any[]>([]);
@@ -12,13 +21,15 @@ export default function Chat() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
+  const seq = useRef(0);
 
   async function loadConversations() {
     try {
       const rows: any[] = await api.conversations();
       setConvs(rows);
-      if (!active && rows.length) { setActive(rows[0].id); }
+      if (!active && rows.length) setActive(rows[0].id);
       setError("");
     } catch (e: any) { setError(e?.message ?? "load failed"); }
   }
@@ -27,87 +38,137 @@ export default function Chat() {
     if (!active) return;
     api.messages(active).then(setMessages).catch((e: any) => setError(e?.message ?? "load failed"));
   }, [active]);
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
 
   async function newChat() {
     setBusy(true); setError("");
     try {
       const c: any = await api.createConversation("New conversation");
-      setConvs([c, ...convs]); setActive(c.id); setMessages([]);
+      setConvs((prev) => [c, ...prev]); setActive(c.id); setMessages([]);
     } catch (e: any) { setError(e?.message ?? "failed"); }
     finally { setBusy(false); }
   }
 
+  function stop() {
+    seq.current += 1;
+    setBusy(false);
+    setMsg("Stopped waiting here. If a late reply arrives, reopen this chat to read it.");
+  }
+
   async function send(e: any) {
     e.preventDefault();
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || !active) return;
+    const my = ++seq.current;
     setBusy(true); setError(""); setMsg("");
     const body = text.trim();
     setText("");
+    setMessages((prev) => [...prev, { role: "user", body }]);
     try {
       const out: any = await api.sendMessage(active, body);
-      setMessages([...messages, { role: "user", body }, out.message]);
-      if (out.actions?.length) setMsg(`${out.actions.length} draft(s) prepared. Approve them in the Approvals queue.`);
-    } catch (e: any) { setError(e?.message ?? "send failed"); }
-    finally { setBusy(false); }
+      const reply = out?.message ?? out;
+      setMessages((prev) => [...prev, reply]);
+      if (out?.actions?.length) setMsg(`${out.actions.length} draft(s) prepared. Approve them below or in Approvals.`);
+    } catch (err: any) {
+      if (my === seq.current) setError(err?.message ?? "send failed");
+    } finally {
+      if (my === seq.current) setBusy(false);
+    }
   }
 
   async function decide(id: string, approve: boolean) {
     try {
       await api.decideAction(id, approve);
-      setMsg(approve ? "Approved and done." : "Rejected.");
+      setMsg(approve ? "Approved and done." : "Rejected. Nothing changed.");
+      if (active) api.messages(active).then(setMessages).catch(() => {});
     } catch (e: any) { setError(e?.message ?? "failed"); }
   }
+
+  const shown = convs.filter((c) => String(c.title || "").toLowerCase().includes(filter.trim().toLowerCase()));
 
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>Chat</h1>
-      <p className="muted">Ask the agent to prepare work. It drafts first. You approve money moves in <Link href="/approvals">Approvals</Link>. Just tell it how your company works, in normal words. For example: “Bonuses always need manager sign-off first.” It learns, checks today’s work, and answers from memory and your documents.</p>
+      <p className="muted" style={{ maxWidth: 760 }}>
+        Ask the agent to prepare work. It drafts first. You approve money moves here or in{" "}
+        <Link href="/approvals">Approvals</Link>. Tell it how your company works, in normal words.
+        For example: “Bonuses always need manager sign-off first.” It learns, checks today’s work, and answers from memory and your documents.
+      </p>
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok" style={{ margin: "10px 0" }}>{msg}</div>}
-      <div className="grid" style={{ gridTemplateColumns: "240px 1fr", alignItems: "start" }}>
-        <section className="card">
-          <button className="primary" disabled={busy} onClick={newChat} style={{ width: "100%" }}>New chat</button>
-          <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
-            {convs.length === 0 ? <p className="muted">No chats yet.</p> : convs.map((c) => (
-              <button key={c.id} className="ghost" onClick={() => setActive(c.id)} style={{ textAlign: "left", borderColor: c.id === active ? "var(--accent)" : undefined }}>{c.title}</button>
+
+      <div className="chat-layout">
+        <section className="card chat-list">
+          <button className="primary" disabled={busy} onClick={newChat} style={{ width: "100%" }}>
+            <span className="row" style={{ justifyContent: "center", gap: 7 }}><IconPlus /> New chat</span>
+          </button>
+          <div className="row" style={{ marginTop: 10 }}>
+            <span style={{ color: "var(--faint)", display: "flex" }}><IconSearch /></span>
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search chats" aria-label="Search chats" style={{ border: 0, padding: "6px 2px", boxShadow: "none" }} />
+          </div>
+          <div className="chat-list-body" style={{ marginTop: 8 }}>
+            {shown.length === 0 ? <p className="muted" style={{ padding: "4px 8px" }}>No chats yet.</p> : shown.map((c) => (
+              <button key={c.id} className={`chat-row${c.id === active ? " active" : ""}`} onClick={() => setActive(c.id)} title={c.title}>{c.title}</button>
             ))}
           </div>
         </section>
-        <section className="card">
-          <div style={{ display: "grid", gap: 10, maxHeight: "55vh", overflowY: "auto" }}>
-            {messages.length === 0 ? <p className="muted">No messages. Write below.</p> : messages.map((m, i) => (
-              <div key={m.id ?? i} style={{ textAlign: m.role === "user" ? "right" : "left" }}>
-                <div className="badge" style={{ marginBottom: 4 }}>{m.role}</div>
-                <div style={{ background: m.role === "user" ? "var(--panel2)" : "var(--panel)", border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", whiteSpace: "pre-wrap", textAlign: "left" }}>{m.body}</div>
-                {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
-                  <div style={{ marginTop: 6, display: "grid", gap: 6 }}>
-                    {m.tool_calls.map((t: any, j: number) => (
-                      <div key={j} className="card" style={{ padding: 10 }}>
-                        <div className="row spread">
-                          <span><b>{t.tool_key}</b> · {t.risk} · <span className="badge">{t.status}</span></span>
-                          {t.status === "pending" && (
-                            <span className="row">
-                              <button className="primary" onClick={() => decide(t.action_id, true)}>Approve</button>
-                              <button className="danger" onClick={() => decide(t.action_id, false)}>Reject</button>
-                            </span>
-                          )}
-                        </div>
+
+        <section className="card chat-pane">
+          <div className="transcript">
+            <div className="transcript-inner">
+              {messages.length === 0 && !busy && (
+                <div className="empty">
+                  <p style={{ margin: "0 0 6px", fontWeight: 600, color: "var(--text)" }}>Start a conversation</p>
+                  <p style={{ margin: 0 }}>Ask for work, or teach the agent a rule in normal words. Pick a starter below, or type your own.</p>
+                </div>
+              )}
+              {messages.map((m, i) => (
+                m.role === "user" ? (
+                  <div key={m.id ?? i} className="msg-user"><div className="bubble">{m.body}</div></div>
+                ) : (
+                  <div key={m.id ?? i} className="msg-agent">
+                    <div className="agent-head"><span className="agent-ava">F</span> Flow agent</div>
+                    {m.body && <div className="agent-body">{m.body}</div>}
+                    {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        {m.tool_calls.map((t: any, j: number) => (
+                          <ActionCard key={j} a={t} onDecide={decide} />
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
-            <div ref={bottom} />
-          </div>
-          <form onSubmit={send} className="row" style={{ marginTop: 12, alignItems: "end" }}>
-            <div style={{ flex: 1 }}>
-              <label>Message</label>
-              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Ask, or tell the agent how your company works…" />
+                )
+              ))}
+              {busy && (
+                <div className="working"><span className="spinner" /> Agent is working. Reading your company data and drafting the reply…</div>
+              )}
+              <div ref={bottom} />
             </div>
-            <button className="primary" type="submit" disabled={busy || !active}>{busy ? "Sending…" : "Send"}</button>
-          </form>
+          </div>
+
+          <div className="composer-wrap">
+            {messages.length === 0 && !busy && (
+              <div className="starters">
+                {STARTERS.map((s) => (
+                  <button key={s} type="button" className="starter" onClick={() => setText(s)}>{s}</button>
+                ))}
+              </div>
+            )}
+            <form className="composer" onSubmit={send}>
+              <input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={active ? "Message Flow agent…  (Enter to send)" : "Start a new chat first"}
+                aria-label="Message"
+                disabled={!active}
+              />
+              {busy ? (
+                <button type="button" className="send-btn stop" onClick={stop} title="Stop waiting" aria-label="Stop"><IconStop /></button>
+              ) : (
+                <button type="submit" className="send-btn" disabled={!text.trim() || !active} title="Send" aria-label="Send"><IconSend /></button>
+              )}
+            </form>
+            <p className="muted" style={{ fontSize: 12, margin: "8px 2px 0" }}>The agent drafts first. Nothing moves money until you approve.</p>
+          </div>
         </section>
       </div>
     </div>

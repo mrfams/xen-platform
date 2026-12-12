@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, money } from "../../../lib/api";
+import { api } from "../../../lib/api";
+import { badgeClass, moneyFmt } from "../../../lib/ui";
 
 // Employee portal: your record, documents, leave balances, and bank
 // change request. Read-only; changes go through HR approval.
@@ -52,23 +53,18 @@ export default function MePage() {
       {view && (
         <div className="grid cols2">
           <section className="card">
-            <h3>Personal record</h3>
+            <h3 style={{ marginTop: 0 }}>Personal record {emp.status && <span className={`badge ${badgeClass(emp.status)}`}>{emp.status}</span>}</h3>
             <p style={{ margin: "4px 0" }}><b>{emp.first_name} {emp.last_name}</b></p>
-            <p style={{ margin: "4px 0" }}>Email: {emp.email ?? "—"}</p>
-            <p style={{ margin: "4px 0" }}>Job title: {emp.job_title ?? "—"}</p>
-            <p style={{ margin: "4px 0" }}>Start date: {emp.start_date ?? "—"}</p>
-            <h4>Pay terms</h4>
-            {emp.terms ? (
-              <p style={{ margin: "4px 0" }}>
-                {money(emp.terms.amount_cents ?? 0)} per {emp.terms.pay_frequency ?? "period"}
-                {emp.terms.kind ? ` (${emp.terms.kind})` : ""}
-              </p>
-            ) : <p style={{ margin: "4px 0" }}>No terms on file.</p>}
-            <h4>Bank (last 4)</h4>
-            <p style={{ margin: "4px 0" }}>{bank.account_last4 ? `•••• ${bank.account_last4}` : "No bank on file."}</p>
+            <div className="action-fields">
+              <div className="f-row"><span className="f-k">Email</span><span className="f-v">{emp.email ?? "—"}</span></div>
+              <div className="f-row"><span className="f-k">Job title</span><span className="f-v">{emp.job_title ?? "—"}</span></div>
+              <div className="f-row"><span className="f-k">Start date</span><span className="f-v">{emp.start_date ?? "—"}</span></div>
+              <div className="f-row"><span className="f-k">Pay</span><span className="f-v">{emp.terms ? `${moneyFmt(emp.terms.amount_cents ?? 0)} per ${emp.terms.pay_frequency ?? "period"}${emp.terms.kind ? ` (${emp.terms.kind})` : ""}` : "No terms on file."}</span></div>
+              <div className="f-row"><span className="f-k">Bank (last 4)</span><span className="f-v">{bank.account_last4 ? `•••• ${bank.account_last4}` : "No bank on file."}</span></div>
+            </div>
           </section>
           <section className="card">
-            <h3>Leave balances</h3>
+            <h3 style={{ marginTop: 0 }}>Leave balances</h3>
             {(view.leave_balances ?? []).length === 0 && <p style={{ margin: "4px 0" }}>No balances this year.</p>}
             {(view.leave_balances ?? []).map((b: any, i: number) => (
               <p key={i} style={{ margin: "4px 0" }}>{b.kind}: {b.days_left ?? b.balance_days ?? b.days ?? "—"} day(s) left</p>
@@ -80,7 +76,7 @@ export default function MePage() {
             ))}
           </section>
           <section className="card">
-            <h3>Request a bank change</h3>
+            <h3 style={{ marginTop: 0 }}>Request a bank change</h3>
             <p style={{ margin: "4px 0" }}>Flow keeps only the last 4 digits. HR approves the change first.</p>
             <form onSubmit={requestBankChange}>
               <label>Account holder</label><input value={holder} onChange={(e) => setHolder(e.target.value)} required />

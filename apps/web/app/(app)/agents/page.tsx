@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
+import { badgeClass, prettyTool, riskClass } from "../../../lib/ui";
 
 export default function AgentsPage() {
   const [tools, setTools] = useState<any[]>([]);
@@ -67,15 +68,15 @@ export default function AgentsPage() {
           <h3 style={{ marginTop: 0 }}>Recent runs ({runs.length})</h3>
           {runs.length === 0 ? <p className="muted">No runs yet. Chat creates a run.</p> : (
             <table><thead><tr><th>Goal</th><th>Status</th><th>When</th></tr></thead>
-            <tbody>{runs.slice(0, 10).map((r) => <tr key={r.id}><td>{r.goal}</td><td><span className="badge">{r.status}</span></td><td className="muted">{r.created_at}</td></tr>)}</tbody></table>
+            <tbody>{runs.slice(0, 10).map((r) => <tr key={r.id}><td>{r.goal}</td><td><span className={`badge ${badgeClass(r.status)}`}>{r.status}</span></td><td className="muted">{r.created_at}</td></tr>)}</tbody></table>
           )}
         </section>
       </div>
 
       <section className="card" style={{ marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>Tools ({tools.length})</h3>
-        <div className="row">
-          {tools.map((t) => <span key={t.key} className="badge">{t.key} · {t.risk}</span>)}
+        <div className="chip-row">
+          {tools.map((t) => <span key={t.key} className={`badge ${riskClass(t.risk)}`}>{prettyTool(t.key)} · {t.risk}</span>)}
         </div>
       </section>
 
@@ -85,7 +86,7 @@ export default function AgentsPage() {
           <p className="muted">Latest row per tool wins. Amount cap blocks bigger drafts.</p>
           {policies.map((p) => (
             <div key={p.id} className="row spread" style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
-              <span><b>{p.tool_key}</b> · {p.risk} · cap {p.amount_cap_cents ?? "—"} · {p.enabled ? "on" : "off"}</span>
+              <span><b>{prettyTool(p.tool_key)}</b> · <span className={`badge ${riskClass(p.risk)}`}>{p.risk}</span> · cap {p.amount_cap_cents ?? "—"} · <span className={`badge ${p.enabled ? "good" : "bad"}`}>{p.enabled ? "on" : "off"}</span></span>
             </div>
           ))}
           <div style={{ display: "grid", gap: 8, marginTop: 10 }}>

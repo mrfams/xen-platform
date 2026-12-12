@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "../../../lib/api";
+import { ActionCard } from "../../../lib/ui";
 
 export default function Approvals() {
   const [items, setItems] = useState<any[]>([]);
@@ -19,7 +21,7 @@ export default function Approvals() {
     setBusy(true); setError(""); setMsg("");
     try {
       await api.decideAction(id, approve);
-      setMsg(approve ? "Approved and executed." : "Rejected.");
+      setMsg(approve ? "Approved and executed." : "Rejected. Nothing changed.");
       load();
     } catch (e: any) { setError(e?.message ?? "failed"); }
     finally { setBusy(false); }
@@ -38,28 +40,25 @@ export default function Approvals() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Approvals queue</h1>
-      <p className="muted">Agent writes are drafts until you approve. Policy caps block over-limit actions.</p>
-      <button className="primary" disabled={busy} onClick={proposeDraftPayroll}>Agent: draft a pay run</button>
+      <div className="row spread" style={{ alignItems: "flex-start" }}>
+        <div>
+          <h1 style={{ margin: "0 0 4px" }}>Approvals queue ({items.length})</h1>
+          <p className="muted" style={{ margin: 0 }}>Agent writes are drafts until you approve. Policy caps block over-limit actions.</p>
+        </div>
+        <button className="primary" disabled={busy} onClick={proposeDraftPayroll}>Agent: draft a pay run</button>
+      </div>
       {error && <div className="error">{error}</div>}
-      {msg && <div className="ok">{msg}</div>}
-      <section className="card" style={{ marginTop: 14 }}>
-        {items.length === 0 ? <p className="muted">Queue is empty.</p> : items.map((a) => (
-          <div key={a.id} style={{ borderBottom: "1px solid var(--line)", padding: "10px 0" }}>
-            <div className="row spread">
-              <span><b>{a.tool_key}</b> · {a.risk} · <span className="badge">{a.status}</span></span>
-              <span className="muted">{a.created_at}</span>
-            </div>
-            <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "var(--muted)" }}>{JSON.stringify(a.payload, null, 2)}</pre>
-            {a.status === "pending" && (
-              <div className="row">
-                <button className="primary" disabled={busy} onClick={() => decide(a.id, true)}>Approve</button>
-                <button className="danger" disabled={busy} onClick={() => decide(a.id, false)}>Reject</button>
-              </div>
-            )}
-          </div>
-        ))}
-      </section>
+      {msg && <div className="ok" style={{ margin: "10px 0" }}>{msg}</div>}
+      {items.length === 0 ? (
+        <div className="empty" style={{ marginTop: 16 }}>
+          <p style={{ margin: "0 0 10px" }}>Queue is empty. Nothing waits for your approval.</p>
+          <Link href="/chat"><button className="primary btn-sm" type="button">Ask the agent</button></Link>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+          {items.map((a) => <ActionCard key={a.id} a={a} busy={busy} onDecide={decide} />)}
+        </div>
+      )}
     </div>
   );
 }

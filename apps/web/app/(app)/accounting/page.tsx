@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, money } from "../../../lib/api";
+import { badgeClass, moneyFmt } from "../../../lib/ui";
 
 function m(c: number) { return `$${money(c)}`; }
 
@@ -277,17 +278,28 @@ export default function Accounting() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Accounting</h1>
+      <div className="row spread">
+        <h1 style={{ margin: 0 }}>Accounting</h1>
+        <div className="row">
+          <a href="/accounting/phase5"><button className="ghost">Phase 5: VAT &amp; inventory</button></a>
+          <a href="/reports"><button className="ghost">Reports</button></a>
+        </div>
+      </div>
+      <div className="tabbar">
+        {["Ledger", "Sales", "Bills", "Bank & budgets", "Assets & FX", "Periods"].map((t) => (
+          <button key={t} className="btn-sm" onClick={() => document.getElementById(`acct-${t.toLowerCase().replace(/[^a-z]+/g, "-")}`)?.scrollIntoView({ behavior: "smooth" })}>{t}</button>
+        ))}
+      </div>
       <p className="muted">Double-entry ledger. Every post must balance. Account codes come from your chart and mapping rules — edit the rule to change them.</p>
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">{msg}</div>}
 
       <div className="grid cols2" style={{ marginTop: 12 }}>
-        <section className="card">
+        <section className="card" id="acct-ledger" style={{ scrollMarginTop: 110 }}>
           <h3 style={{ marginTop: 0 }}>Chart of accounts ({accounts.length})</h3>
-          <table><thead><tr><th>Code</th><th>Name</th><th>Type</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th></tr></thead>
           <tbody>{accounts.map((a) => <tr key={a.id}><td>{a.code}</td><td>{a.name}</td><td>{a.type}</td></tr>)}
-          {accounts.length === 0 && <tr><td colSpan={3} className="muted">Install the US pack first.</td></tr>}</tbody></table>
+          {accounts.length === 0 && <tr><td colSpan={3} className="muted">Install the US pack first.</td></tr>}</tbody></table></div>
 
           <h3 style={{ marginTop: 20 }}>Post a journal</h3>
           <form onSubmit={postJournal}>
@@ -304,8 +316,8 @@ export default function Accounting() {
           <h3 style={{ marginTop: 0 }}>Journals</h3>
           {journals.slice(0, 12).map((j) => (
             <div key={j.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
-              <b>{j.number}</b> · {j.date} · <span className="badge">{j.status}</span> · <span className="num">{m(j.total_debit_cents)}</span>
-              <div className="muted">{(j.lines ?? []).map((l: any) => `${l.account_code}: D ${m(l.debit_cents)} / C ${m(l.credit_cents)}`).join(" · ")}</div>
+              <b>{j.number}</b> · {j.date} · <span className={`badge ${badgeClass(j.status)}`}>{j.status}</span> · <span className="num">{moneyFmt(j.total_debit_cents)}</span>
+              <div className="muted">{(j.lines ?? []).map((l: any) => `${l.account_code}: D ${moneyFmt(l.debit_cents)} / C ${moneyFmt(l.credit_cents)}`).join(" · ")}</div>
             </div>
           ))}
           {journals.length === 0 && <p className="muted">No journals yet.</p>}
@@ -313,13 +325,13 @@ export default function Accounting() {
       </div>
 
       <div className="grid cols2" style={{ marginTop: 12 }}>
-        <section className="card">
+        <section className="card" id="acct-sales" style={{ scrollMarginTop: 110 }}>
           <h3 style={{ marginTop: 0 }}>Invoices ({invoices.length})</h3>
-          <table><thead><tr><th>Number</th><th>Customer</th><th>Status</th><th>Total</th><th>Remaining</th><th></th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>Number</th><th>Customer</th><th>Status</th><th className="num">Total</th><th className="num">Remaining</th><th></th></tr></thead>
           <tbody>{invoices.map((i) => (
-            <tr key={i.id}><td>{i.number}</td><td>{i.counterparty}</td><td>{i.status}</td><td>{m(i.total_cents)}</td><td>{m(i.remaining_cents)}</td>
-            <td>{i.status !== "void" && i.status !== "paid" && <button onClick={() => run(() => api.voidInvoice(i.id), "Invoice voided.").then(() => load())}>Void</button>}</td></tr>
-          ))}</tbody></table>
+            <tr key={i.id}><td>{i.number}</td><td>{i.counterparty}</td><td><span className={`badge ${badgeClass(i.status)}`}>{i.status}</span></td><td className="num">{moneyFmt(i.total_cents)}</td><td className="num">{moneyFmt(i.remaining_cents)}</td>
+            <td>{i.status !== "void" && i.status !== "paid" && <button className="btn-sm" onClick={() => run(() => api.voidInvoice(i.id), "Invoice voided.").then(() => load())}>Void</button>}</td></tr>
+          ))}</tbody></table></div>
           <form onSubmit={createInvoice} style={{ marginTop: 12 }}>
             <label>Number</label><input value={invNum} onChange={(e) => setInvNum(e.target.value)} />
             <label>Customer</label><input value={invCustomer} onChange={(e) => setInvCustomer(e.target.value)} />
@@ -329,16 +341,16 @@ export default function Accounting() {
           </form>
         </section>
 
-        <section className="card">
+        <section className="card" id="acct-bills" style={{ scrollMarginTop: 110 }}>
           <h3 style={{ marginTop: 0 }}>Bills ({bills.length})</h3>
-          <table><thead><tr><th>Number</th><th>Vendor</th><th>Status</th><th>Total</th><th></th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>Number</th><th>Vendor</th><th>Status</th><th className="num">Total</th><th></th></tr></thead>
           <tbody>{bills.map((b) => (
-            <tr key={b.id}><td>{b.number}</td><td>{b.counterparty}</td><td>{b.status}</td><td>{m(b.total_cents)}</td>
+            <tr key={b.id}><td>{b.number}</td><td>{b.counterparty}</td><td><span className={`badge ${badgeClass(b.status)}`}>{b.status}</span></td><td className="num">{moneyFmt(b.total_cents)}</td>
             <td>
-              {b.status === "draft" && <button onClick={() => run(() => api.approveBill(b.id), "Bill approved.").then(() => load())}>Approve</button>}
-              {(b.status === "draft" || b.status === "approved") && <button onClick={() => run(() => api.postBill(b.id), "Bill posted.").then(() => load())}>Post</button>}
+              {b.status === "draft" && <button className="btn-sm" onClick={() => run(() => api.approveBill(b.id), "Bill approved.").then(() => load())}>Approve</button>}
+              {(b.status === "draft" || b.status === "approved") && <button className="btn-sm" onClick={() => run(() => api.postBill(b.id), "Bill posted.").then(() => load())}>Post</button>}
             </td></tr>
-          ))}</tbody></table>
+          ))}</tbody></table></div>
           <form onSubmit={createBill} style={{ marginTop: 12 }}>
             <label>Number</label><input value={billNum} onChange={(e) => setBillNum(e.target.value)} />
             <label>Vendor</label><input value={billVendor} onChange={(e) => setBillVendor(e.target.value)} />
@@ -362,8 +374,8 @@ export default function Accounting() {
             <button className="primary" disabled={busy}>Record payment</button>
           </form>
           <h3 style={{ marginTop: 20 }}>Credit notes ({creditNotes.length})</h3>
-          <table><thead><tr><th>Number</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead>
-          <tbody>{creditNotes.map((c) => <tr key={c.id}><td>{c.number}</td><td>{c.counterparty}</td><td>{c.status}</td><td>{m(c.total_cents)}</td></tr>)}</tbody></table>
+          <div className="table-wrap"><table><thead><tr><th>Number</th><th>Customer</th><th>Status</th><th className="num">Total</th></tr></thead>
+          <tbody>{creditNotes.map((c) => <tr key={c.id}><td>{c.number}</td><td>{c.counterparty}</td><td><span className={`badge ${badgeClass(c.status)}`}>{c.status}</span></td><td className="num">{moneyFmt(c.total_cents)}</td></tr>)}</tbody></table></div>
           <form onSubmit={createCreditNote} style={{ marginTop: 12 }}>
             <label>Number</label><input value={cnNum} onChange={(e) => setCnNum(e.target.value)} />
             <label>Invoice id (optional)</label><input value={cnInvoice} onChange={(e) => setCnInvoice(e.target.value)} />
@@ -374,8 +386,8 @@ export default function Accounting() {
 
         <section className="card">
           <h3 style={{ marginTop: 0 }}>Parties (customers &amp; vendors)</h3>
-          <table><thead><tr><th>Kind</th><th>Name</th><th>Email</th></tr></thead>
-          <tbody>{parties.map((p) => <tr key={p.id}><td>{p.kind}</td><td>{p.name}</td><td>{p.email}</td></tr>)}</tbody></table>
+          <div className="table-wrap"><table><thead><tr><th>Kind</th><th>Name</th><th>Email</th></tr></thead>
+          <tbody>{parties.map((p) => <tr key={p.id}><td>{p.kind}</td><td>{p.name}</td><td>{p.email}</td></tr>)}</tbody></table></div>
           <form onSubmit={createParty} style={{ marginTop: 12 }}>
             <label>Kind</label>
             <select value={partyKind} onChange={(e) => setPartyKind(e.target.value)}><option value="customer">customer</option><option value="vendor">vendor</option></select>
@@ -387,11 +399,11 @@ export default function Accounting() {
       </div>
 
       <div className="grid cols2" style={{ marginTop: 12 }}>
-        <section className="card">
+        <section className="card" id="acct-bank-budgets" style={{ scrollMarginTop: 110 }}>
           <h3 style={{ marginTop: 0 }}>Bank reconciliation ({recs.length})</h3>
           {recs.map((r) => (
             <div key={r.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <b>{r.bank_account_code}</b> · {r.statement_date} · stmt {m(r.statement_balance_cents)} · matched {r.matched_lines}/{r.total_lines} · diff {m(r.unmatched_cents)} {r.reconciled ? "· ✓ reconciled" : ""}
+              <b>{r.bank_account_code}</b> · {r.statement_date} · stmt {moneyFmt(r.statement_balance_cents)} · matched {r.matched_lines}/{r.total_lines} · diff {moneyFmt(r.unmatched_cents)} {r.reconciled ? "· ✓ reconciled" : ""}
             </div>
           ))}
           <form onSubmit={createReconciliation} style={{ marginTop: 12 }}>
@@ -414,22 +426,22 @@ export default function Accounting() {
             <input value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} />
             <button className="primary" disabled={busy}>Create budget</button>
           </form>
-          <button style={{ marginTop: 8 }} onClick={showBudget}>Show budget vs actual</button>
+          <button className="btn-sm" style={{ marginTop: 8 }} onClick={showBudget}>Show budget vs actual</button>
           {budgetRows.length > 0 && (
-            <table style={{ marginTop: 8 }}><thead><tr><th>Account</th><th>Month</th><th>Budget</th><th>Actual</th><th>Variance</th></tr></thead>
-            <tbody>{budgetRows.map((r, i) => <tr key={i}><td>{r.account_code}</td><td>{r.month}</td><td>{m(r.budget_cents)}</td><td>{m(r.actual_cents)}</td><td>{m(r.variance_cents)}</td></tr>)}</tbody></table>
+            <div className="table-wrap"><table style={{ marginTop: 8 }}><thead><tr><th>Account</th><th>Month</th><th>Budget</th><th>Actual</th><th>Variance</th></tr></thead>
+            <tbody>{budgetRows.map((r, i) => <tr key={i}><td>{r.account_code}</td><td>{r.month}</td><td>{moneyFmt(r.budget_cents)}</td><td>{moneyFmt(r.actual_cents)}</td><td>{moneyFmt(r.variance_cents)}</td></tr>)}</tbody></table></div>
           )}
         </section>
       </div>
 
       <div className="grid cols2" style={{ marginTop: 12 }}>
-        <section className="card">
+        <section className="card" id="acct-assets-fx" style={{ scrollMarginTop: 110 }}>
           <h3 style={{ marginTop: 0 }}>Fixed assets ({assets.length})</h3>
-          <table><thead><tr><th>Name</th><th>Cost</th><th>Monthly</th><th>Book value</th><th></th></tr></thead>
+                    <div className="table-wrap"><table><thead><tr><th>Name</th><th>Cost</th><th>Monthly</th><th>Book value</th><th></th></tr></thead>
           <tbody>{assets.map((a) => (
-            <tr key={a.id}><td>{a.name}</td><td>{m(a.cost_cents)}</td><td>{m(a.monthly_cents)}</td><td>{m(a.book_value_cents)}</td>
-            <td><button onClick={() => run(() => api.depreciateAsset(a.id, depMonth), "Depreciation posted.").then(() => load())}>Depreciate {depMonth}</button></td></tr>
-          ))}</tbody></table>
+            <tr key={a.id}><td>{a.name}</td><td>{moneyFmt(a.cost_cents)}</td><td>{moneyFmt(a.monthly_cents)}</td><td>{moneyFmt(a.book_value_cents)}</td>
+            <td><button className="btn-sm" onClick={() => run(() => api.depreciateAsset(a.id, depMonth), "Depreciation posted.").then(() => load())}>Depreciate {depMonth}</button></td></tr>
+          ))}</tbody></table></div>
           <form onSubmit={createAsset} style={{ marginTop: 12 }}>
             <label>Name / cost ($) / salvage ($)</label>
             <input value={assetName} onChange={(e) => setAssetName(e.target.value)} />
@@ -449,7 +461,7 @@ export default function Accounting() {
             <button className="primary" disabled={busy}>Save rate</button>
           </form>
           <label style={{ marginTop: 12 }}>Convert cents</label><input value={fxAmount} onChange={(e) => setFxAmount(e.target.value)} />
-          <button onClick={convertFx}>Convert</button>
+          <button className="btn-sm" onClick={convertFx}>Convert</button>
           {fxResult && <p className="muted">{fxResult}</p>}
           <h3 style={{ marginTop: 20 }}>Opening balances</h3>
           <form onSubmit={setOpening}>
@@ -462,7 +474,7 @@ export default function Accounting() {
       </div>
 
       <div className="grid cols2" style={{ marginTop: 12 }}>
-        <section className="card">
+        <section className="card" id="acct-periods" style={{ scrollMarginTop: 110 }}>
           <h3 style={{ marginTop: 0 }}>Recurring journals ({recurring.length})</h3>
           {recurring.map((r) => <div key={r.id} style={{ padding: "4px 0" }}><b>{r.name}</b> · next {r.next_date} · {r.frequency}</div>)}
           <form onSubmit={createRecurring} style={{ marginTop: 12 }}>
@@ -472,16 +484,16 @@ export default function Accounting() {
             <input value={recAmount} onChange={(e) => setRecAmount(e.target.value)} />
             <button className="primary" disabled={busy}>Create template (Dr 5030 / Cr 2010)</button>
           </form>
-          <button style={{ marginTop: 8 }} onClick={() => run(() => api.runDueRecurring(), "Due recurring posted.").then(() => load())}>Run due now</button>
+          <button className="btn-sm" style={{ marginTop: 8 }} onClick={() => run(() => api.runDueRecurring(), "Due recurring posted.").then(() => load())}>Run due now</button>
         </section>
 
         <section className="card">
           <h3 style={{ marginTop: 0 }}>Periods &amp; close ({periods.length})</h3>
           {periods.map((p) => (
             <div key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <b>{p.label}</b> · {p.start_date} → {p.end_date} · <span className="badge">{p.status}</span>{" "}
-              <button onClick={() => runChecklist(p.id, false)}>Checklist</button>{" "}
-              {p.status === "open" && <button onClick={() => runChecklist(p.id, true)}>Lock if green</button>}
+              <b>{p.label}</b> · {p.start_date} → {p.end_date} · <span className={`badge ${badgeClass(p.status)}`}>{p.status}</span>{" "}
+              <button className="btn-sm" onClick={() => runChecklist(p.id, false)}>Checklist</button>{" "}
+              {p.status === "open" && <button className="btn-sm" onClick={() => runChecklist(p.id, true)}>Lock if green</button>}
             </div>
           ))}
           {checks.length > 0 && (

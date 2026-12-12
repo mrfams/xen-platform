@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
+import { useTheme, type ThemeMode } from "../../../lib/theme";
 
 export default function Settings() {
+  const { mode, setMode } = useTheme();
   const [docs, setDocs] = useState<any[]>([]);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -40,6 +42,23 @@ export default function Settings() {
       <p className="muted">Knowledge documents feed the agent. Search returns short excerpts, never whole files.</p>
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok" style={{ margin: "10px 0" }}>{msg}</div>}
+
+      <section className="card" style={{ marginTop: 14 }}>
+        <h3 style={{ marginTop: 0 }}>Appearance</h3>
+        <p className="muted">Light, dark, or your system setting. Saved on this device.</p>
+        <div className="theme-opts" style={{ maxWidth: 520, marginTop: 10 }}>
+          {(["light", "dark", "system"] as ThemeMode[]).map((m) => (
+            <button key={m} type="button" className={`theme-opt ${mode === m ? "on" : ""}`} onClick={() => setMode(m)}>
+              <span className="theme-swatch">
+                <span className={m === "light" ? "sw-light-a" : m === "dark" ? "sw-dark-a" : "sw-sys-a"} />
+                <span className={m === "light" ? "sw-light-b" : m === "dark" ? "sw-dark-b" : "sw-sys-b"} />
+                <span className={m === "light" ? "sw-light-c" : m === "dark" ? "sw-dark-c" : "sw-sys-c"} />
+              </span>
+              {m === "light" ? "Light" : m === "dark" ? "Dark" : "System"}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <div className="grid cols2">
         <section className="card">

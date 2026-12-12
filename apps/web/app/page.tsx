@@ -34,11 +34,16 @@ export default function Home() {
   return (
     <main className="center">
       <form className="card" onSubmit={submit}>
-        <h1 style={{ marginTop: 0 }}>Flow</h1>
-        <p className="muted">Agentic ERP — HR &amp; payroll, accounting &amp; finance.</p>
-        <div className="row" style={{ margin: "14px 0" }}>
-          <button type="button" className={mode === "login" ? "primary" : "ghost"} onClick={() => setMode("login")}>Log in</button>
-          <button type="button" className={mode === "signup" ? "primary" : "ghost"} onClick={() => setMode("signup")}>Sign up</button>
+        <div className="row" style={{ gap: 10 }}>
+          <span className="brand-mark">F</span>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 20 }}>Flow</h1>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>Agentic ERP — HR &amp; payroll, accounting &amp; finance.</p>
+          </div>
+        </div>
+        <div className="seg">
+          <button type="button" className={mode === "login" ? "on" : ""} onClick={() => setMode("login")}>Log in</button>
+          <button type="button" className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>Sign up</button>
         </div>
         {mode === "signup" && (
           <>

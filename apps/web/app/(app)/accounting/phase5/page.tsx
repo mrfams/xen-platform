@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, money } from "../../../../lib/api";
+import { badgeClass, moneyFmt, PayloadFields } from "../../../../lib/ui";
 
 function m(c: number) { return `$${money(c)}`; }
 
@@ -17,7 +18,8 @@ export default function AccountingPhase5() {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [payRuns, setPayRuns] = useState<any[]>([]);
   const [entities, setEntities] = useState<any[]>([]);
-  const [results, setResults] = useState<Record<string, string>>({});
+  const [results, setResults] = useState<Record<string, any>>({});
+  const [itemId, setItemId] = useState("");
 
   const [tcCode, setTcCode] = useState("VAT20");
   const [tcRate, setTcRate] = useState("2000");
@@ -87,7 +89,7 @@ export default function AccountingPhase5() {
     try {
       const out = await fn();
       setMsg(ok);
-      if (key) setResults((r) => ({ ...r, [key]: JSON.stringify(out).slice(0, 400) }));
+      if (key) setResults((r) => ({ ...r, [key]: out }));
       load();
       return out;
     } catch (e: any) {
@@ -99,7 +101,10 @@ export default function AccountingPhase5() {
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>Accounting — VAT, purchasing, inventory</h1>
-      <p className="muted">Phase 5 screens on top of the accounting page. Every figure comes from the journals; nothing is typed twice.</p>
+      <div className="row spread">
+        <span className="muted">Phase 5 add-ons: tax codes, purchasing, inventory, payment runs, FX revaluation. Every figure comes from the journals.</span>
+        <a href="/accounting"><button className="ghost">Accounting</button></a>
+      </div>
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">{msg}</div>}
       <div className="grid cols2" style={{ marginTop: 12 }}>
@@ -127,7 +132,7 @@ export default function AccountingPhase5() {
             <label><input type="checkbox" checked={computeIncl} onChange={(e) => setComputeIncl(e.target.checked)} /> Amount already includes tax</label>
             <button className="primary" disabled={busy}>Compute tax</button>
           </form>
-          {results.compute && <p className="muted">{results.compute}</p>}
+          {results.compute && <PayloadFields payload={typeof results.compute === "object" ? results.compute : { result: results.compute }} />}
           <h3 style={{ marginTop: 20 }}>VAT return</h3>
           {(vat as any[]).map((r: any, i: number) => (
             <div key={i} style={{ padding: "4px 0" }}>
@@ -181,9 +186,9 @@ export default function AccountingPhase5() {
           <h3 style={{ marginTop: 0 }}>Expense claims ({expenses.length})</h3>
           {expenses.slice(0, 10).map((e: any) => (
             <div key={e.id} style={{ padding: "4px 0" }}>
-              <b>{e.number}</b> — {m(e.total_cents ?? 0)} · <span className="badge">{e.status}</span>{" "}
-              {e.status === "draft" && <button onClick={() => run("", () => api.approveExpense(e.id), "Expense approved.")}>Approve</button>}{" "}
-              {e.status === "approved" && <button onClick={() => run("", () => api.payExpense(e.id, {}), "Expense paid.")}>Pay</button>}
+              <b>{e.number}</b> — {moneyFmt(e.total_cents ?? 0)} · <span className={`badge ${badgeClass(e.status)}`}>{e.status}</span>{" "}
+              {e.status === "draft" && <button className="btn-sm" onClick={() => run("", () => api.approveExpense(e.id), "Expense approved.")}>Approve</button>}{" "}
+              {e.status === "approved" && <button className="btn-sm" onClick={() => run("", () => api.payExpense(e.id, {}), "Expense paid.")}>Pay</button>}
             </div>
           ))}
           <form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); run("exp", () => api.createExpense({
@@ -202,8 +207,8 @@ export default function AccountingPhase5() {
           <h3 style={{ marginTop: 20 }}>Payment runs ({payRuns.length})</h3>
           {payRuns.slice(0, 10).map((p: any) => (
             <div key={p.id} style={{ padding: "4px 0" }}>
-              <b>{p.number}</b> — {m(p.total_cents ?? 0)} · <span className="badge">{p.status}</span>{" "}
-              {p.status === "draft" && <button onClick={() => run("", () => api.executePaymentRun(p.id), "Payment run executed.")}>Execute</button>}
+              <b>{p.number}</b> — {moneyFmt(p.total_cents ?? 0)} · <span className={`badge ${badgeClass(p.status)}`}>{p.status}</span>{" "}
+              {p.status === "draft" && <button className="btn-sm" onClick={() => run("", () => api.executePaymentRun(p.id), "Payment run executed.")}>Execute</button>}
             </div>
           ))}
           <form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); run("payrun", () => api.createPaymentRun({
@@ -234,14 +239,14 @@ export default function AccountingPhase5() {
           <label>Issue qty</label>
           <input value={issueQty} onChange={(e) => setIssueQty(e.target.value)} />
           <div className="row" style={{ marginTop: 8 }}>
-            <button disabled={busy} onClick={() => run("item", () => api.createInventoryItem({ code: itemCode, valuation_method: itemMethod }), "Item saved.")}>Create item</button>
-            <button disabled={busy} onClick={() => run("move", () => api.recordStockMove({ item_code: itemCode, kind: "receipt", quantity: receiptQty, unit_cents: parseInt(receiptUnit || "0", 10) }), "Receipt posted.")}>Receipt</button>
-            <button disabled={busy} onClick={() => run("move", () => api.recordStockMove({ item_code: itemCode, kind: "issue", quantity: issueQty, unit_cents: 0 }), "Issue posted.")}>Issue</button>
-            <button disabled={busy} onClick={() => { const id = results.item ? JSON.parse(results.item).id : ""; if (!id) { setError("Create the item first."); return; } run("val", () => api.inventoryValuation(id).then((v) => { setValuation(v); return v; }), "Valuation loaded.").then(() => run("cogs", () => api.postCOGS(id, {}), "COGS posted.")); }}>Value + post COGS</button>
+            <button className="btn-sm" disabled={busy} onClick={() => run("item", () => api.createInventoryItem({ code: itemCode, valuation_method: itemMethod }).then((out: any) => { if (out?.id) setItemId(out.id); return out; }), "Item saved.")}>Create item</button>
+            <button className="btn-sm" disabled={busy} onClick={() => run("move", () => api.recordStockMove({ item_code: itemCode, kind: "receipt", quantity: receiptQty, unit_cents: parseInt(receiptUnit || "0", 10) }), "Receipt posted.")}>Receipt</button>
+            <button className="btn-sm" disabled={busy} onClick={() => run("move", () => api.recordStockMove({ item_code: itemCode, kind: "issue", quantity: issueQty, unit_cents: 0 }), "Issue posted.")}>Issue</button>
+            <button className="btn-sm" disabled={busy} onClick={() => { if (!itemId) { setError("Create the item first."); return; } run("val", () => api.inventoryValuation(itemId).then((v) => { setValuation(v); return v; }), "Valuation loaded.").then(() => run("cogs", () => api.postCOGS(itemId, {}), "COGS posted.")); }}>Value + post COGS</button>
           </div>
-          {results.item && <p className="muted">item: {results.item}</p>}
-          {results.move && <p className="muted">move: {results.move}</p>}
-          {results.cogs && <p className="muted">cogs: {results.cogs}</p>}
+          {results.item && <PayloadFields payload={typeof results.item === "object" ? results.item : { result: results.item }} />}
+          {results.move && <PayloadFields payload={typeof results.move === "object" ? results.move : { result: results.move }} />}
+          {results.cogs && <PayloadFields payload={typeof results.cogs === "object" ? results.cogs : { result: results.cogs }} />}
           <h3 style={{ marginTop: 20 }}>FX revaluation</h3>
           <form onSubmit={(e) => { e.preventDefault(); run("fx", () => api.fxRevalue({
             event_date: fxDate, account_code: fxAcct,
@@ -257,7 +262,7 @@ export default function AccountingPhase5() {
             <input value={fxNew} onChange={(e) => setFxNew(e.target.value)} />
             <button className="primary" disabled={busy}>Revalue</button>
           </form>
-          {results.fx && <p className="muted">{results.fx}</p>}
+          {results.fx && <PayloadFields payload={typeof results.fx === "object" ? results.fx : { result: results.fx }} />}
           <h3 style={{ marginTop: 20 }}>Entities ({entities.length})</h3>
           {entities.map((en: any) => <div key={en.id ?? en.code} style={{ padding: "4px 0" }}>{en.code ?? en.id} — {en.name ?? ""}</div>)}
           {entities.length === 0 && <p className="muted">No entities yet. Dimension reports live on the Reports page.</p>}
