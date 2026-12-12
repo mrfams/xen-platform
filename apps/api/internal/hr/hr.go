@@ -275,3 +275,120 @@ func (s *Service) CreateLeave(ctx context.Context, employeeID, kind, start, end 
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "leave.create", "employee", employeeID, nil, map[string]any{"kind": kind})
 	})
 }
+
+// LeaveView is the API shape for a leave request.
+type LeaveView struct {
+	ID         string `json:"id"`
+	EmployeeID string `json:"employee_id"`
+	Kind       string `json:"kind"`
+	StartDate  string `json:"start_date"`
+	EndDate    string `json:"end_date"`
+	Status     string `json:"status"`
+}
+
+// ListLeave returns leave requests, optionally filtered by employee or status.
+func (s *Service) ListLeave(ctx context.Context, employeeID, status string) ([]LeaveView, error) {
+	out := []LeaveView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, kind, start_date::text, end_date::text, status
+			from leave_requests where tenant_id=$1
+			  and ($2='' or employee_id=$2::uuid) and ($3='' or status=$3)
+			order by start_date desc limit 200`, httpx.TenantID(ctx), employeeID, status)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v LeaveView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.Kind, &v.StartDate, &v.EndDate, &v.Status); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// DecideLeave approves or rejects a pending leave request.
+// Approved unpaid leave reduces pay in the payroll calculation.
+func (s *Service) DecideLeave(ctx context.Context, leaveID string, approve bool) error {
+	status := "rejected"
+	if approve {
+		status = "approved"
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var empID string
+		tag, err := tx.Exec(ctx, `
+			update leave_requests set status=$2 where id=$1 and tenant_id=$3 and status='pending'`,
+			leaveID, status, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.Conflict("leave request not pending")
+		}
+		_ = tx.QueryRow(ctx, `select employee_id from leave_requests where id=$1`, leaveID).Scan(&empID)
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "leave.decide", "employee", empID, nil,
+			map[string]any{"leave_id": leaveID, "status": status})
+	})
+}
+
+// TimeEntryView is the API shape for a time entry.
+type TimeEntryView struct {
+	ID         string `json:"id"`
+	EmployeeID string `json:"employee_id"`
+	WorkDate   string `json:"work_date"`
+	Hours      string `json:"hours"`
+	Kind       string `json:"kind"`
+	Note       string `json:"note,omitempty"`
+}
+
+// ListTimeEntries returns time entries in a date range, optionally for one employee.
+func (s *Service) ListTimeEntries(ctx context.Context, employeeID, from, to string) ([]TimeEntryView, error) {
+	out := []TimeEntryView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id, employee_id, work_date::text, hours::text, kind, coalesce(note,'')
+			from time_entries where tenant_id=$1
+			  and ($2='' or employee_id=$2::uuid)
+			  and ($3='' or work_date >= $3::date) and ($4='' or work_date <= $4::date)
+			order by work_date, employee_id limit 500`, httpx.TenantID(ctx), employeeID, from, to)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v TimeEntryView
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.WorkDate, &v.Hours, &v.Kind, &v.Note); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// TerminateEmployee sets end_date and status=terminated. A terminated
+// employee still appears in pay runs for periods they worked.
+func (s *Service) TerminateEmployee(ctx context.Context, employeeID, endDate string) error {
+	if endDate == "" {
+		endDate = time.Now().UTC().Format("2006-01-02")
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			update employees set end_date=$2::date, status='terminated'
+			where id=$1 and tenant_id=$3 and status <> 'terminated'`,
+			employeeID, endDate, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.NotFound("employee not found or already terminated")
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.terminate", "employee", employeeID, nil,
+			map[string]any{"end_date": endDate})
+	})
+}

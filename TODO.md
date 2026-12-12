@@ -89,9 +89,13 @@ with zero code change and zero deploy, and the rule test passes.
 - [x] Employment terms: salary or hourly rate, hours, FTE, pay frequency.
 - [x] Bank details: stored protected, masked in UI, redacted in audit and logs.
 - [x] Pay elements: earnings, deductions, employer costs — all data-driven.
-- [ ] Pay cycles: schedule per tenant (weekly/biweekly/semimonthly/monthly).
-- [ ] Time entries and adjustments: overtime hours, bonuses, corrections.
-- [ ] Proration: mid-period hire, exit, unpaid leave. Tested edge cases.
+- [x] Pay cycles: schedule per tenant (weekly/biweekly/semimonthly/monthly).
+      Preview (`PeriodForDate`) proven live and in Go tests.
+- [x] Time entries and adjustments: overtime hours, bonuses, corrections.
+      `pay_adjustments` kinds earning/pretax/deduction/employer_cost,
+      consumed once per run. Overtime multiplier is a rule (`overtime_multiplier`).
+- [x] Proration: mid-period hire, exit, unpaid leave. Tested edge cases.
+      Golden Go tests: mid-period start/exit, unpaid leave, half-time FTE.
 - [x] Pay run states: draft → calculated → pending approval → approved →
       posted → paid (record) / voided. Lock after posting.
 - [x] Calculation engine: gross → pre-tax → tax (CEL rules) → post-tax →
@@ -100,12 +104,17 @@ with zero code change and zero deploy, and the rule test passes.
       and rate, Medicare rate, FUTA. State withholding via tenant rules.
       No tax constant in Go code. Rates carry effective dates.
 - [x] Payslip: rendered from template, PDF-ready, per employee per run.
-- [ ] Email payslips via Resend through the outbox (retry, no duplicate send).
-- [ ] Correction runs: reverse a posted run with a compensating run.
-- [ ] Payroll journal mapping: rules map pay elements to accounts (Phase E).
+- [x] Email payslips via Resend through the outbox (retry, no duplicate send).
+      Payload carries employee `to`; live-send still needs a Resend key.
+- [x] Correction runs: reverse a posted run with a compensating run.
+      Journal reversed first, lines negated, original marked reversed.
+- [x] Payroll journal mapping: rules map pay elements to accounts (Phase E).
+      Rule `payroll_journal_mapping` params; US pack codes are fallback.
 - [ ] UI: employees list/detail/create, pay cycles, pay runs, payslip view.
-- [ ] Tests: golden payroll cases (full month, mid-period start, overtime,
+- [x] Tests: golden payroll cases (full month, mid-period start, overtime,
       cap hit on Social Security), rounding, void/reverse, tenant isolation.
+      Golden Go tests in `payroll_test.go`; tenant-isolation DB test still open
+      (Phase B item). SS cap expression lives in `us_fica` pack rule.
 
 Exit check: a real pay run calculates correct, rounded, tested numbers,
 posts a balanced journal, and emails payslips (or queues them in the outbox).

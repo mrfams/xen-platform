@@ -272,9 +272,112 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /v1/leave-requests", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListLeave(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("status"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/leave-requests/{id}/decide", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in struct {
+			Approve bool `json:"approve"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.DecideLeave(r.Context(), r.PathValue("id"), in.Approve); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		status := "rejected"
+		if in.Approve {
+			status = "approved"
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": status})
+	})
+	mux.HandleFunc("GET /v1/time-entries", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListTimeEntries(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/employees/{id}/terminate", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in struct {
+			EndDate string `json:"end_date"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		if err := s.HR.TerminateEmployee(r.Context(), r.PathValue("id"), in.EndDate); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "terminated"})
+	})
 }
 
 func (s *Server) pay(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/pay-cycles", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Frequency  string `json:"frequency"`
+			AnchorDate string `json:"anchor_date"`
+			Label      string `json:"label"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Payroll.CreateCycle(r.Context(), in.Frequency, in.AnchorDate, in.Label)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/pay-cycles", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListCycles(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/pay-cycles/preview", func(w http.ResponseWriter, r *http.Request) {
+		ps, pe := payroll.PeriodForDate(r.URL.Query().Get("frequency"), r.URL.Query().Get("anchor_date"), r.URL.Query().Get("date"))
+		httpx.WriteJSON(w, 200, map[string]any{"period_start": ps, "period_end": pe, "pay_date": pe})
+	})
+	mux.HandleFunc("POST /v1/pay-adjustments", func(w http.ResponseWriter, r *http.Request) {
+		var in payroll.AdjustmentInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Payroll.CreateAdjustment(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/pay-adjustments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListAdjustments(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/pay-runs", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Label       string `json:"label"`
@@ -363,13 +466,30 @@ func (s *Server) pay(mux *http.ServeMux) {
 		// Cr 2110 Wages Payable (net) + Cr 2100 Payroll Tax Payable (rest).
 		// Balanced by construction: credits are computed from debits so the
 		// residual lands in payroll tax payable.
+		mapping, _ := s.Payroll.JournalMapping(r.Context())
 		debitsCents := totals["gross_cents"] + totals["employer_cost_cents"]
 		taxPayable := debitsCents - totals["net_cents"]
-		lines := []accounting.JournalLineInput{
-			{AccountCode: "5010", DebitCents: totals["gross_cents"]},
-			{AccountCode: "5020", DebitCents: totals["employer_cost_cents"]},
-			{AccountCode: "2110", CreditCents: totals["net_cents"]},
-			{AccountCode: "2100", CreditCents: taxPayable},
+		mk := func(amount int64, debit bool, code string) accounting.JournalLineInput {
+			l := accounting.JournalLineInput{AccountCode: code}
+			if debit {
+				l.DebitCents = amount
+			} else {
+				l.CreditCents = amount
+			}
+			return l
+		}
+		lines := []accounting.JournalLineInput{}
+		if totals["gross_cents"] != 0 {
+			lines = append(lines, mk(totals["gross_cents"], true, mapping["wages_expense"]))
+		}
+		if totals["employer_cost_cents"] != 0 {
+			lines = append(lines, mk(totals["employer_cost_cents"], true, mapping["employer_tax_expense"]))
+		}
+		if totals["net_cents"] != 0 {
+			lines = append(lines, mk(totals["net_cents"], false, mapping["wages_payable"]))
+		}
+		if taxPayable != 0 {
+			lines = append(lines, mk(taxPayable, false, mapping["payroll_tax_payable"]))
 		}
 		jid, num, err := s.Acct.PostJournal(r.Context(), run.PayDate, "Payroll "+run.Label, "pay_run", run.ID, "payrun:"+run.ID+":"+run.PeriodStart, lines)
 		if err != nil {
@@ -383,6 +503,7 @@ func (s *Server) pay(mux *http.ServeMux) {
 			}
 			return err
 		})
+		_ = s.Payroll.WritePayslips(r.Context(), run)
 		_ = s.Payroll.QueuePayslipEmails(r.Context(), run.ID, run.Lines)
 		httpx.WriteJSON(w, 200, map[string]any{"status": "posted", "journal_id": jid, "journal_number": num})
 	})
@@ -392,6 +513,52 @@ func (s *Server) pay(mux *http.ServeMux) {
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "voided"})
+	})
+	mux.HandleFunc("POST /v1/pay-runs/{id}/correct", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		run, err := s.Payroll.GetRun(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if run.Status != "posted" {
+			httpx.WriteError(w, httpx.Conflict("only a posted run can be corrected"))
+			return
+		}
+		if run.JournalID == "" {
+			httpx.WriteError(w, httpx.Conflict("posted run has no journal to reverse"))
+			return
+		}
+		revID, err := s.Acct.ReverseJournal(r.Context(), run.JournalID)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		corrID, err := s.Payroll.CreateCorrectionRun(r.Context(), run, revID)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]any{"status": "corrected", "correction_run_id": corrID, "reversal_journal_id": revID})
+	})
+	mux.HandleFunc("GET /v1/pay-runs/{id}/payslips", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.ListPayslips(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/payslips/{id}", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Payroll.GetPayslip(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 }
 
@@ -851,7 +1018,7 @@ func (s *Server) ops(mux *http.ServeMux) {
 		var out []map[string]any
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
 			rows, err := tx.Query(r.Context(), `
-				select id, kind, status, attempts, created_at::text from outbox
+				select id, kind, status, attempts, created_at::text, payload, idempotency_key from outbox
 				where tenant_id=$1 order by created_at desc limit 50`, httpx.TenantID(r.Context()))
 			if err != nil {
 				return err
@@ -861,8 +1028,16 @@ func (s *Server) ops(mux *http.ServeMux) {
 				var m map[string]any = map[string]any{}
 				var id, kind, status, created string
 				var att int
-				_ = rows.Scan(&id, &kind, &status, &att, &created)
+				var payload []byte
+				var idem string
+				_ = rows.Scan(&id, &kind, &status, &att, &created, &payload, &idem)
+				var p struct {
+					To      string `json:"to"`
+					Subject string `json:"subject"`
+				}
+				_ = json.Unmarshal(payload, &p)
 				m["id"], m["kind"], m["status"], m["attempts"], m["created_at"] = id, kind, status, att, created
+				m["to"], m["subject"], m["idempotency_key"] = p.To, p.Subject, idem
 				out = append(out, m)
 			}
 			return rows.Err()

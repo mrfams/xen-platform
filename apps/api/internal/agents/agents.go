@@ -29,7 +29,13 @@ type Tool struct {
 // Registry is the fixed tool list. Every tool goes through the policy gate.
 var Registry = []Tool{
 	{Key: "employee.read", Risk: "read"},
+	{Key: "employee.terminate_draft", Risk: "write_draft"},
+	{Key: "leave.decide_draft", Risk: "write_draft"},
+	{Key: "time.entry_draft", Risk: "write_draft"},
 	{Key: "payroll.draft_run", Risk: "write_draft"},
+	{Key: "payroll.adjustment_draft", Risk: "write_draft"},
+	{Key: "payroll.cycle_draft", Risk: "write_draft"},
+	{Key: "payroll.correction_draft", Risk: "write_draft"},
 	{Key: "payroll.execute_run", Risk: "write_direct"}, // still policy-gated; default policy keeps it draft
 	{Key: "journal.draft", Risk: "write_draft"},
 	{Key: "invoice.draft", Risk: "write_draft"},

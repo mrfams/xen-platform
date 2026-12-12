@@ -1,0 +1,128 @@
+package payroll
+
+import (
+	"testing"
+
+	"flow/api/internal/pack"
+)
+
+func baseInput() CalcInput {
+	p := pack.DefaultUS2024()
+	return CalcInput{
+		Kind:                     "salary",
+		AmountCents:              6000000, // $60,000 a year
+		FTEHundredths:            100,
+		Freq:                     "monthly",
+		StartDate:                "2024-01-01",
+		PeriodStart:              "2024-02-01",
+		PeriodEnd:                "2024-02-29",
+		OvertimeMultiplierX100:   150,
+		FedExpr:                  p.Federal.Expression,
+		FicaExpr:                 p.FICA.Expression,
+		FutaExpr:                 p.FUTA.Expression,
+	}
+}
+
+func checkLine(t *testing.T, name string, in CalcInput, gross, federal, fica, net int64) {
+	t.Helper()
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	if line.GrossCents != gross || line.FederalCents != federal || line.FICACents != fica || line.NetCents != net {
+		t.Errorf("%s: got gross=%d federal=%d fica=%d net=%d, want gross=%d federal=%d fica=%d net=%d",
+			name, line.GrossCents, line.FederalCents, line.FICACents, line.NetCents, gross, federal, fica, net)
+	}
+}
+
+func TestFullMonthRegression(t *testing.T) {
+	// Same numbers as the live Feb 2024 run: $60k salary, monthly, full time.
+	checkLine(t, "full month", baseInput(), 500000, 43467, 38250, 418283)
+}
+
+func TestMidPeriodStart(t *testing.T) {
+	in := baseInput()
+	in.StartDate = "2024-02-15" // 15 of 29 days worked
+	checkLine(t, "mid-period start", in, 258621, 14501, 19785, 224335)
+}
+
+func TestMidPeriodExit(t *testing.T) {
+	in := baseInput()
+	in.EndDate = "2024-02-10" // 10 of 29 days worked
+	checkLine(t, "mid-period exit", in, 172414, 5075, 13190, 154149)
+}
+
+func TestUnpaidLeave(t *testing.T) {
+	in := baseInput()
+	in.UnpaidDays = 5 // worked 24 of 29 days
+	checkLine(t, "unpaid leave", in, 413793, 33122, 31655, 349016)
+}
+
+func TestPartTimeFTE(t *testing.T) {
+	in := baseInput()
+	in.FTEHundredths = 50 // half time, full month
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.GrossCents != 250000 {
+		t.Errorf("half-time gross: got %d, want 250000", line.GrossCents)
+	}
+}
+
+func TestHourlyOvertime(t *testing.T) {
+	in := baseInput()
+	in.Kind = "hourly"
+	in.AmountCents = 2500 // $25.00 an hour
+	in.HasTime = true
+	in.RegularHoursHundredths = 8000   // 80 hours
+	in.OvertimeHoursHundredths = 1000  // 10 hours at 1.5x
+	in.OvertimeMultiplierX100 = 150
+	checkLine(t, "hourly overtime", in, 237500, 11967, 18169, 207364)
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.EmployerCents != 19594 { // FICA 18169 + FUTA 1425
+		t.Errorf("employer cost: got %d, want 19594", line.EmployerCents)
+	}
+}
+
+func TestPretaxAndBonus(t *testing.T) {
+	in := baseInput()
+	in.AdjEarning = 100000   // $1,000 bonus in this period
+	in.AdjPretax = 20000     // $200 pretax, lowers taxable pay
+	in.AdjDeduction = 5000   // $50 after-tax deduction
+	checkLine(t, "pretax and bonus", in, 600000, 59608, 44370, 471022)
+	line, err := calcLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.PretaxCents != 20000 {
+		t.Errorf("pretax: got %d, want 20000", line.PretaxCents)
+	}
+}
+
+func TestMissingTaxRuleFails(t *testing.T) {
+	in := baseInput()
+	in.FedExpr = ""
+	if _, err := calcLine(in); err == nil {
+		t.Error("missing federal rule must fail, not fall back to hidden bands")
+	}
+}
+
+func TestPeriodForDate(t *testing.T) {
+	cases := []struct{ freq, anchor, date, start, end string }{
+		{"monthly", "2024-01-01", "2024-02-15", "2024-02-01", "2024-02-29"},
+		{"biweekly", "2024-01-01", "2024-01-20", "2024-01-15", "2024-01-28"},
+		{"weekly", "2024-01-01", "2024-01-03", "2024-01-01", "2024-01-07"},
+		{"semimonthly", "2024-01-01", "2024-02-20", "2024-02-16", "2024-02-29"},
+		{"semimonthly", "2024-01-01", "2024-02-05", "2024-02-01", "2024-02-15"},
+	}
+	for _, c := range cases {
+		start, end := PeriodForDate(c.freq, c.anchor, c.date)
+		if start != c.start || end != c.end {
+			t.Errorf("%s %s: got %s to %s, want %s to %s", c.freq, c.date, start, end, c.start, c.end)
+		}
+	}
+}

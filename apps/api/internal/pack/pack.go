@@ -169,6 +169,25 @@ func Install(ctx context.Context, tx pgx.Tx, tenantID string, p USPack) error {
 	}); err != nil {
 		return err
 	}
+	// Overtime: 1.5x the hourly rate. Tenants edit multiplier_x100 in params.
+	if err := installRule(ctx, tx, tenantID, "overtime_multiplier", "overtime", "150", map[string]any{"multiplier_x100": 150}, []map[string]any{}); err != nil {
+		return err
+	}
+	// Payroll journal mapping: account codes as data, tenant-editable.
+	journalParams := map[string]any{
+		"wages_expense": "5010", "employer_tax_expense": "5020",
+		"wages_payable": "2110", "payroll_tax_payable": "2100",
+	}
+	if err := installRule(ctx, tx, tenantID, "payroll_journal_mapping", "payroll_journal", "0", journalParams, []map[string]any{}); err != nil {
+		return err
+	}
+	// State tax placeholder: 0% until a tenant adds their own state rule.
+	// A tenant approves a rule named us_state_tax to turn this on.
+	if err := installRule(ctx, tx, tenantID, "us_state_tax", "state_income_tax", "gross_cents * 0", map[string]any{}, []map[string]any{
+		{"input": map[string]any{"gross_cents": 1000000}, "expected": 0},
+	}); err != nil {
+		return err
+	}
 	// Payroll workflow: draft -> pending_approval -> approved -> posted.
 	steps, _ := json.Marshal([]map[string]any{
 		{"state": "draft", "next": "pending_approval"},
