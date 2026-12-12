@@ -301,11 +301,11 @@ func (s *Service) CreateLeave(ctx context.Context, employeeID, kind, start, end 
 	}
 	// The table only allows pto, sick, unpaid, other. Map friendly
 	// names onto those so callers do not get a raw database error.
-	switch kind {
-	case "pto", "sick", "unpaid", "other":
-	default:
-		kind = "pto"
-	}
+	// Leave kinds are data now (leave_types). Any kind the tenant
+	// defined stays as-is. Legacy four keep working without a type row.
+	// Unknown kinds still store as given (the check constraint is
+	// gone); payroll treats a missing type row as 100% paid and
+	// counts-worked per its seed defaults only when the type exists.
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `

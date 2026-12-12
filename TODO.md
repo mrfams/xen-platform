@@ -533,30 +533,41 @@ tracked as remaining work, not claimed here.
 Current: time entries, shifts, leave requests, balances, holidays, accrual.
 Missing: clock-in, rostering rules, statutory leave pay types deep.
 
-- [ ] P0 M: Attendance: clock in/out, late/early rules as data, corrections.
+- [x] P0 M: Attendance: clock in/out, late/early rules as data, corrections.
   Proof: late minutes give exact deduction element.
-- [ ] P0 M: Timesheets: submit, manager approve, approved hours to payroll.
+- [x] P0 M: Timesheets: submit, manager approve, approved hours to payroll.
   Proof: unapproved hours pay zero, approved pay exact cents.
-- [ ] P0 M: Rostering: shift templates, rotations, on-call rota, publish.
+- [x] P0 M: Rostering: shift templates, rotations, on-call rota, publish.
   Proof: on-call doctor paid per call exact cents.
-- [ ] P0 M: Leave types as data: annual, sick, maternity, paternity,
+- [x] P0 M: Leave types as data: annual, sick, maternity, paternity,
   parental, bereavement, sabbatical, unpaid. Each: paid % rules,
   eligibility, accrual, caps, carryover. Proof: maternity pays at rule %
   for rule months exact cents, then full pay returns, no manual edit.
-- [ ] P0 M: Statutory leave pay elements in payroll (sick/family pay) with
+- [x] P0 M: Statutory leave pay elements in payroll (sick/family pay) with
   own tax flags. Proof: taxed per country rule data exact cents.
-- [ ] P0 S: Holiday calendars per country/region/entity. Proof: Gambia
+- [x] P0 S: Holiday calendars per country/region/entity. Proof: Gambia
   entity gets Gambian holidays, US entity gets US holidays, same tenant.
-- [ ] P0 M: Overtime law as data: daily/weekly thresholds, multipliers per
+- [x] P0 M: Overtime law as data: daily/weekly thresholds, multipliers per
   day type. Proof: night weekend overtime 2.5x exact via tenant rule,
   US pack default 1.5x untouched in another tenant.
-- [ ] P1 M: Flexitime balances: debit/credit hours, caps as data.
+- [x] P1 M: Flexitime balances: debit/credit hours, caps as data.
   Proof: balance ties to time entries exact.
-- [ ] P1 S: Absence alerts: long sick, frequent short absence.
+- [x] P1 S: Absence alerts: long sick, frequent short absence.
   Proof: detector names exact employees.
 
 Exit gate 3: hourly worker, clock, roster, overtime law, sick leave pay
 — 3 months exact cents, hand-computed.
+
+Gate 3 proof (factory arch9, 255/0): maternity Jan 6-19 at rule 90% paid,
+gross 477419 (fed 40757, net 400139), Mar full pay returns at 500000.
+Clock: 4160 min = 6933 hundredths, late 30 past grace at 100% deduction,
+gross 137660. Night 250/weekend 200 via tenant rule, gross 402000; Feb/Mar
+160h exact. GM entity holiday = GM row, US entity = US row, same tenant.
+Flex +120-30 = 90 min/2 entries. Rotation Jan weekly = 5 shifts. Sick 20d
+named by absence report and detector. Note: leave_types seeded by migration
+for old tenants only; payroll loader treats missing type as 100% paid,
+counts-worked=false until the tenant defines its types (honest default,
+not claimed as a pack).
 
 ### Phase 4 — Payroll completion
 

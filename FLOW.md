@@ -437,3 +437,15 @@ API_INTERNAL_URL=
 - Bugs fixed during proof: leave kind outside the database list returned 500 (now mapped, id returned); empty template fields and empty interview outcome became NULL (now empty text is kept); payslip PDF pinned the caller as owner so managers got 404 (now checks the real owner); employee view lacked candidate_id.
 - Regressions: arch7 spot 157/0, agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean.
 - Not done: web screens for Phase 2 APIs (Chrome click-through pending, not claimed). Gambia entity template proof is Phase 7. Parity not claimed.
+
+## Phase 3 parity update (2026-12-12)
+
+- Migration 0016: leave kind check dropped (kinds are data), leave_types (paid_bps, counts_worked, accrual, carryover), clock_punches, attendance_rules, flex_entries, shift_templates, shift_rotations.
+- Payroll paid-leave slice: counts-worked leave cuts worked window, pay returns at rule percent. Maternity Jan 6-19 at 90 percent: gross 477419, fed 40757, net 400139. March full pay 500000 returns with no manual edit (arch9 255/0).
+- Clock: hourly staff without approved time entries paid from punches. 4160 minutes = 6933 hundredths. Late past grace deducts at rule bps: 30 minutes at 100 percent = 1000, gross 137660.
+- Kind overtime: night/weekend/on-call at own multipliers from tenant rule (night 250, weekend 200, gross 402000). Regular hours count kind=regular only, so no double count. Arch0 spot 222/0.
+- Rostering: templates plus rotation publish (5 Jan shifts). Flex balance 90 minutes from 2 entries.
+- Holidays by legal entity country: GM entity gets GM day, US entity gets US day, same tenant. This proves routing only, not Gambia payroll. Gambia is Phase 7.
+- Detectors: absence_pattern and late_pattern name the employee.
+- Regressions: agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean.
+- Not done: web screens for Phase 3 APIs. New-tenant leave type seeding at signup. Parity not claimed.

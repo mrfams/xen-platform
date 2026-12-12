@@ -1028,6 +1028,101 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+
+	// Phase 3: leave types as data.
+	mux.HandleFunc("POST /v1/leave-types", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Code         string `json:"code"`
+			Name         string `json:"name"`
+			PaidBPS      int64  `json:"paid_bps"`
+			CountsWorked bool   `json:"counts_worked"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.UpsertLeaveType(r.Context(), in.Code, in.Name, in.PaidBPS, in.CountsWorked, 0, 0, 0)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/leave-types", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListLeaveTypes(r.Context())
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+
+	// Phase 3: clock punches.
+	mux.HandleFunc("POST /v1/clock/in", func(w http.ResponseWriter, r *http.Request) {
+		var in struct { EmployeeID string `json:"employee_id"`; At string `json:"at"`; Note string `json:"note"` }
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.ClockIn(r.Context(), in.EmployeeID, in.At, in.Note)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("POST /v1/clock/out", func(w http.ResponseWriter, r *http.Request) {
+		var in struct { PunchID string `json:"punch_id"`; At string `json:"at"`; BreakMin int64 `json:"break_minutes"` }
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.ClockOut(r.Context(), in.PunchID, in.At, in.BreakMin)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/clock/punches", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListPunches(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+
+	// Phase 3: attendance rules as data.
+	mux.HandleFunc("POST /v1/attendance-rules", func(w http.ResponseWriter, r *http.Request) {
+		var in struct { Code string `json:"code"`; GraceMin int64 `json:"grace_minutes"`; DeductBPS int64 `json:"deduct_bps"` }
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.UpsertAttendanceRule(r.Context(), in.Code, in.GraceMin, in.DeductBPS)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+
+	// Phase 3: flex balances.
+	mux.HandleFunc("POST /v1/flex-entries", func(w http.ResponseWriter, r *http.Request) {
+		var in struct { EmployeeID string `json:"employee_id"`; EntryDate string `json:"entry_date"`; Minutes int64 `json:"minutes"`; Source string `json:"source"` }
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.AddFlexEntry(r.Context(), in.EmployeeID, in.EntryDate, in.Minutes, in.Source)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/flex-balance", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.FlexBalance(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+
+	// Phase 3: shift templates and rotations (the roster plan).
+	mux.HandleFunc("POST /v1/shift-templates", func(w http.ResponseWriter, r *http.Request) {
+		var in struct { Code string `json:"code"`; Name string `json:"name"`; Kind string `json:"kind"`; Hours string `json:"hours"` }
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.UpsertShiftTemplate(r.Context(), in.Code, in.Name, in.Kind, in.Hours)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/shift-rotations/publish", func(w http.ResponseWriter, r *http.Request) {
+		var in struct { EmployeeID string `json:"employee_id"`; TemplateCode string `json:"template_code"`; StartDate string `json:"start_date"`; EndDate string `json:"end_date"`; RepeatDays int64 `json:"repeat_days"` }
+		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		out, err := s.HR.PublishRotation(r.Context(), in.EmployeeID, in.TemplateCode, in.StartDate, in.EndDate, in.RepeatDays)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
+
+	// Phase 3: holidays per entity country.
+	mux.HandleFunc("GET /v1/holidays/entity", func(w http.ResponseWriter, r *http.Request) {
+		year := 0
+		if y := r.URL.Query().Get("year"); y != "" {
+			for _, c := range y { if c < '0' || c > '9' { httpx.WriteError(w, httpx.BadRequest("year must be a number")); return }; year = year*10 + int(c-'0') }
+		}
+		out, country, err := s.HR.HolidaysForEntity(r.Context(), r.URL.Query().Get("entity_id"), year)
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, map[string]any{"country": country, "holidays": out})
+	})
+	mux.HandleFunc("GET /v1/reports/absence", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.AbsenceReport(r.Context())
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/leave-accrual", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			EmployeeID string            `json:"employee_id"`

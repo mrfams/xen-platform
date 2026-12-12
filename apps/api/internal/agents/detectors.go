@@ -2,11 +2,14 @@ package agents
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
 	"flow/api/internal/httpx"
 )
+
+func itoa64(n int64) string { return strconv.FormatInt(n, 10) }
 
 // RunDetectorsExtra runs the proactive checks that need no prompt.
 // Each finding is read-only. The worker may turn a finding into a draft action.
@@ -152,6 +155,37 @@ func (s *Service) RunDetectorsExtra(ctx context.Context) ([]Finding, error) {
 			}
 			rows11.Close()
 		}
+		// Phase 3: long sick or frequent short absence (90 days).
+		rows12, err := tx.Query(ctx, `
+			select e.id::text, e.first_name||' '||e.last_name, count(*), coalesce(sum(l.end_date - l.start_date + 1),0)
+			from leave_requests l join employees e on e.id=l.employee_id
+			where l.tenant_id=$1 and l.kind='sick' and l.status='approved'
+			  and l.start_date >= current_date - 90
+			group by e.id, e.first_name, e.last_name
+			having count(*) >= 3 or coalesce(sum(l.end_date - l.start_date + 1),0) >= 14 limit 50`, tenantID)
+		if err == nil {
+			for rows12.Next() {
+				var id, name string
+				var reqs, days int64
+				_ = rows12.Scan(&id, &name, &reqs, &days)
+				findings = append(findings, Finding{Kind: "absence_pattern", Detail: "Sick absence pattern: " + name + " requests=" + itoa64(reqs) + " days=" + itoa64(days), Entity: id})
+			}
+			rows12.Close()
+		}
+		// Phase 3: repeated lateness (late punches this month).
+		rows13, err := tx.Query(ctx, `
+			select employee_id::text, count(*) from clock_punches
+			where tenant_id=$1 and late_minutes > 0 and punch_in >= date_trunc('month', current_date)
+			group by employee_id having count(*) >= 3 limit 50`, tenantID)
+		if err == nil {
+			for rows13.Next() {
+				var id string
+				var n int64
+				_ = rows13.Scan(&id, &n)
+				findings = append(findings, Finding{Kind: "late_pattern", Detail: "Repeated lateness this month: " + itoa64(n) + " times", Entity: id})
+			}
+			rows13.Close()
+		}
 		return nil
 	})
 	if findings == nil {
@@ -166,7 +200,8 @@ func Provenance(kind string) string {
 	case "missing_bank", "missing_terms", "document_expiring", "leave_waiting",
 		"timesheet_waiting", "draft_journal_old", "no_pay_run_soon",
 		"profile_change_waiting", "overdue_invoice", "pay_run_due",
-		"overdue_bill", "unreconciled_bank_line", "depreciation_due", "bill_draft_old":
+		"overdue_bill", "unreconciled_bank_line", "depreciation_due", "bill_draft_old",
+		"absence_pattern", "late_pattern":
 		return "detector"
 	default:
 		return "agent"

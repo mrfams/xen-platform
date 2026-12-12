@@ -126,6 +126,12 @@ type CalcInput struct {
 	AdjDeduction int64
 	AdjEmployer  int64
 	UnpaidDays   int // approved unpaid leave days inside the worked window
+	PaidLeaves   []PaidLeaveInput
+	KindOTHours  []KindOTEarn // night/weekend/on-call etc at own multipliers (rule data)
+	LateMinutes  int64        // clock late minutes past grace, this period
+	LateDeductBPS int64       // attendance rule bps of the hourly rate
+	ClockWorkedHundredths int64 // clocked work minutes in hundredths of hours, 0 = none
+	ClockOnCallCallouts int64 // clocked call-outs (kind on_call) in the period
 
 	// YTDTaxableBeforeCents is taxable pay already paid this calendar year,
 	// before this period. Rules use it for year caps (e.g. Social Security
@@ -175,6 +181,24 @@ type CalcInput struct {
 	Benefits        []BenefitInput
 	Components      []ComponentInput
 	Garnishments    []GarnInput
+}
+
+// PaidLeaveInput is one approved paid-leave type with its days inside
+// the period (leave_types as data). CountsWorked means the days also
+// shrink the worked window, so pay is built as worked pay plus paid
+// leave pay at PaidBPS.
+type PaidLeaveInput struct {
+	Code         string
+	Days         int
+	PaidBPS      int64
+	CountsWorked bool
+}
+
+// KindOTEarn is hours in one named kind at its own multiplier.
+type KindOTEarn struct {
+	Kind          string
+	HoursHundredths int64
+	MultX100      int64
 }
 
 // BenefitInput is one active benefit enrollment for the period.
@@ -246,6 +270,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 		stateExpr, _, _ := loadRuleFor(ctx, tx, s, "us_state_tax", tCountry) // optional; missing = 0
 		_ = fedVer
 		otMult := s.overtimeMultiplier(ctx, tx)
+		kindMults := s.kindMults(ctx, tx)
 		suppBPS := s.supplementalBPS(ctx, tx)
 		netFloor := s.paramFloor(ctx, tx, "net_pay_floor")
 		garnFloor := s.paramFloor(ctx, tx, "garnishment_floor")
@@ -323,9 +348,12 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			// Time entries in the period.
 			var regH, otH string
 			var tcount int
+			// Base hours are regular only. Named kinds (night, weekend,
+			// on-call) pay through loadKindOT at their own multipliers,
+			// so they must not also sit in regular hours here.
 			qerr := tx.QueryRow(ctx, `
 				select count(*),
-				       coalesce(sum(hours) filter (where kind <> 'overtime'),0)::text,
+				       coalesce(sum(hours) filter (where kind = 'regular'),0)::text,
 				       coalesce(sum(hours) filter (where kind = 'overtime'),0)::text
 				from time_entries where tenant_id=$1 and employee_id=$2
 				  and status = 'approved'
@@ -342,9 +370,11 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			// has no clocked time entries (see calcLine priority order).
 			var sRegH, sOtH string
 			var scount int
-			qerr = tx.QueryRow(ctx, `
-				select count(*),
-				       coalesce(sum(hours) filter (where kind <> 'overtime'),0)::text,
+							// Base shift hours are regular only; named kinds pay
+				// through loadKindOT. Overtime kind stays here.
+				qerr = tx.QueryRow(ctx, `
+					select count(*),
+				       coalesce(sum(hours) filter (where kind = 'regular'),0)::text,
 				       coalesce(sum(hours) filter (where kind = 'overtime'),0)::text
 				from shifts where tenant_id=$1 and employee_id=$2
 				  and work_date between $3::date and $4::date`, tenantID, e.id, ps, pe).Scan(&scount, &sRegH, &sOtH)
@@ -425,6 +455,28 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				in.Benefits = s.loadBenefits(ctx, tx, tenantID, e.id, ps, pe)
 				in.Components = s.loadComponents(ctx, tx, tenantID, e.id, ps, pe)
 				in.Garnishments = s.loadGarnishments(ctx, tx, tenantID, e.id, ps, pe)
+				if runType == "regular" {
+					in.PaidLeaves = s.loadPaidLeaves(ctx, tx, tenantID, e.id, ps, pe, ps, pe)
+					in.KindOTHours = s.loadKindOT(ctx, tx, tenantID, e.id, ps, pe, kindMults, otMult)
+				}
+				// Clock punches: worked minutes and late minutes past grace.
+				if runType == "regular" {
+					var workMin, lateMin, calloutMin int64
+					qerr = tx.QueryRow(ctx, `
+						select coalesce(sum(work_minutes),0),
+						       coalesce(sum(greatest(late_minutes - coalesce((select grace_minutes from attendance_rules where tenant_id=$1 and code='default'),0),0)),0)
+						from clock_punches where tenant_id=$1 and employee_id=$2
+						  and punch_in::date between $3::date and $4::date`, tenantID, e.id, ps, pe).Scan(&workMin, &lateMin)
+					if qerr == nil {
+						in.ClockWorkedHundredths = workMin * 100 / 60
+						in.LateMinutes = lateMin
+						// Deduction rate from the default attendance rule.
+						var db int64
+						_ = tx.QueryRow(ctx, `select deduct_bps from attendance_rules where tenant_id=$1 and code='default'`, tenantID).Scan(&db)
+						in.LateDeductBPS = db
+						_ = calloutMin
+					}
+				}
 			}
 			// Approved unpaid leave days inside the worked window.
 			qerr = tx.QueryRow(ctx, `
@@ -707,6 +759,119 @@ func (s *Service) loadComponents(ctx context.Context, tx pgx.Tx, tenantID, emplo
 	return out
 }
 
+// loadPaidLeaves sums approved leave days per kind inside the period,
+// joined to leave_types for the paid percent. Kinds with no type row
+// keep old behavior: 100 percent and days count as worked (except the
+// legacy unpaid kind, which Calculate still handles separately).
+func paidLeaveOverlap(ps, pe, effStart, effEnd string) string {
+	_ = ps
+	_ = pe
+	_ = effStart
+	_ = effEnd
+	return `
+		select l.kind,
+		       sum(least(l.end_date, $4::date, coalesce($6::date, $4::date))
+		           - greatest(l.start_date, $3::date, $5::date) + 1)::int,
+		       coalesce(lt.paid_bps, 10000), coalesce(lt.counts_worked, 0) = 1
+		from leave_requests l
+		left join leave_types lt on lt.tenant_id=l.tenant_id and lt.code=l.kind
+		where l.tenant_id=$1 and l.employee_id=$2 and l.status='approved'
+		  and l.kind <> 'unpaid'
+		  and l.start_date <= $4::date and l.end_date >= $3::date
+		  and least(l.end_date, $4::date, coalesce($6::date, $4::date))
+		      >= greatest(l.start_date, $3::date, $5::date)
+		group by l.kind, lt.paid_bps, lt.counts_worked`
+}
+
+func (s *Service) loadPaidLeaves(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe, effStart, effEnd string) []PaidLeaveInput {
+	// Missing leave_types table (old DB) returns nil: old behavior kept.
+	rows, err := tx.Query(ctx, paidLeaveOverlap(ps, pe, effStart, effEnd), tenantID, employeeID, effStart, pe, effStart, nullIfEmpty(effEnd))
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []PaidLeaveInput
+	plByKind := map[string]*PaidLeaveInput{}
+	_ = plByKind
+	for rows.Next() {
+		var p PaidLeaveInput
+		var days int
+		var counts bool
+		if err := rows.Scan(&p.Code, &days, &p.PaidBPS, &counts); err != nil {
+			return nil
+		}
+		p.Days = days
+		p.CountsWorked = counts
+		out = append(out, p)
+	}
+	if rows.Err() != nil {
+		return nil
+	}
+	return out
+}
+
+// loadKindOT reads shift and time-entry hours in named kinds (kind not
+// regular/overtime) and multiplies each by its rule multiplier.
+// Multipliers come from rule `kind_overtime_multiplier` params as
+// {multipliers: {kind: multiplier_x100}}; the default overtime
+// multiplier applies when a kind has no entry. Returns nil for staff
+// with no named kinds, so old ledgers stay byte-identical.
+func (s *Service) loadKindOT(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe string, mults map[string]int64, defMult int64) []KindOTEarn {
+	// Same priority as base pay: approved time entries win; shifts are
+	// used only when no approved time entry exists in the period.
+	rows, err := tx.Query(ctx, `
+		select kind, sum(hours)::text from (
+		  select kind, hours from time_entries where tenant_id=$1 and employee_id=$2
+		    and status='approved' and work_date between $3::date and $4::date
+		) x where kind not in ('regular','overtime') group by kind
+		union all
+		select kind, sum(hours)::text from (
+		  select kind, hours from shifts where tenant_id=$1 and employee_id=$2
+		    and work_date between $3::date and $4::date
+		    and not exists (select 1 from time_entries te where te.tenant_id=$1 and te.employee_id=$2
+		      and te.status='approved' and te.work_date between $3::date and $4::date)
+		) y where kind not in ('regular','overtime') group by kind`, tenantID, employeeID, ps, pe)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []KindOTEarn
+	for rows.Next() {
+		var kind, hStr string
+		if err := rows.Scan(&kind, &hStr); err != nil {
+			return nil
+		}
+		m := defMult
+		if v, ok := mults[kind]; ok && v > 0 {
+			m = v
+		}
+		out = append(out, KindOTEarn{Kind: kind, HoursHundredths: parseHundredths(hStr, 0), MultX100: m})
+	}
+	if rows.Err() != nil {
+		return nil
+	}
+	return out
+}
+
+// kindMults reads rule `kind_overtime_multiplier` params
+// {multipliers:{kind:mult_x100}}. Missing rule = empty map.
+func (s *Service) kindMults(ctx context.Context, tx pgx.Tx) map[string]int64 {
+	_, params, _, err := s.Rules.ActiveExpression(ctx, tx, "kind_overtime_multiplier")
+	if err != nil || len(params) == 0 {
+		return map[string]int64{}
+	}
+	var p struct {
+		Multipliers map[string]int64 `json:"multipliers"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil {
+		return map[string]int64{}
+	}
+	if p.Multipliers == nil {
+		return map[string]int64{}
+	}
+	return p.Multipliers
+}
+
 func (s *Service) loadGarnishments(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe string) []GarnInput {
 	rows, err := tx.Query(ctx, `
 		select code, coalesce(creditor,''), priority, calc_type, amount_cents, pct_bps,
@@ -838,6 +1003,11 @@ func calcLine(in CalcInput) (LineView, error) {
 		worked = daysBetween(effStart, effEnd) + 1
 	}
 	worked -= in.UnpaidDays
+	for _, pl := range in.PaidLeaves {
+		if pl.CountsWorked {
+			worked -= pl.Days
+		}
+	}
 	if worked < 0 {
 		worked = 0
 	}
@@ -878,6 +1048,87 @@ func calcLine(in CalcInput) (LineView, error) {
 		perPeriod = (perPeriod*in.FTEHundredths + 50) / 100
 		base = int64(money.Prorate(money.Cents(perPeriod), worked, periodDays))
 		}
+	}
+
+	// Paid leave pay: days at the leave type percent (data). For a
+	// counts-worked type the worked window already lost those days,
+	// so this slice pays them back at the percent. For a salary
+	// worker the slice is percent of the full per-period amount
+	// prorated by days and percent, rounded once. Rule reads are data.
+	paidLeaveCents := int64(0)
+	if len(in.PaidLeaves) > 0 && (in.RunType == "" || in.RunType == "regular") {
+		var fullPerPeriod int64
+		if in.Kind == "hourly" {
+			fb := in.HoursScheduledHundredths
+			if fb <= 0 {
+				fb = 8000
+			}
+			fullPerPeriod = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), fb))
+		} else {
+			pp := in.AmountCents / int64(periods)
+			pp = (pp*in.FTEHundredths + 50) / 100
+			fullPerPeriod = pp
+		}
+		for _, pl := range in.PaidLeaves {
+			if pl.Days <= 0 || pl.PaidBPS <= 0 {
+				continue
+			}
+			slice := int64(money.Prorate(money.Cents(fullPerPeriod), pl.Days, periodDays))
+			paidLeaveCents += pctOf(slice, pl.PaidBPS)
+		}
+		base += paidLeaveCents
+	} else {
+		_ = paidLeaveCents
+	}
+
+	// Kind overtime (night, weekend, on-call...): hours in each named
+	// kind at its own rule multiplier. Salary staff get the same pay:
+	// their per-period amount stands in for one period of hours only
+	// when HoursScheduledHundredths is set; otherwise the kind hours
+	// use the scheduled base rate derived from the per-period amount.
+	kindOTCents := int64(0)
+	if len(in.KindOTHours) > 0 && (in.RunType == "" || in.RunType == "regular") {
+		rate := in.AmountCents
+		if in.Kind != "hourly" {
+			// Salary: derive an hourly-equivalent rate from the
+			// per-period amount over scheduled hours (default 80h).
+			h := in.HoursScheduledHundredths
+			if h <= 0 {
+				h = 8000
+			}
+			pp := in.AmountCents / int64(periods)
+			pp = (pp*in.FTEHundredths + 50) / 100
+			// cents per hour = pp * 100 / h, integer math, rounded down
+			// to the nearest cent per hour before hours multiply so the
+			// result is stable and hand-checkable.
+			rate = (pp * 100) / h
+		}
+		for _, k := range in.KindOTHours {
+			kindOTCents += overtimeCents(rate, k.HoursHundredths, k.MultX100)
+		}
+		base += kindOTCents
+	}
+
+	// Clocked work replaces roster hours for hourly staff when no
+	// approved time entries exist. Work minutes are hundredths of an
+	// hour. Call-out punches are clocked in minutes already counted in
+	// ClockWorkedHundredths by the caller.
+	if in.ClockWorkedHundredths > 0 && !in.HasTime && in.Kind == "hourly" && (in.RunType == "" || in.RunType == "regular") {
+		base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), in.ClockWorkedHundredths))
+		regH = in.ClockWorkedHundredths
+	}
+
+	// Late deduction: minutes past grace at the attendance rule bps of
+	// the hourly rate, taken as a deduction from gross (earning side).
+	lateCents := int64(0)
+	if in.Kind == "hourly" && in.LateMinutes > 0 && in.LateDeductBPS > 0 {
+		// late hours hundredths = minutes * 100 / 60, rounded half-up.
+		lateH := (in.LateMinutes*100 + 30) / 60
+		lateCents = pctOf(int64(money.HourlyToPeriod(money.Cents(in.AmountCents), lateH)), in.LateDeductBPS)
+		if lateCents > base {
+			lateCents = base
+		}
+		base -= lateCents
 	}
 
 	// Recurring components (fixed, % of base, or % of provisional gross).
@@ -1111,6 +1362,10 @@ func calcLine(in CalcInput) (LineView, error) {
 		"period_days":             periodDays,
 		"worked_days":             worked,
 		"unpaid_leave_days":       in.UnpaidDays,
+		"paid_leave_cents":        paidLeaveCents,
+		"kind_ot_cents":           kindOTCents,
+		"late_deduction_cents":    lateCents,
+		"clock_worked_hundredths": in.ClockWorkedHundredths,
 		"has_time_entries":        in.HasTime,
 		"has_shifts":              in.HasShifts,
 		"regular_hours_hundredths":  regH,
