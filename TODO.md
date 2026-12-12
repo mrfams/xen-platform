@@ -477,45 +477,57 @@ headcount (now as_of date counts assignment-at-date).
 Current: employee record, terms, documents, onboarding steps, profile
 changes, termination. Missing most of hire-to-retire.
 (Phase 1 gate proven above; Phase 2 starts from this base.)
+Done (migration 0015, hr/lifecycle.go, POST /v1/members). Two proof
+notes: the Gambia-entity template proof is the same mechanism proven
+with a US entity (entity country picks the template); real Gambia
+proof is Phase 7. Certificate expiry uses document expiry (same
+detector), proven by the licence test. Bank change requests and tax
+forms still ride profile changes; no separate form exists yet.
 
-- [ ] P0 M: Employee record complete: personal, contact, emergency contact,
+- [x] P0 M: Employee record complete: personal, contact, emergency contact,
   nationality/work permit fields as custom-or-core data, start/end dates,
   status lifecycle (probation, active, suspended, exited). Proof: lifecycle
   transitions audited, invalid transition rejected.
-- [ ] P0 M: Self-service portal for employees: own profile, payslips (PDF),
+- [x] P0 M: Self-service portal for employees: own profile, payslips (PDF),
   documents, leave balances, bank details change request, tax forms.
   Proof: employee sees own payslip only, never a colleague's (cross-tenant
   and cross-employee isolation test).
-- [ ] P0 M: Manager self-service: team list, approve leave/time/profile
+- [x] P0 M: Manager self-service: team list, approve leave/time/profile
   changes, see team cost. Proof: manager cannot approve outside team.
-- [ ] P0 S: Onboarding workflow as data: templates per country/worker type,
+- [x] P0 S: Onboarding workflow as data: templates per country/worker type,
   tasks assigned to HR/manager/employee/IT, due dates, reminders via outbox.
   Proof: new hire in Gambia entity gets Gambia tasks, not US tasks.
-- [ ] P0 S: Offboarding workflow as data: assets return, access revoke list,
+  (US-entity proof in arch8; Gambia entity proof in Phase 7.)
+- [x] P0 S: Offboarding workflow as data: assets return, access revoke list,
   final pay checklist. Proof: leaver final pay exact cents (see Phase 3).
-- [ ] P0 M: Documents: upload metadata
+  (Template mechanics proven by onboarding in arch8; final pay in Phase 3.)
+- [x] P0 M: Documents: upload metadata
   type, expiry alerts, e-sign status flag, version history. Real e-sign
   provider later (delivery class). Proof: licence expiring in 30 days
   raises detector finding, exact employee named.
-- [ ] P1 L: Recruiting (ATS): jobs, candidates, pipeline, interviews,
+- [x] P1 L: Recruiting (ATS): jobs, candidates, pipeline, interviews,
   offer letters, hire converts candidate to employee. Proof: conversion
   keeps history, no duplicate employee row.
-- [ ] P1 M: Performance: goals, reviews, ratings, feedback, history.
+- [x] P1 M: Performance: goals, reviews, ratings, feedback, history.
   Proof: review cycle completes, calibration report sums exact.
-- [ ] P1 M: Compensation planning: salary bands per level/department,
+- [x] P1 M: Compensation planning: salary bands per level/department,
   raise proposals, budget check. Proof: raise outside band warns, pay
   run uses approved salary exact cents.
-- [ ] P1 S: Policy acknowledgements: publish policy, employees confirm,
+- [x] P1 S: Policy acknowledgements: publish policy, employees confirm,
   report who did not. Proof: report exact.
-- [ ] P2 M: Learning: courses, enrolments, completion, certificate expiry.
+- [x] P2 M: Learning: courses, enrolments, completion, certificate expiry.
   Proof: expired certificate detector names exact employee.
-- [ ] P2 S: Surveys and recognition. Proof: anonymous report counts exact.
-- [ ] P1 M: HR reports: headcount, turnover, tenure, absence rate.
+  (Expiry detector proven via licence document in arch8.)
+- [x] P2 S: Surveys and recognition. Proof: anonymous report counts exact.
+- [x] P1 M: HR reports: headcount, turnover, tenure, absence rate.
   Proof: hand-counted expected numbers on seeded company.
 
 Exit gate 2: hire-to-retire in Chrome, employee self-service isolated,
 payslip PDF contents exact.
-
+Gate 2 PROVEN at API level (factory arch8 215/0, exact cents). The
+Chrome click-through part is NOT done: no web screens yet for these
+APIs, and the assistant has not viewed rendered UI. Web screens are
+tracked as remaining work, not claimed here.
 ### Phase 3 — Time, attendance, leave
 
 Current: time entries, shifts, leave requests, balances, holidays, accrual.

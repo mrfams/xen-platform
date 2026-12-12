@@ -248,6 +248,50 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 	return out, nil
 }
 
+// CreateMember adds a login to the caller's tenant. Admins and owners
+// only. The HR owner then links the login to an employee row, which is
+// what powers self-service and manager scope checks.
+func (s *Service) CreateMember(ctx context.Context, email, name, password, role string) (string, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return "", err
+	}
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" || !strings.Contains(email, "@") {
+		return "", httpx.BadRequest("valid email required")
+	}
+	if len(password) < 10 {
+		return "", httpx.BadRequest("password must be at least 10 characters")
+	}
+	switch role {
+	case "owner", "admin", "manager", "member", "viewer":
+	default:
+		return "", httpx.BadRequest("role must be owner, admin, manager, member or viewer")
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return "", httpx.Internal("hash failed")
+	}
+	var userID string
+	err = s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `insert into users (email, name, password_hash) values ($1,$2,$3) returning id`, email, name, hash).Scan(&userID)
+		if qerr != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(qerr, &pgErr) && pgErr.Code == "23505" {
+				return httpx.Conflict("email already registered")
+			}
+			return qerr
+		}
+		if _, qerr := tx.Exec(ctx, `insert into memberships (tenant_id, user_id, role) values ($1,$2,$3)`, httpx.TenantID(ctx), userID, role); qerr != nil {
+			return qerr
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "member.create", "user", userID, nil, map[string]any{"role": role})
+	})
+	if err != nil {
+		return "", err
+	}
+	return userID, nil
+}
+
 // Login verifies password and returns a fresh session pair.
 func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput, error) {
 	email = strings.ToLower(strings.TrimSpace(email))

@@ -419,3 +419,21 @@ API_INTERNAL_URL=
 - Bugs fixed during proof: posting stored dimension IDs not codes; elimination mirrored one leg only; headcount read current department; org chart queried on busy tx and had an SQL typo; org chart needed as_of semantics.
 - Regressions: arch6 spot 126/0, agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean.
 - Gambia not tested yet. It is Phase 7. Parity not claimed.
+
+## Phase 2 parity update (2026-12-12)
+
+- Migration 0015: membership employee link (one login, one employee). Admins create a member login (POST /v1/members); HR links it to an employee row. Self-service and manager scope read the link.
+- Status lifecycle: probation, active, on_leave, suspended, exited, terminated. Legal moves only, each move writes history and audit. Terminated only through the terminate endpoint.
+- Self-service: own record, documents, leave balances, self-edit of phone and emergency contact only. Payslip PDF for own line only; a managing manager may also read a team payslip. Other employees are denied.
+- Manager scope: team list with cost from run lines; leave and profile decisions check the manager chain server-side. Outside team is denied.
+- Workflows as data: templates by kind, country, worker type with owners and due offsets; start copies tasks into onboarding_steps. Best match wins (country and type, then country, then type, then any).
+- Documents: e-sign status flag and version rows; the expiry detector names the document (already existed, proven in arch8).
+- ATS: jobs, candidates with stage moves, interviews, hire converts once into a probation employee with links kept both ways. A second hire is rejected.
+- Performance: cycles, reviews 1 to 5, goals, calibration sums. Manager scope applies.
+- Compensation: salary bands as data; a raise outside the band is flagged, not blocked. Applying a raise closes the old term and opens the new one; payroll uses it (Feb gross 550000 proven).
+- Policies, learning, surveys: publish and acknowledge with an exact report, courses and enrolments, anonymous survey counts.
+- HR reports: headcount by status, tenure days per employee, leavers in year, employees on approved leave at a date.
+- Proof: factory arch8 215 passed 0 failed. Anchors: raise to 6600000 annual gives Feb gross 550000 fed 53008 fica 42075 employer 45375 net 454917. Calibration 5+4+3=12, count 3. Policy acked 1, total 4. Survey yes 2, no 1. HR report as_of 2024-06-30: headcount 4, active 3, probation 1, A tenure 181 days, leavers 0.
+- Bugs fixed during proof: leave kind outside the database list returned 500 (now mapped, id returned); empty template fields and empty interview outcome became NULL (now empty text is kept); payslip PDF pinned the caller as owner so managers got 404 (now checks the real owner); employee view lacked candidate_id.
+- Regressions: arch7 spot 157/0, agentcheck 34/34, livecheck ALL PASSED, acctcheck 37/37. Vet clean.
+- Not done: web screens for Phase 2 APIs (Chrome click-through pending, not claimed). Gambia entity template proof is Phase 7. Parity not claimed.
