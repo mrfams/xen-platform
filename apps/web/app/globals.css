@@ -160,6 +160,13 @@ td.num, th.num { text-align: right; }
   transition: width 180ms ease; z-index: 60; overflow: hidden;
 }
 .side.collapsed { width: 50px; padding-right: 8px; }
+.side.collapsed .side-list, .side.collapsed .new-chat-nav, .side.collapsed .side-alerts { display: none; }
+.side.collapsed .side-brand { position: relative; justify-content: center; padding-inline: 0; }
+.side.collapsed .brand-lockup { position: absolute; left: -100px; width: auto; overflow: hidden; }
+.side.collapsed .side-collapse-toggle { margin-inline: auto; }
+.side.collapsed .side-foot { margin-top: auto; }
+.side.collapsed .quick-nav { margin-bottom: 0; }
+.side.collapsed .navrow { justify-content: center; padding-inline: 0; }
 .side-brand { display: flex; align-items: center; gap: 9px; justify-content: space-between; padding: 8px 8.5px 9px 8.5px; min-height: 48px; flex: none; }
 .brand-lockup { display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; }
 .side-collapse-toggle { flex: none; }
