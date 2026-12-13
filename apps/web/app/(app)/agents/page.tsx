@@ -60,7 +60,7 @@ export default function AgentsPage() {
           ))}
           <div className="row" style={{ marginTop: 10 }}>
             <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New agent name" style={{ flex: 1 }} />
-            <button className="primary" disabled={busy || !newName.trim()} onClick={() => run(() => api.proposeAction({ tool_key: "memory.write", payload: { kind: "fact", body: `Agent created: ${newName}` } }), "Saved. (Identity creation is via the API.)")}>Create note</button>
+            <button className="primary" disabled={busy || !newName.trim()} onClick={() => run(() => api.createIdentity(newName.trim(), "agent"), "Agent identity created.")}>Create agent</button>
           </div>
         </section>
 

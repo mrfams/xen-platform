@@ -84,3 +84,24 @@ export const IconX = (p: SVGProps<SVGSVGElement>) => (
 export const IconSpark = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /></svg>
 );
+export const IconPanel = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9.5 4v16" /></svg>
+);
+export const IconChevron = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="m6 9 6 6 6-6" /></svg>
+);
+export const IconGrid = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+);
+export const IconCopy = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+);
+export const IconPaperclip = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8L13 3.9a3.7 3.7 0 0 1 5.2 5.2L10 17.3a1.9 1.9 0 0 1-2.6-2.6L15.5 6.6" /></svg>
+);
+export const IconKey = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M17 6l3 3M14.5 8.5l2.5 2.5" /></svg>
+ );
+export const IconShield = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M12 3 5 5.5v5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5v-5Z" /><path d="m9 11.5 2 2 4-4.5" /></svg>
+);

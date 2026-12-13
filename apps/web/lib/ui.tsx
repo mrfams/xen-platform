@@ -64,7 +64,12 @@ function fmtVal(k: string, v: any): string {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (k.endsWith("_cents") && typeof v === "number") return moneyFmt(v);
   if (typeof v === "number") return v.toLocaleString();
-  if (Array.isArray(v)) return v.length <= 3 ? v.map((x) => String(x)).join(", ") : `${v.length} items`;
+  if (Array.isArray(v)) {
+    if (!v.length) return "—";
+    if (v.every((x) => x === null || typeof x !== "object")) return v.length <= 3 ? v.map((x) => String(x)).join(", ") : `${v.length} items`;
+    return k === "lines" ? `${v.length} lines` : `${v.length} items`;
+  }
+  if (typeof v === "object") return "—";
   const s = String(v);
   if (/^[0-9a-f-]{24,}$/i.test(s) && s.length > 20) return s.slice(0, 8) + "…";
   return s.length > 90 ? s.slice(0, 90) + "…" : s;

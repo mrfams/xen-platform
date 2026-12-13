@@ -207,6 +207,45 @@ func (s *Server) app(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, rows)
 	})
+	mux.HandleFunc("GET /v1/me/profile", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.App.MeProfile(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/auth/mfa/status", func(w http.ResponseWriter, r *http.Request) {
+		enabled, err := s.App.MFAStatus(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]bool{"enabled": enabled})
+	})
+	mux.HandleFunc("GET /v1/members", func(w http.ResponseWriter, r *http.Request) {
+		rows, err := s.App.ListMembers(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, rows)
+	})
+	mux.HandleFunc("GET /v1/api-keys", func(w http.ResponseWriter, r *http.Request) {
+		rows, err := s.App.ListAPIKeys(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, rows)
+	})
+	mux.HandleFunc("POST /v1/api-keys/{id}/revoke", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.App.RevokeAPIKey(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "revoked"})
+	})
 	mux.HandleFunc("POST /v1/members", func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ Email string `json:"email"`; Name string `json:"name"`; Password string `json:"password"`; Role string `json:"role"` }
 		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }

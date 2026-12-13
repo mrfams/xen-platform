@@ -619,6 +619,117 @@ func (s *Service) ListMemberships(ctx context.Context) ([]map[string]any, error)
 	return rows, err
 }
 
+// ListMembers returns the tenant member list for Settings. Admin and
+// owner only, tenant-scoped by RLS + explicit tenant filter.
+func (s *Service) ListMembers(ctx context.Context) ([]map[string]any, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return nil, err
+	}
+	var rows []map[string]any
+	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
+		r, err := tx.Query(ctx, `
+			select m.user_id::text, coalesce(u.email,''), coalesce(u.name,''), m.role, coalesce(m.employee_id::text,'')
+			from memberships m join users u on u.id = m.user_id
+			where m.tenant_id = $1 order by m.created_at`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		for r.Next() {
+			var uid, email, name, role, empID string
+			if err := r.Scan(&uid, &email, &name, &role, &empID); err != nil {
+				return err
+			}
+			rows = append(rows, map[string]any{"user_id": uid, "email": email, "name": name, "role": role, "employee_id": empID})
+		}
+		return r.Err()
+	})
+	if rows == nil {
+		rows = []map[string]any{}
+	}
+	return rows, err
+}
+
+// ListAPIKeys returns tenant keys without hashes for Settings.
+func (s *Service) ListAPIKeys(ctx context.Context) ([]map[string]any, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return nil, err
+	}
+	var rows []map[string]any
+	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
+		r, err := tx.Query(ctx, `
+			select id::text, name, scopes, created_at, last_used_at, revoked_at is not null
+			from api_keys where tenant_id = $1 order by created_at desc`, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		for r.Next() {
+			var id, name string
+			var scopes []string
+			var createdAt string
+			var lastUsed *string
+			var revoked bool
+			if err := r.Scan(&id, &name, &scopes, &createdAt, &lastUsed, &revoked); err != nil {
+				return err
+			}
+			if scopes == nil {
+				scopes = []string{}
+			}
+			m := map[string]any{"id": id, "name": name, "scopes": scopes, "created_at": createdAt, "revoked": revoked}
+			if lastUsed != nil {
+				m["last_used_at"] = *lastUsed
+			}
+			rows = append(rows, m)
+		}
+		return r.Err()
+	})
+	if rows == nil {
+		rows = []map[string]any{}
+	}
+	return rows, err
+}
+
+// RevokeAPIKey revokes one tenant key. Admin and owner only.
+func (s *Service) RevokeAPIKey(ctx context.Context, id string) error {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return err
+	}
+	return s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
+		ct, err := tx.Exec(ctx, `update api_keys set revoked_at = now() where id = $1 and tenant_id = $2 and revoked_at is null`, id, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if ct.RowsAffected() == 0 {
+			return httpx.BadRequest("key not found")
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "api_key.revoke", "api_key", id, nil, nil)
+	})
+}
+
+// MFAStatus reports whether TOTP is enabled for the caller.
+func (s *Service) MFAStatus(ctx context.Context) (bool, error) {
+	userID := httpx.UserID(ctx)
+	var enabled bool
+	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select totp_enabled from users where id = $1`, userID).Scan(&enabled)
+	})
+	return enabled, err
+}
+
+// MeProfile returns the caller's email and display name for Account settings.
+func (s *Service) MeProfile(ctx context.Context) (map[string]any, error) {
+	userID := httpx.UserID(ctx)
+	var email, name string
+	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select coalesce(email,''), coalesce(name,'') from users where id = $1`, userID).Scan(&email, &name)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"user_id": userID, "email": email, "name": name, "tenant_id": httpx.TenantID(ctx), "role": httpx.Role(ctx)}, nil
+}
+
 // ForgotPassword queues a reset email via the outbox (no account leak).
 func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	email = strings.ToLower(strings.TrimSpace(email))

@@ -23,7 +23,7 @@ export default function Home() {
         ? await api.login(email, password)
         : await api.signup(company, email, password, name);
       saveSession(out);
-      router.push("/dashboard");
+      router.push(localStorage.getItem("flow_open_chat") === "0" ? "/dashboard" : "/chat");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Request failed");
     } finally {

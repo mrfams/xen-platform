@@ -1,50 +1,79 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "../../../lib/api";
 import { ActionCard } from "../../../lib/ui";
-import { IconPlus, IconSearch, IconSend, IconStop } from "../../../lib/icons";
-
-const STARTERS = [
-  "Run payroll for January 2024",
-  "Who is missing bank details?",
-  "Show open bills and who to pay",
-  "What is waiting for my approval?",
-];
+import { IconBot, IconCheck, IconPlus, IconSend, IconSpark, IconStop } from "../../../lib/icons";
 
 export default function Chat() {
+  return (
+    <Suspense fallback={<div className="chat-shell"><div className="chat-empty-note">Loading chat…</div></div>}>
+      <ChatInner />
+    </Suspense>
+  );
+}
+
+function ChatInner() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const urlChat = params.get("c") ?? "";
+  const urlDraft = params.get("draft") ?? "";
   const [convs, setConvs] = useState<any[]>([]);
-  const [active, setActive] = useState("");
+  const [active, setActive] = useState(urlChat);
   const [messages, setMessages] = useState<any[]>([]);
-  const [text, setText] = useState("");
+  const [pending, setPending] = useState<any[]>([]);
+  const [text, setText] = useState(urlDraft);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState("");
+
   const bottom = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
   const seq = useRef(0);
 
   async function loadConversations() {
     try {
       const rows: any[] = await api.conversations();
       setConvs(rows);
-      if (!active && rows.length) setActive(rows[0].id);
+      if (!urlChat && !active && rows.length) {
+        const stored = localStorage.getItem("flow_active_chat");
+        const first = rows.find((r) => r.id === stored) ?? rows[0];
+        setActive(first.id);
+      }
       setError("");
     } catch (e: any) { setError(e?.message ?? "load failed"); }
   }
   useEffect(() => { loadConversations(); }, []);
+  useEffect(() => { setActive(urlChat); }, [urlChat]);
+  useEffect(() => { if (urlDraft) setText(urlDraft); }, [urlDraft]);
+
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const d = (e as CustomEvent).detail ?? {};
+      if (d.id) { setActive(d.id); if (d.draft) setText(d.draft); }
+    };
+    window.addEventListener("flow-open-chat", onOpen);
+    return () => window.removeEventListener("flow-open-chat", onOpen);
+  }, []);
+
   useEffect(() => {
     if (!active) return;
+    localStorage.setItem("flow_active_chat", active);
     api.messages(active).then(setMessages).catch((e: any) => setError(e?.message ?? "load failed"));
+    api.pendingActions().then(setPending).catch(() => {});
   }, [active]);
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
+  useEffect(() => { if (messages.length > 0) bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy, pending]);
+  useEffect(() => { taRef.current?.focus(); }, []);
 
   async function newChat() {
     setBusy(true); setError("");
     try {
       const c: any = await api.createConversation("New conversation");
-      setConvs((prev) => [c, ...prev]); setActive(c.id); setMessages([]);
+      setConvs((prev) => [c, ...prev]);
+      setMessages([]);
+      router.push(`/chat?c=${c.id}`);
     } catch (e: any) { setError(e?.message ?? "failed"); }
     finally { setBusy(false); }
   }
@@ -55,19 +84,35 @@ export default function Chat() {
     setMsg("Stopped waiting here. If a late reply arrives, reopen this chat to read it.");
   }
 
-  async function send(e: any) {
-    e.preventDefault();
-    if (!text.trim() || busy || !active) return;
-    const my = ++seq.current;
-    setBusy(true); setError(""); setMsg("");
+  async function send(e?: any) {
+    e?.preventDefault();
+    if (!text.trim() || busy) return;
     const body = text.trim();
-    setText("");
+    if (!active) {
+      setBusy(true);
+      try {
+        const c: any = await api.createConversation(body.slice(0, 60) || "New conversation");
+        setConvs((prev) => [c, ...prev]);
+        localStorage.setItem("flow_active_chat", c.id);
+        router.push(`/chat?c=${c.id}`);
+        await deliver(c.id, body);
+      } catch (err: any) { setError(err?.message ?? "send failed"); }
+      finally { setBusy(false); }
+      return;
+    }
+    await deliver(active, body);
+  }
+
+  async function deliver(id: string, body: string) {
+    const my = ++seq.current;
+    setBusy(true); setError(""); setMsg(""); setText("");
     setMessages((prev) => [...prev, { role: "user", body }]);
     try {
-      const out: any = await api.sendMessage(active, body);
+      const out: any = await api.sendMessage(id, body);
       const reply = out?.message ?? out;
       setMessages((prev) => [...prev, reply]);
-      if (out?.actions?.length) setMsg(`${out.actions.length} draft(s) prepared. Approve them below or in Approvals.`);
+      if (out?.actions?.length) setMsg(`${out.actions.length} draft(s) prepared. Approve below.`);
+      api.pendingActions().then(setPending).catch(() => {});
     } catch (err: any) {
       if (my === seq.current) setError(err?.message ?? "send failed");
     } finally {
@@ -79,97 +124,94 @@ export default function Chat() {
     try {
       await api.decideAction(id, approve);
       setMsg(approve ? "Approved and done." : "Rejected. Nothing changed.");
+      setPending((prev) => prev.filter((a) => (a.action_id || a.id) !== id));
       if (active) api.messages(active).then(setMessages).catch(() => {});
     } catch (e: any) { setError(e?.message ?? "failed"); }
   }
 
-  const shown = convs.filter((c) => String(c.title || "").toLowerCase().includes(filter.trim().toLowerCase()));
+  function onComposerKey(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
+  }
+
+  const empty = messages.length === 0 && !busy;
+  const title = active ? (convs.find((c) => c.id === active)?.title || "") : "";
 
   return (
-    <div>
-      <h1 style={{ marginTop: 0 }}>Chat</h1>
-      <p className="muted" style={{ maxWidth: 760 }}>
-        Ask the agent to prepare work. It drafts first. You approve money moves here or in{" "}
-        <Link href="/approvals">Approvals</Link>. Tell it how your company works, in normal words.
-        For example: “Bonuses always need manager sign-off first.” It learns, checks today’s work, and answers from memory and your documents.
-      </p>
-      {error && <div className="error">{error}</div>}
-      {msg && <div className="ok" style={{ margin: "10px 0" }}>{msg}</div>}
+    <div className="chat-shell">
+      <header className="chat-topbar">
+        <span className="chat-topbar-title">{title || "New chat"}</span>
+        <span style={{ flex: 1 }} />
+        <Link className="ghost btn-sm" href="/today">Today</Link>
+        <button className="icon-btn" onClick={newChat} disabled={busy} title="New chat" aria-label="New chat"><IconPlus /></button>
+      </header>
 
-      <div className="chat-layout">
-        <section className="card chat-list">
-          <button className="primary" disabled={busy} onClick={newChat} style={{ width: "100%" }}>
-            <span className="row" style={{ justifyContent: "center", gap: 7 }}><IconPlus /> New chat</span>
-          </button>
-          <div className="row" style={{ marginTop: 10 }}>
-            <span style={{ color: "var(--faint)", display: "flex" }}><IconSearch /></span>
-            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search chats" aria-label="Search chats" style={{ border: 0, padding: "6px 2px", boxShadow: "none" }} />
-          </div>
-          <div className="chat-list-body" style={{ marginTop: 8 }}>
-            {shown.length === 0 ? <p className="muted" style={{ padding: "4px 8px" }}>No chats yet.</p> : shown.map((c) => (
-              <button key={c.id} className={`chat-row${c.id === active ? " active" : ""}`} onClick={() => setActive(c.id)} title={c.title}>{c.title}</button>
-            ))}
-          </div>
-        </section>
-
-        <section className="card chat-pane">
-          <div className="transcript">
-            <div className="transcript-inner">
-              {messages.length === 0 && !busy && (
-                <div className="empty">
-                  <p style={{ margin: "0 0 6px", fontWeight: 600, color: "var(--text)" }}>Start a conversation</p>
-                  <p style={{ margin: 0 }}>Ask for work, or teach the agent a rule in normal words. Pick a starter below, or type your own.</p>
-                </div>
-              )}
-              {messages.map((m, i) => (
-                m.role === "user" ? (
-                  <div key={m.id ?? i} className="msg-user"><div className="bubble">{m.body}</div></div>
-                ) : (
-                  <div key={m.id ?? i} className="msg-agent">
-                    <div className="agent-head"><span className="agent-ava">F</span> Flow agent</div>
-                    {m.body && <div className="agent-body">{m.body}</div>}
-                    {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
-                      <div style={{ display: "grid", gap: 8 }}>
-                        {m.tool_calls.map((t: any, j: number) => (
-                          <ActionCard key={j} a={t} onDecide={decide} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )
-              ))}
-              {busy && (
-                <div className="working"><span className="spinner" /> Agent is working. Reading your company data and drafting the reply…</div>
-              )}
-              <div ref={bottom} />
+      <div className="transcript chat-scroll">
+        <div className="transcript-inner">
+          {empty && (
+            <div className="chat-welcome">
+              <span className="welcome-mark"><IconSpark /></span>
+              <h1 className="welcome-title">What should Flow do?</h1>
+              <p className="muted welcome-sub">Ask for work, or teach the agent a rule in normal words — “Bonuses always need manager sign-off first.” It drafts first. You approve money moves here.</p>
             </div>
-          </div>
-
-          <div className="composer-wrap">
-            {messages.length === 0 && !busy && (
-              <div className="starters">
-                {STARTERS.map((s) => (
-                  <button key={s} type="button" className="starter" onClick={() => setText(s)}>{s}</button>
-                ))}
+          )}
+          {messages.map((m, i) => (
+            m.role === "user" ? (
+              <div key={m.id ?? i} className="msg-user"><div className="bubble">{m.body}</div></div>
+            ) : (
+              <div key={m.id ?? i} className="msg-agent">
+                <div className="agent-head"><span className="agent-ava"><IconBot width={13} height={13} /></span> <span>Flow agent</span></div>
+                {m.body && <div className="agent-body">{m.body}</div>}
+                {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {m.tool_calls.map((t: any, j: number) => (
+                      <ActionCard key={j} a={t} onDecide={decide} />
+                    ))}
+                  </div>
+                )}
               </div>
+            )
+          ))}
+          {busy && (
+            <div className="working"><span className="spinner" /> Agent is working. Reading your company data and drafting the reply…</div>
+          )}
+          <div ref={bottom} />
+        </div>
+      </div>
+
+      <div className="chat-dock">
+        <div className="dock-inner">
+          {pending.length > 0 && (
+            <div className="approval-dock">
+              <div className="approval-dock-head">
+                <span className="row" style={{ gap: 7 }}><IconCheck width={15} height={15} /> {pending.length} waiting for you</span>
+                <Link href="/approvals" className="muted" style={{ fontSize: 12.5 }}>Open Approvals</Link>
+              </div>
+              {pending.slice(0, 3).map((a: any) => (
+                <ActionCard key={a.action_id || a.id} a={a} onDecide={decide} />
+              ))}
+              {pending.length > 3 && <p className="muted" style={{ margin: 0, fontSize: 13 }}>And {pending.length - 3} more in Approvals.</p>}
+            </div>
+          )}
+          {error && <div className="composer-error">{error} <span className="muted">Your chats and drafts are safe. Try again, or open the page from the sidebar.</span></div>}
+          {msg && <div className="ok" style={{ margin: "0 0 8px" }}>{msg}</div>}
+          <form className="composer" onSubmit={send}>
+            <textarea
+              ref={taRef}
+              rows={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onComposerKey}
+              placeholder="Message the Flow agent…"
+              aria-label="Message"
+            />
+            {busy ? (
+              <button type="button" className="send-btn stop" onClick={stop} title="Stop waiting" aria-label="Stop"><IconStop /></button>
+            ) : (
+              <button type="submit" className="send-btn" disabled={!text.trim()} title="Send" aria-label="Send"><IconSend /></button>
             )}
-            <form className="composer" onSubmit={send}>
-              <input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={active ? "Message Flow agent…  (Enter to send)" : "Start a new chat first"}
-                aria-label="Message"
-                disabled={!active}
-              />
-              {busy ? (
-                <button type="button" className="send-btn stop" onClick={stop} title="Stop waiting" aria-label="Stop"><IconStop /></button>
-              ) : (
-                <button type="submit" className="send-btn" disabled={!text.trim() || !active} title="Send" aria-label="Send"><IconSend /></button>
-              )}
-            </form>
-            <p className="muted" style={{ fontSize: 12, margin: "8px 2px 0" }}>The agent drafts first. Nothing moves money until you approve.</p>
-          </div>
-        </section>
+          </form>
+          <p className="muted dock-note">Flow drafts first. Nothing moves money until you approve.</p>
+        </div>
       </div>
     </div>
   );
