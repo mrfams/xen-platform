@@ -97,6 +97,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [renamingId, setRenamingId] = useState("");
   const [renameText, setRenameText] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [chatErr, setChatErr] = useState("");
   const chatMenuRef = useRef<HTMLDivElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -134,16 +135,20 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }
 
   async function doDelete(id: string) {
-    setConfirmDeleteId("");
+    setDeleting(true);
     try {
       await api.deleteConversation(id);
+      setConfirmDeleteId("");
+      setChatMenuId("");
       setConvs((prev) => prev.filter((c) => c.id !== id));
+      try { localStorage.removeItem(`flow_draft:${id}`); } catch {}
       if (id === activeChat || localStorage.getItem("flow_active_chat") === id) {
         localStorage.removeItem("flow_active_chat");
         setActiveChat("");
         if (pathname === "/chat") { router.push("/chat"); openChatEvent(""); }
       }
-    } catch (e: any) { setChatErr(e?.message ?? "Delete failed"); }
+    } catch (e: any) { setConfirmDeleteId(""); setChatMenuId(""); setChatErr(e?.message ?? "Delete failed"); }
+    finally { setDeleting(false); }
   }
 
   function openChatMenu(id: string, e: React.MouseEvent) {
@@ -369,7 +374,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </div>
 
       
-      {chatMenuId && chatMenuPos && (
+      {chatMenuId && chatMenuPos && confirmDeleteId !== chatMenuId && (
         <div
           ref={chatMenuRef}
           className="pop-menu chat-item-menu"
@@ -377,25 +382,36 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           aria-label="Chat options"
           style={{ left: chatMenuPos.x, top: chatMenuPos.y, position: "fixed" }}
         >
-          {confirmDeleteId === chatMenuId ? (
-            <>
-              <p className="pop-head">Delete this chat?</p>
-              <button className="pop-option danger" onClick={() => void doDelete(chatMenuId)}>Delete chat</button>
-              <button className="pop-option" onClick={() => setConfirmDeleteId("")}>Cancel</button>
-            </>
-          ) : (
-            <>
-              <button className="pop-option" onClick={() => {
-                const c = convs.find((x: any) => x.id === chatMenuId);
-                setRenameText(c?.title || "");
-                setRenamingId(chatMenuId);
-                setChatMenuId("");
-              }}><IconPencil /> Rename</button>
-              <button className="pop-option danger" onClick={() => setConfirmDeleteId(chatMenuId)}><IconTrash /> Delete</button>
-            </>
-          )}
+          <button className="pop-option" onClick={() => {
+            const c = convs.find((x: any) => x.id === chatMenuId);
+            setRenameText(c?.title || "");
+            setRenamingId(chatMenuId);
+            setChatMenuId("");
+          }}><IconPencil /> Rename</button>
+          <button className="pop-option danger" onClick={() => setConfirmDeleteId(chatMenuId)}><IconTrash /> Delete</button>
         </div>
       )}
+
+      {confirmDeleteId && (() => {
+        const c = convs.find((x: any) => x.id === confirmDeleteId);
+        const title = c?.title || "New conversation";
+        return (
+          <div className="modal-overlay" onClick={() => { if (!deleting) setConfirmDeleteId(""); }}>
+            <div className="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-chat-title" aria-describedby="delete-chat-desc" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-icon danger"><IconTrash width={20} height={20} /></div>
+              <h2 id="delete-chat-title">Delete this chat?</h2>
+              <p id="delete-chat-desc" className="modal-text">
+                {`“${title}” and all its messages will be deleted. This cannot be undone.`}
+              </p>
+              <p className="muted modal-note">Drafts this chat made stay in Approvals until you decide on them there.</p>
+              <div className="modal-actions">
+                <button type="button" className="ghost" onClick={() => setConfirmDeleteId("")} disabled={deleting}>Cancel</button>
+                <button type="button" className="danger" onClick={() => void doDelete(confirmDeleteId)} disabled={deleting}>{deleting ? "Deleting…" : "Delete chat"}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {paletteOpen && (
         <SearchPalette
