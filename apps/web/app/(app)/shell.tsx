@@ -7,8 +7,9 @@ import { api, clearSession, token } from "../../lib/api";
 import { useTheme, type ThemeMode } from "../../lib/theme";
 import {
   IconBooks, IconBot, IconChart, IconCheck, IconChevron, IconCopy, IconGear,
-  IconGrid, IconHome, IconLogout, IconMenu, IconPanel, IconPay, IconPlus,
-  IconSearch, IconSliders, IconUser, IconUsers, IconX,
+  IconGrid, IconHome, IconLogout, IconMenu, IconPanel, IconPay, IconPencil,
+  IconPlus, IconSearch, IconSliders, IconTrash, IconUser, IconUsers, IconX,
+  IconDots,
 } from "../../lib/icons";
 
 type Dest = { href: string; label: string; icon: React.ReactNode; blurb: string; badgeKey?: string };
@@ -32,7 +33,6 @@ const DESTS: Dest[] = [
 const CHAT_STARTERS = [
   { label: "Run payroll", prompt: "Run payroll for January 2024" },
   { label: "Check today's findings", prompt: "What needs my attention today?" },
-  { label: "Waiting approvals", prompt: "What is waiting for my approval?" },
   { label: "Open bills", prompt: "Show open bills and who to pay" },
 ];
 
@@ -92,6 +92,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [chatMenuId, setChatMenuId] = useState("");
+  const [chatMenuPos, setChatMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [renamingId, setRenamingId] = useState("");
+  const [renameText, setRenameText] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [chatErr, setChatErr] = useState("");
+  const chatMenuRef = useRef<HTMLDivElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
   const sideRef = useRef<HTMLElement>(null);
   const userWrapRef = useRef<HTMLDivElement>(null);
   const newChatRef = useRef<HTMLDivElement>(null);
@@ -110,7 +118,44 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("flow-open-chat", onOpen);
   }, []);
 
-  useEffect(() => { setMobileOpen(false); setUserMenuOpen(false); setNewMenuOpen(false); setBrowseOpen(false); }, [pathname]);
+  useEffect(() => { setMobileOpen(false); setUserMenuOpen(false); setNewMenuOpen(false); setBrowseOpen(false); setChatMenuId(""); setConfirmDeleteId(""); setChatErr(""); }, [pathname]);
+
+  useEffect(() => { if (renamingId) { renameInputRef.current?.focus(); renameInputRef.current?.select(); } }, [renamingId]);
+
+  async function doRename(id: string) {
+    const title = renameText.trim();
+    setRenamingId("");
+    if (!title) return;
+    try {
+      const out = await api.renameConversation(id, title);
+      setConvs((prev) => prev.map((c) => (c.id === id ? { ...c, title: out.title ?? title } : c)));
+      window.dispatchEvent(new CustomEvent("flow-chat-renamed", { detail: { id, title: out.title ?? title } }));
+    } catch (e: any) { setChatErr(e?.message ?? "Rename failed"); }
+  }
+
+  async function doDelete(id: string) {
+    setConfirmDeleteId("");
+    try {
+      await api.deleteConversation(id);
+      setConvs((prev) => prev.filter((c) => c.id !== id));
+      if (id === activeChat || localStorage.getItem("flow_active_chat") === id) {
+        localStorage.removeItem("flow_active_chat");
+        setActiveChat("");
+        if (pathname === "/chat") { router.push("/chat"); openChatEvent(""); }
+      }
+    } catch (e: any) { setChatErr(e?.message ?? "Delete failed"); }
+  }
+
+  function openChatMenu(id: string, e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = Math.max(8, Math.min(r.right - 176, window.innerWidth - 184));
+    const y = Math.min(r.bottom + 4, window.innerHeight - 150);
+    setChatMenuPos({ x, y });
+    setChatMenuId(id);
+    setChatErr("");
+  }
 
   useEffect(() => {
     if (!token()) { router.replace("/"); return; }
@@ -126,22 +171,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((o) => !o); }
-      if (e.key === "Escape") { setPaletteOpen(false); setUserMenuOpen(false); setNewMenuOpen(false); setBrowseOpen(false); }
+      if (e.key === "Escape") { setPaletteOpen(false); setUserMenuOpen(false); setNewMenuOpen(false); setBrowseOpen(false); setChatMenuId(""); setConfirmDeleteId(""); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
-    if (!userMenuOpen && !newMenuOpen) return;
+    if (!userMenuOpen && !newMenuOpen && !chatMenuId) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (userMenuOpen && !(userWrapRef.current && userWrapRef.current.contains(t))) setUserMenuOpen(false);
       if (newMenuOpen && newChatRef.current && !newChatRef.current.contains(t)) setNewMenuOpen(false);
+      if (chatMenuId && !(chatMenuRef.current && chatMenuRef.current.contains(t))) { setChatMenuId(""); setConfirmDeleteId(""); }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [userMenuOpen, newMenuOpen]);
+  }, [userMenuOpen, newMenuOpen, chatMenuId]);
 
   function toggleCollapse() {
     setCollapsed((c) => { localStorage.setItem("flow_side_collapsed", c ? "0" : "1"); return !c; });
@@ -236,31 +282,52 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
         <div className="side-list">
           <div className="list-label">Recent chats</div>
+          {chatErr && <p className="muted" role="alert" style={{ padding: "2px 11px", fontSize: 12.5 }}>{chatErr}</p>}
           {convs.length === 0 ? (
             <p className="muted" style={{ padding: "2px 11px", fontSize: 13 }}>No chats yet. Start one above.</p>
           ) : convs.map((c) => {
             const active = isChat && c.id === activeChat;
+            const renaming = renamingId === c.id;
             return (
               <div key={c.id} className={`session-row${active ? " active" : ""}`}>
-                <Link
-                  href={`/chat?c=${c.id}`}
-                  className="session"
-                  title={c.title || "New conversation"}
-                  onClick={() => { localStorage.setItem("flow_active_chat", c.id); setActiveChat(c.id); openChatEvent(c.id); setMobileOpen(false); }}
-                >
-                  <span className="tl">{c.title || "New conversation"}</span>
-                  <span className="row-when">{fmtWhen(c.updated_at || c.created_at)}</span>
-                </Link>
-                <span className="session-menu">
-                  <button
-                    className="icon-btn session-menu-btn"
-                    title="Copy link"
-                    aria-label="Copy link"
-                    onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/chat?c=${c.id}`); }}
+                {renaming ? (
+                  <input
+                    ref={renameInputRef}
+                    className="session-rename-input"
+                    value={renameText}
+                    onChange={(e) => setRenameText(e.target.value)}
+                    onBlur={() => void doRename(c.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); void doRename(c.id); }
+                      if (e.key === "Escape") { e.preventDefault(); setRenamingId(""); }
+                    }}
+                    aria-label="Rename chat"
+                  />
+                ) : (
+                  <Link
+                    href={`/chat?c=${c.id}`}
+                    className="session"
+                    title={c.title || "New conversation"}
+                    onClick={() => { localStorage.setItem("flow_active_chat", c.id); setActiveChat(c.id); openChatEvent(c.id); setMobileOpen(false); }}
                   >
-                    <IconCopy />
-                  </button>
-                </span>
+                    <span className="tl">{c.title || "New conversation"}</span>
+                    <span className="row-when">{fmtWhen(c.updated_at || c.created_at)}</span>
+                  </Link>
+                )}
+                {!renaming && (
+                  <span className="session-menu">
+                    <button
+                      className="icon-btn session-menu-btn"
+                      title="Chat options"
+                      aria-label="Chat options"
+                      aria-haspopup="menu"
+                      aria-expanded={chatMenuId === c.id}
+                      onClick={(e) => openChatMenu(c.id, e)}
+                    >
+                      <IconDots />
+                    </button>
+                  </span>
+                )}
               </div>
             );
           })}
@@ -300,6 +367,35 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <button className="icon-btn mobile-menu-btn" onClick={() => setMobileOpen(true)} title="Menu" aria-label="Menu"><IconMenu /></button>
         {isChat ? <main className="chat-main">{children}</main> : <main className="main"><div className="pane-inner">{children}</div></main>}
       </div>
+
+      
+      {chatMenuId && chatMenuPos && (
+        <div
+          ref={chatMenuRef}
+          className="pop-menu chat-item-menu"
+          role="menu"
+          aria-label="Chat options"
+          style={{ left: chatMenuPos.x, top: chatMenuPos.y, position: "fixed" }}
+        >
+          {confirmDeleteId === chatMenuId ? (
+            <>
+              <p className="pop-head">Delete this chat?</p>
+              <button className="pop-option danger" onClick={() => void doDelete(chatMenuId)}>Delete chat</button>
+              <button className="pop-option" onClick={() => setConfirmDeleteId("")}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <button className="pop-option" onClick={() => {
+                const c = convs.find((x: any) => x.id === chatMenuId);
+                setRenameText(c?.title || "");
+                setRenamingId(chatMenuId);
+                setChatMenuId("");
+              }}><IconPencil /> Rename</button>
+              <button className="pop-option danger" onClick={() => setConfirmDeleteId(chatMenuId)}><IconTrash /> Delete</button>
+            </>
+          )}
+        </div>
+      )}
 
       {paletteOpen && (
         <SearchPalette

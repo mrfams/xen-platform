@@ -67,10 +67,19 @@ export const IconLogout = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" /><path d="m16 17 5-5-5-5M21 12H9" /></svg>
 );
 export const IconSend = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p} strokeWidth={2}><path d="M4 12h13M13 5l7 7-7 7" /></svg>
+  <svg {...base} {...p} strokeWidth={2}><path d="M12 19V5M5 12l7-7 7 7" /></svg>
 );
 export const IconStop = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base} {...p} fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+  <svg {...base} {...p} fill="currentColor" stroke="none"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" /></svg>
+);
+export const IconDots = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p} fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+);
+export const IconPencil = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /><path d="m14.5 5.5 3 3" /></svg>
+);
+export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M4 6.5h16M9 6V4h6v2M6.5 6.5l1 13h9l1-13M10 10v6M14 10v6" /></svg>
 );
 export const IconAlert = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>

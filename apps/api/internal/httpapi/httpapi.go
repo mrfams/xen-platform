@@ -3146,6 +3146,25 @@ func (s *Server) agent(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("PATCH /v1/agents/conversations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Title string `json:"title"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		out, err := s.Agents.RenameConversation(r.Context(), r.PathValue("id"), in.Title)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("DELETE /v1/agents/conversations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Agents.DeleteConversation(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"status": "deleted"})
+	})
 	mux.HandleFunc("GET /v1/agents/conversations/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Agents.ListMessages(r.Context(), r.PathValue("id"), 200)
 		if err != nil {

@@ -80,6 +80,58 @@ func (s *Service) ListConversations(ctx context.Context, limit int) ([]Conversat
 	return out, err
 }
 
+// RenameConversation sets the title of one of the current user's chats.
+func (s *Service) RenameConversation(ctx context.Context, convID, title string) (Conversation, error) {
+	title = strings.TrimSpace(title)
+	if convID == "" || title == "" {
+		return Conversation{}, httpx.BadRequest("conversation_id and title required")
+	}
+	if len(title) > 200 {
+		return Conversation{}, httpx.BadRequest("title too long")
+	}
+	tenantID := httpx.TenantID(ctx)
+	var out Conversation
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		ct, qerr := tx.Exec(ctx, `
+			update agent_conversations set title=$3, updated_at=now()
+			where id=$1 and tenant_id=$2 and user_id=nullif($4,'')::uuid`,
+			convID, tenantID, title, httpx.UserID(ctx))
+		if qerr != nil {
+			return qerr
+		}
+		if ct.RowsAffected() == 0 {
+			return httpx.NotFound("conversation not found")
+		}
+		out = Conversation{ID: convID, Title: title}
+		return audit.Write(ctx, tx, tenantID, "agent.conversation.rename", "agent_conversation", convID, nil, map[string]any{"title": title})
+	})
+	return out, err
+}
+
+// DeleteConversation removes one of the current user's chats. Its
+// messages go with it (on delete cascade). Drafts the agent proposed
+// from this chat stay in the Approvals queue on purpose: they are
+// separate records and the user may still need them.
+func (s *Service) DeleteConversation(ctx context.Context, convID string) error {
+	if convID == "" {
+		return httpx.BadRequest("conversation_id required")
+	}
+	tenantID := httpx.TenantID(ctx)
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		ct, qerr := tx.Exec(ctx, `
+			delete from agent_conversations
+			where id=$1 and tenant_id=$2 and user_id=nullif($3,'')::uuid`,
+			convID, tenantID, httpx.UserID(ctx))
+		if qerr != nil {
+			return qerr
+		}
+		if ct.RowsAffected() == 0 {
+			return httpx.NotFound("conversation not found")
+		}
+		return audit.Write(ctx, tx, tenantID, "agent.conversation.delete", "agent_conversation", convID, nil, nil)
+	})
+}
+
 // ListMessages returns messages in one conversation.
 func (s *Service) ListMessages(ctx context.Context, convID string, limit int) ([]Message, error) {
 	if limit <= 0 || limit > 500 {

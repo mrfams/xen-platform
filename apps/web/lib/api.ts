@@ -193,6 +193,10 @@ export const api = {
   team: (from = "", to = "") => request<any[]>(`/v1/me/team${from || to ? `?from=${from}&to=${to}` : ""}`),
   createConversation: (title?: string) =>
     request("/v1/agents/conversations", { method: "POST", body: JSON.stringify({ title: title ?? "New conversation" }) }),
+  renameConversation: (id: string, title: string) =>
+    request<any>(`/v1/agents/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+  deleteConversation: (id: string) =>
+    request(`/v1/agents/conversations/${id}`, { method: "DELETE" }),
   messages: (id: string) => request<any[]>(`/v1/agents/conversations/${id}/messages`),
   sendMessage: (id: string, text: string) =>
     request<any>(`/v1/agents/conversations/${id}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
