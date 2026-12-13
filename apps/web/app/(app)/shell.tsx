@@ -94,6 +94,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const sideRef = useRef<HTMLElement>(null);
+  const userWrapRef = useRef<HTMLDivElement>(null);
+  const newChatRef = useRef<HTMLDivElement>(null);
 
   const loadConvs = useCallback(async () => {
     try { setConvs(await api.conversations()); } catch { /* list is decoration here */ }
@@ -130,6 +132,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => {
+    if (!userMenuOpen && !newMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (userMenuOpen && !(userWrapRef.current && userWrapRef.current.contains(t))) setUserMenuOpen(false);
+      if (newMenuOpen && newChatRef.current && !newChatRef.current.contains(t)) setNewMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [userMenuOpen, newMenuOpen]);
 
   function toggleCollapse() {
     setCollapsed((c) => { localStorage.setItem("flow_side_collapsed", c ? "0" : "1"); return !c; });
@@ -193,7 +206,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className="nav-kbd">Ctrl K</span>
           </button>
         </nav>
-        <div className="new-chat-nav">
+        <div className="new-chat-nav" ref={newChatRef}>
           <button className="navrow new-chat-main" onClick={() => newChat()} disabled={busy} title="New chat">
             <IconPlus /><span className="nav-label">New chat</span>
           </button>
@@ -259,7 +272,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="side-foot">
-          <div className="user-menu-wrap">
+          <div className="user-menu-wrap" ref={userWrapRef}>
             <button className="user-pill" onClick={() => setUserMenuOpen((o) => !o)} title={tenantName || undefined} aria-haspopup="menu" aria-expanded={userMenuOpen}>
               <span className="avatar">{initials}</span>
               <span className="side-foot-text">
@@ -438,7 +451,7 @@ function BrowseOverlay({ onClose, onNavigate }: { onClose: () => void; onNavigat
           <input ref={inputRef} className="palette-input" value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="Browse screens…" aria-label="Browse screens" />
           <button className="icon-btn" onClick={onClose} aria-label="Close browse"><IconX /></button>
         </div>
-        <div className="browse-grid">
+        <div className="browse-grid" role="listbox" aria-label="Screens">
           {items.map((d, i) => (
             <button key={d.href} className={`browse-tile${sel === i ? " selected" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => onNavigate(d.href)}>
               <span className="browse-icon">{d.icon}</span>
