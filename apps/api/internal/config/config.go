@@ -17,10 +17,6 @@ type Config struct {
 	ResendAPIKey      string
 	EmailFrom         string
 	TriggerSecretKey  string
-	AnthropicAPIKey   string
-	LLMBaseURL        string
-	LLMModel          string
-	LLMTimeoutSeconds int
 }
 
 // Load reads the environment and returns a Config.
@@ -36,10 +32,6 @@ func Load() (Config, error) {
 		ResendAPIKey:      os.Getenv("RESEND_API_KEY"),
 		EmailFrom:         getenv("EMAIL_FROM", "no-reply@example.com"),
 		TriggerSecretKey:  os.Getenv("TRIGGER_SECRET_KEY"),
-		AnthropicAPIKey:   os.Getenv("ANTHROPIC_API_KEY"),
-		LLMBaseURL:        getenv("LLM_BASE_URL", "https://api.anthropic.com/v1"),
-		LLMModel:          getenv("LLM_MODEL", "claude-sonnet-4-5"),
-		LLMTimeoutSeconds: getint("LLM_TIMEOUT_SECONDS", 45),
 	}
 
 	if c.DatabaseURL == "" {
