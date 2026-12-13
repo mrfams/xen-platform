@@ -92,7 +92,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const sideRef = useRef<HTMLElement>(null);
   const userWrapRef = useRef<HTMLDivElement>(null);
   const newChatRef = useRef<HTMLDivElement>(null);
@@ -106,7 +105,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     const w = Number(localStorage.getItem("flow_side_w"));
     if (Number.isFinite(w) && w >= 200 && w <= 520) sideRef.current?.style.setProperty("--side-w", `${w}px`);
     setActiveChat(localStorage.getItem("flow_active_chat") ?? "");
-    const onOpen = (e: Event) => setActiveChat((e as CustomEvent).detail?.id ?? "");
+    const onOpen = (e: Event) => { const id = (e as CustomEvent).detail?.id ?? ""; setActiveChat(id); };
     window.addEventListener("flow-open-chat", onOpen);
     return () => window.removeEventListener("flow-open-chat", onOpen);
   }, []);
@@ -150,18 +149,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   function logout() { clearSession(); router.push("/"); }
 
-  async function newChat(draft?: string) {
-    if (busy) return;
-    setBusy(true); setNewMenuOpen(false);
-    try {
-      const c: any = await api.createConversation("New conversation");
-      setConvs((prev) => [c, ...prev]);
-      localStorage.setItem("flow_active_chat", c.id);
-      setActiveChat(c.id);
-      router.push(draft ? `/chat?c=${c.id}&draft=${encodeURIComponent(draft)}` : `/chat?c=${c.id}`);
-      openChatEvent(c.id, draft);
-    } catch { /* chat page shows the error state */ router.push("/chat"); }
-    finally { setBusy(false); }
+  function newChat(draft?: string) {
+    // Creation is deferred: no conversation is made until the first
+    // message is sent. See chat page send() with no active id.
+    setNewMenuOpen(false);
+    localStorage.removeItem("flow_active_chat");
+    setActiveChat("");
+    router.push(draft ? `/chat?draft=${encodeURIComponent(draft)}` : "/chat");
+    openChatEvent("", draft);
   }
 
   function onResizeStart(e: React.PointerEvent) {
@@ -207,7 +202,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </nav>
         <div className="new-chat-nav" ref={newChatRef}>
-          <button className="navrow new-chat-main" onClick={() => newChat()} disabled={busy} title="New chat">
+          <button className="navrow new-chat-main" onClick={() => newChat()} title="New chat">
             <IconPlus /><span className="nav-label">New chat</span>
           </button>
           <button className="navrow new-chat-more" onClick={() => setNewMenuOpen((o) => !o)} title="More chat options" aria-haspopup="menu" aria-expanded={newMenuOpen}>
