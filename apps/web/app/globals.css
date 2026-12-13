@@ -406,9 +406,11 @@ td.num, th.num { text-align: right; }
 .send-btn.stop { background: var(--bad); }
 .send-btn.stop:hover { background: var(--bad); opacity: 0.88; }
 /* chat item menu + inline rename */
-.chat-item-menu { z-index: 90; min-width: 176px; width: 176px; }
-.pop-option.danger { color: var(--bad); }
-.pop-option.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.chat-item-menu { z-index: 90; min-width: 176px; width: 176px; position: fixed; display: grid; height: auto; bottom: auto; }
+.chat-item-menu .pop-option { background: transparent; }
+.chat-item-menu .pop-option:hover { background: var(--surface-2); }
+.pop-option.danger { background: transparent; color: var(--bad); border: 0; }
+.pop-option.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .session-rename-input { width: 100%; min-height: 34px; padding: 5px 10px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 14px; outline: none; }
 .session-rename-input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
 .new-chat-menu { left: auto; right: 0; top: calc(100% + 6px); bottom: auto; }
