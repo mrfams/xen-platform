@@ -33,6 +33,15 @@ function ChatInner() {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const seq = useRef(0);
 
+  function growTa() {
+    const ta = taRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = `${Math.min(ta.scrollHeight, 180)}px`;
+    ta.style.overflowY = ta.scrollHeight > 180 ? "auto" : "hidden";
+  }
+  useEffect(() => { growTa(); }, [text]);
+
   async function loadConversations() {
     try {
       const rows: any[] = await api.conversations();
@@ -204,11 +213,14 @@ function ChatInner() {
               placeholder="Message the Flow agent…"
               aria-label="Message"
             />
-            {busy ? (
-              <button type="button" className="send-btn stop" onClick={stop} title="Stop waiting" aria-label="Stop"><IconStop /></button>
-            ) : (
-              <button type="submit" className="send-btn" disabled={!text.trim()} title="Send" aria-label="Send"><IconSend /></button>
-            )}
+            <div className="composer-bar">
+              <span className="composer-hint">Enter to send · Shift+Enter for a new line</span>
+              {busy ? (
+                <button type="button" className="send-btn stop" onClick={stop} title="Stop waiting" aria-label="Stop"><IconStop width={16} height={16} /></button>
+              ) : (
+                <button type="submit" className="send-btn" disabled={!text.trim()} title="Send" aria-label="Send"><IconSend width={18} height={18} /></button>
+              )}
+            </div>
           </form>
           <p className="muted dock-note">Flow drafts first. Nothing moves money until you approve.</p>
         </div>

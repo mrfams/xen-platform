@@ -214,7 +214,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <IconChevron />
           </button>
           {newMenuOpen && (
-            <div className="pop-menu" role="menu" style={{ bottom: "calc(100% + 6px)" }}>
+            <div className="pop-menu new-chat-menu" role="menu">
               <div className="pop-head">Start with a task</div>
               {CHAT_STARTERS.map((s) => (
                 <button key={s.label} className="pop-option" onClick={() => newChat(s.prompt)}>{s.label}</button>
