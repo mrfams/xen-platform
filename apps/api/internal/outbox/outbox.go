@@ -17,7 +17,7 @@ func Enqueue(ctx context.Context, tx pgx.Tx, tenantID, kind string, payload any,
 	_, err = tx.Exec(ctx, `
 		insert into outbox (tenant_id, kind, payload, idempotency_key)
 		values ($1, $2, $3, nullif($4,''))
-		on conflict (tenant_id, idempotency_key) do nothing`,
+		on conflict (tenant_id, idempotency_key) where idempotency_key is not null do nothing`,
 		tenantID, kind, b, idempotencyKey)
 	return err
 }

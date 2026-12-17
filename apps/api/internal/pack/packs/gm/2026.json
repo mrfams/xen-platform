@@ -1,0 +1,250 @@
+{
+  "key": "gm-2026",
+  "name": "Gambia (2026)",
+  "year": 2026,
+  "country": "GM",
+  "currency": "GMD",
+  "effective_from": "2026-01-01",
+  "effective_to": null,
+  "source": "GRA/SSHFC 2026",
+  "status": "published",
+  "tax_year_start": {
+    "start_month": 1,
+    "start_day": 1
+  },
+  "accounts": [
+    {
+      "code": "1010",
+      "name": "Checking",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "1100",
+      "name": "Accounts Receivable",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "2010",
+      "name": "Accounts Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "2100",
+      "name": "Payroll Tax Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "2110",
+      "name": "Wages Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "3010",
+      "name": "Owner Capital",
+      "type": "equity",
+      "normal": "credit"
+    },
+    {
+      "code": "4010",
+      "name": "Revenue",
+      "type": "income",
+      "normal": "credit"
+    },
+    {
+      "code": "5010",
+      "name": "Wages Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5020",
+      "name": "Payroll Tax Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5030",
+      "name": "Office Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "1510",
+      "name": "Fixed Assets",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "1520",
+      "name": "Accumulated Depreciation",
+      "type": "asset",
+      "normal": "credit"
+    },
+    {
+      "code": "2105",
+      "name": "VAT Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "4090",
+      "name": "FX Gain",
+      "type": "income",
+      "normal": "credit"
+    },
+    {
+      "code": "5040",
+      "name": "Depreciation Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5050",
+      "name": "FX Loss",
+      "type": "expense",
+      "normal": "debit"
+    }
+  ],
+  "pay_elements": [
+    {
+      "code": "base_pay",
+      "name": "Basic Salary",
+      "kind": "earning"
+    },
+    {
+      "code": "overtime",
+      "name": "Overtime Pay",
+      "kind": "earning"
+    },
+    {
+      "code": "bonus",
+      "name": "Bonus",
+      "kind": "earning"
+    },
+    {
+      "code": "paye",
+      "name": "PAYE (GRA)",
+      "kind": "deduction"
+    },
+    {
+      "code": "employee_npf",
+      "name": "NPF (employee 5%)",
+      "kind": "deduction"
+    },
+    {
+      "code": "employer_npf",
+      "name": "NPF (employer 10%)",
+      "kind": "employer_cost"
+    }
+  ],
+  "lines": [
+    {
+      "code": "gm_paye",
+      "name": "PAYE (GRA)",
+      "module": "income_tax",
+      "expression": "if(gross_cents<=300000,0,if(gross_cents<=383300,(gross_cents-300000)*0.05,if(gross_cents<=466700,4165+(gross_cents-383300)*0.10,if(gross_cents<=550000,12485+(gross_cents-466700)*0.15,if(gross_cents<=633300,24935+(gross_cents-550000)*0.20,41595+(gross_cents-633300)*0.25)))))",
+      "side": "worker",
+      "base": "taxable",
+      "order": 1,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 300000
+          },
+          "expected": 0
+        },
+        {
+          "input": {
+            "gross_cents": 383300
+          },
+          "expected": 4165
+        },
+        {
+          "input": {
+            "gross_cents": 500000
+          },
+          "expected": 17480
+        },
+        {
+          "input": {
+            "gross_cents": 1000000
+          },
+          "expected": 133270
+        }
+      ]
+    },
+    {
+      "code": "gm_employee_npf",
+      "name": "NPF (employee 5%)",
+      "module": "npf",
+      "expression": "gross_cents*0.05",
+      "side": "worker",
+      "base": "taxable",
+      "order": 2,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "fica",
+      "exempt_flag": "fica_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 500000
+          },
+          "expected": 25000
+        },
+        {
+          "input": {
+            "gross_cents": 333333
+          },
+          "expected": 16667
+        }
+      ],
+      "mirror_employer": true
+    },
+    {
+      "code": "gm_employer_npf",
+      "name": "NPF (employer 10%)",
+      "module": "npf",
+      "expression": "gross_cents*0.10",
+      "side": "employer",
+      "base": "taxable",
+      "order": 3,
+      "cumulative": false,
+      "account_code": "5020",
+      "tax_group": "resident",
+      "slot": "futa",
+      "exempt_flag": "futa_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 500000
+          },
+          "expected": 50000
+        },
+        {
+          "input": {
+            "gross_cents": 333333
+          },
+          "expected": 33333
+        }
+      ]
+    }
+  ],
+  "journal_mapping": {
+    "wages_expense": "5010",
+    "employer_tax_expense": "5020",
+    "wages_payable": "2110",
+    "payroll_tax_payable": "2100"
+  }
+}

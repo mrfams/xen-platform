@@ -1,0 +1,304 @@
+{
+  "key": "us-2024",
+  "name": "United States (2024)",
+  "year": 2024,
+  "country": "US",
+  "currency": "USD",
+  "effective_from": "2024-01-01",
+  "effective_to": null,
+  "source": "IRS 2024. DRAFT: state income tax line is zero (state rules vary; set per-state rules in Flex); SUTA excluded (state-specific wage bases 7,000-67,000 and rates; FUTA 0.6% on first $7,000 modelled) - accountant sign-off open",
+  "status": "draft",
+  "tax_year_start": {
+    "start_month": 1,
+    "start_day": 1
+  },
+  "supplemental_bps": 2200,
+  "accounts": [
+    {
+      "code": "1010",
+      "name": "Checking",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "1100",
+      "name": "Accounts Receivable",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "2010",
+      "name": "Accounts Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "2100",
+      "name": "Payroll Tax Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "2110",
+      "name": "Wages Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "3010",
+      "name": "Owner Capital",
+      "type": "equity",
+      "normal": "credit"
+    },
+    {
+      "code": "4010",
+      "name": "Service Revenue",
+      "type": "income",
+      "normal": "credit"
+    },
+    {
+      "code": "5010",
+      "name": "Wages Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5020",
+      "name": "Payroll Tax Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5030",
+      "name": "Office Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "1510",
+      "name": "Fixed Assets",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "1520",
+      "name": "Accumulated Depreciation",
+      "type": "asset",
+      "normal": "credit"
+    },
+    {
+      "code": "2105",
+      "name": "Sales Tax Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "4090",
+      "name": "FX Gain",
+      "type": "income",
+      "normal": "credit"
+    },
+    {
+      "code": "5040",
+      "name": "Depreciation Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5050",
+      "name": "FX Loss",
+      "type": "expense",
+      "normal": "debit"
+    }
+  ],
+  "pay_elements": [
+    {
+      "code": "base_pay",
+      "name": "Base Pay",
+      "kind": "earning"
+    },
+    {
+      "code": "overtime",
+      "name": "Overtime Pay",
+      "kind": "earning"
+    },
+    {
+      "code": "bonus",
+      "name": "Bonus",
+      "kind": "earning"
+    },
+    {
+      "code": "federal_tax",
+      "name": "Federal Income Tax",
+      "kind": "deduction"
+    },
+    {
+      "code": "state_tax",
+      "name": "State Income Tax",
+      "kind": "deduction"
+    },
+    {
+      "code": "social_security",
+      "name": "Social Security",
+      "kind": "deduction"
+    },
+    {
+      "code": "medicare",
+      "name": "Medicare",
+      "kind": "deduction"
+    },
+    {
+      "code": "futa",
+      "name": "FUTA (employer)",
+      "kind": "employer_cost"
+    },
+    {
+      "code": "fica_employer",
+      "name": "FICA (employer)",
+      "kind": "employer_cost"
+    }
+  ],
+  "lines": [
+    {
+      "code": "us_federal_tax",
+      "name": "Federal Income Tax",
+      "module": "federal_income_tax",
+      "expression": "if(max(annual_gross_cents-1460000,0)<=1160000,max(annual_gross_cents-1460000,0)*0.1,if(max(annual_gross_cents-1460000,0)<=4715000,116000+(max(annual_gross_cents-1460000,0)-1160000)*0.12,if(max(annual_gross_cents-1460000,0)<=10052500,542600+(max(annual_gross_cents-1460000,0)-4715000)*0.22,if(max(annual_gross_cents-1460000,0)<=19195000,1716850+(max(annual_gross_cents-1460000,0)-10052500)*0.24,if(max(annual_gross_cents-1460000,0)<=24372500,3911050+(max(annual_gross_cents-1460000,0)-19195000)*0.32,if(max(annual_gross_cents-1460000,0)<=38390000,5567850+(max(annual_gross_cents-1460000,0)-24372500)*0.35,10473975+(max(annual_gross_cents-1460000,0)-38390000)*0.37))))))/max(pay_periods,1)",
+      "side": "worker",
+      "base": "taxable",
+      "order": 1,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
+      "tests": [
+        {
+          "input": {
+            "annual_gross_cents": 5000000,
+            "pay_periods": 12
+          },
+          "expected": 33467
+        },
+        {
+          "input": {
+            "annual_gross_cents": 600000,
+            "pay_periods": 12
+          },
+          "expected": 0
+        },
+        {
+          "input": {
+            "annual_gross_cents": 50000000,
+            "pay_periods": 12
+          },
+          "expected": 1185790
+        }
+      ]
+    },
+    {
+      "code": "us_fica",
+      "name": "FICA (employee)",
+      "module": "fica",
+      "expression": "max(min(ytd_before_cents+gross_cents,16860000)-ytd_before_cents,0)*0.062+gross_cents*0.0145",
+      "side": "worker",
+      "base": "taxable",
+      "order": 2,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "fica",
+      "exempt_flag": "fica_exempt",
+      "trailing_employer_share_bps": 765,
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 1000000,
+            "ytd_before_cents": 0
+          },
+          "expected": 76500
+        },
+        {
+          "input": {
+            "gross_cents": 100000,
+            "ytd_before_cents": 16800000
+          },
+          "expected": 5170
+        },
+        {
+          "input": {
+            "gross_cents": 100000,
+            "ytd_before_cents": 17000000
+          },
+          "expected": 1450
+        }
+      ],
+      "mirror_employer": true
+    },
+    {
+      "code": "us_futa",
+      "name": "FUTA (employer)",
+      "module": "futa",
+      "expression": "max(min(ytd_before_cents+gross_cents,700000)-ytd_before_cents,0)*0.006",
+      "side": "employer",
+      "base": "taxable",
+      "order": 3,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "futa",
+      "exempt_flag": "futa_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 1000000,
+            "ytd_before_cents": 0
+          },
+          "expected": 4200
+        },
+        {
+          "input": {
+            "gross_cents": 100000,
+            "ytd_before_cents": 690000
+          },
+          "expected": 60
+        },
+        {
+          "input": {
+            "gross_cents": 100000,
+            "ytd_before_cents": 700000
+          },
+          "expected": 0
+        }
+      ]
+    },
+    {
+      "code": "us_state_tax",
+      "name": "State Income Tax",
+      "module": "state_income_tax",
+      "expression": "gross_cents * 0",
+      "side": "worker",
+      "base": "taxable",
+      "order": 4,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "state",
+      "exempt_flag": "state_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 1000000
+          },
+          "expected": 0
+        }
+      ]
+    }
+  ],
+  "journal_mapping": {
+    "wages_expense": "5010",
+    "employer_tax_expense": "5020",
+    "wages_payable": "2110",
+    "payroll_tax_payable": "2100"
+  }
+}

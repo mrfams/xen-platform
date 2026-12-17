@@ -158,12 +158,15 @@ type ImportResult struct {
 // complete; every failure lands in import_errors with its row number so
 // the user can fix and re-import only the bad rows.
 func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return ImportResult{}, httpx.Forbidden("the agent cannot import data. A person must do it.")
+	}
 	if err := httpx.RequireRole(ctx, "manager"); err != nil {
 		return ImportResult{}, err
 	}
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
-	if kind != "employees" && kind != "accounts" {
-		return ImportResult{}, httpx.BadRequest("kind must be employees or accounts")
+	if kind != "employees" && kind != "accounts" && kind != "parties" && kind != "bank" {
+		return ImportResult{}, httpx.BadRequest("kind must be employees, accounts, parties or bank")
 	}
 	r := csv.NewReader(strings.NewReader(in.CSV))
 	r.FieldsPerRecord = -1
@@ -206,6 +209,12 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 					get(row, "employee_number"), get(row, "pay_frequency"), get(row, "amount_cents"), get(row, "kind"))
 			case "accounts":
 				msg = importAccountRow(ctx, tx, tid, get(row, "code"), get(row, "name"), get(row, "type"), get(row, "normal"))
+			case "parties":
+				terms, _ := strconv.Atoi(get(row, "terms_days"))
+				msg = importPartyRow(ctx, tx, tid, strings.ToLower(get(row, "kind")), get(row, "name"),
+					get(row, "email"), get(row, "tax_id"), get(row, "address"), get(row, "currency"), terms)
+			case "bank":
+				msg = importBankRow(ctx, tx, tid, get(row, "date"), get(row, "description"), get(row, "amount_cents"), get(row, "bank_account_id"), get(row, "statement_balance_cents"), get(row, "statement_date"))
 			}
 			if msg != "" {
 				res.ErrorRows++
@@ -229,12 +238,28 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 	return res, nil
 }
 
+func parseAmt(s string) int64 {
+	v, _ := strconv.ParseInt(s, 10, 64)
+	return v
+}
+
 func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, phone, job, start, empNo, freq, amountStr, termKind string) string {
 	if first == "" || last == "" {
 		return "first_name and last_name required"
 	}
 	if start == "" {
 		start = time.Now().UTC().Format("2006-01-02")
+	}
+	if _, err := time.Parse("2006-01-02", start); err != nil {
+		return "start_date must be a valid YYYY-MM-DD date"
+	}
+	if freq != "" && freq != "weekly" && freq != "biweekly" && freq != "semimonthly" && freq != "monthly" {
+		return "pay_frequency must be weekly, biweekly, semimonthly or monthly"
+	}
+	if amountStr != "" {
+		if amt, perr := strconv.ParseInt(amountStr, 10, 64); perr != nil || amt < 0 {
+			return "amount_cents must be a non-negative integer"
+		}
 	}
 	var empID string
 	qerr := tx.QueryRow(ctx, `
@@ -245,10 +270,7 @@ func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, 
 		return "employee insert failed: " + qerr.Error()
 	}
 	if amountStr != "" {
-		amt, perr := strconv.ParseInt(amountStr, 10, 64)
-		if perr != nil || amt < 0 {
-			return "amount_cents must be a non-negative integer"
-		}
+		amt := parseAmt(amountStr)
 		if termKind == "" {
 			termKind = "salary"
 		}
@@ -258,6 +280,7 @@ func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, 
 		if freq == "" {
 			freq = "monthly"
 		}
+		// amount/freq were already validated above, before any insert.
 		if _, ierr := tx.Exec(ctx, `
 			insert into employment_terms (tenant_id, employee_id, kind, amount_cents, pay_frequency, effective_from, fte)
 			values ($1,$2,$3,$4,$5,$6,1)`, tid, empID, termKind, amt, freq, start); ierr != nil {

@@ -120,6 +120,9 @@ func (s *Service) CreatePeriod(ctx context.Context, label, start, end string) er
 }
 
 func (s *Service) ClosePeriod(ctx context.Context, id string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			update periods set status='locked' where id=$1 and tenant_id=$2 and status='open'`,
@@ -175,6 +178,9 @@ func periodLocked(ctx context.Context, tx pgx.Tx, tenantID, date string) (bool, 
 // PostJournal creates and posts a balanced journal. The balance check runs
 // inside the transaction; an unbalanced journal cannot commit.
 func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourceID, idem string, lines []JournalLineInput) (string, string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	if len(lines) < 2 {
 		return "", "", httpx.BadRequest("journal needs at least 2 lines")
 	}
@@ -237,6 +243,9 @@ func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourc
 
 // ReverseJournal posts the mirror journal and marks both reversed.
 func (s *Service) ReverseJournal(ctx context.Context, journalID string) (string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	var revID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
@@ -406,6 +415,9 @@ func (s *Service) CreateInvoice(ctx context.Context, number, customer, email, is
 }
 
 func (s *Service) CreateInvoiceParty(ctx context.Context, number, customer, email, partyID, issue, due, memo string, lines []DocLineInput, send bool) (string, error) {
+	if send && httpx.ActorType(ctx) == "agent" {
+		return "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	status := "draft"
 	if send {
@@ -615,6 +627,9 @@ func (s *Service) TrialBalanceFilteredDept(ctx context.Context, asOf, entityCode
 // debit and credit legs between entities cancel exactly to the cent
 // because amounts are copied, never recomputed.
 func (s *Service) IntercompanyElimination(ctx context.Context, date, entityCode, accountCode, memo string) (string, string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	var lines []JournalLineInput
 	err := s.tenant(ctx, func(tx pgx.Tx) error {

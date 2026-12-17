@@ -114,3 +114,24 @@ export const IconKey = (p: SVGProps<SVGSVGElement>) => (
 export const IconShield = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}><path d="M12 3 5 5.5v5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5v-5Z" /><path d="m9 11.5 2 2 4-4.5" /></svg>
 );
+export const IconList = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M8.5 6H20M8.5 12H20M8.5 18H20M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
+);
+export const IconScale = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M12 3v18M8 21h8M12 5 5 7m7-2 7 2M5 7l-2.5 6a3.5 3.5 0 0 0 5 0L5 7Zm14 0-2.5 6a3.5 3.5 0 0 0 5 0L19 7Z" /></svg>
+);
+export const IconUnlock = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect x="4.5" y="11" width="15" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.8-1.3M12 15v2" /></svg>
+);
+export const IconClock = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+);
+export const IconExpand = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></svg>
+);
+export const IconShrink = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" /></svg>
+);
+export const IconLock = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+);

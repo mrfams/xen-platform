@@ -28,9 +28,12 @@ More modules come later. The platform must accept new modules without a rewrite.
 
 ### Target users
 
-Companies in many countries. Tax and payroll rules differ by country, region,
-and company. So **rules are data, not code**. Nothing about a country, a tax
-rate, or a policy is hardcoded.
+**Any organisation. Not only small companies.**
+
+A company, an NGO, a school, a charity, a partnership, or another
+group. Any size, any country. Tax and payroll rules differ by country,
+region, and organisation. So **rules are data, not code**. Nothing about
+a country, a tax rate, or a policy is hardcoded.
 
 Customers can:
 

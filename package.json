@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "workspaces": [
-    "apps/web"
+    "apps/web",
+    "apps/admin"
   ],
   "scripts": {
     "dev:web": "npm --workspace apps/web run dev",
@@ -11,6 +12,11 @@
     "dev:api": "cd apps/api && go run ./cmd/api",
     "build:api": "cd apps/api && go build ./...",
     "migrate": "cd apps/api && go run ./cmd/migrate",
-    "check": "npm run build:api && npm run build:web"
+    "check": "npm run build:api && npm run build:web && npm run build:admin",
+    "dev:admin": "npm --workspace apps/admin run dev",
+    "build:admin": "npm --workspace apps/admin run build",
+    "start:admin": "npm --workspace apps/admin run start",
+    "dev:admin-api": "cd apps/api && go run ./cmd/xenadmin",
+    "build:admin-api": "cd apps/api && go build ./cmd/xenadmin"
   }
 }

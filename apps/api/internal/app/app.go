@@ -28,8 +28,9 @@ type Service struct {
 }
 
 // Authenticate resolves a session token or API key to (tenant, user, role, actor).
-// Tenant always comes from the verified membership row. For API keys it
-// also returns the key scopes (nil for sessions).
+// The organization comes from the session's active organization when the
+// membership is active, else the user's oldest active membership. For API
+// keys it also returns the key scopes (nil for sessions).
 func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, userID, role, actor string, scopes []string, err error) {
 	raw := bearer(r)
 	if raw == "" {
@@ -42,8 +43,9 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 			var tid, createdBy string
 			var keyScopes []string
 			qerr := tx.QueryRow(ctx, `
-				select tenant_id, coalesce(created_by::text,''), scopes from api_keys
-				where key_hash=$1 and revoked_at is null`, hash).Scan(&tid, &createdBy, &keyScopes)
+				select k.tenant_id, coalesce(k.created_by::text,''), k.scopes from api_keys k
+				join tenants t on t.id=k.tenant_id
+				where k.key_hash=$1 and k.revoked_at is null and coalesce(t.status,'active')='active'`, hash).Scan(&tid, &createdBy, &keyScopes)
 			if qerr != nil {
 				return httpx.Unauthorized("invalid api key")
 			}
@@ -57,15 +59,27 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 	// Session path
 	hash := auth.HashToken(raw)
 	err = s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
-		var uid, tid, r2 string
+		var uid, tid string
 		qerr := tx.QueryRow(ctx, `
-			select s.user_id, m.tenant_id, m.role
+			select s.user_id::text, coalesce(s.tenant_id::text,'')
 			from sessions s
-			join memberships m on m.user_id = s.user_id
-			where s.token_hash=$1 and s.revoked_at is null and s.expires_at > now()
-			order by m.created_at asc limit 1`, hash).Scan(&uid, &tid, &r2)
+			where s.token_hash=$1 and s.revoked_at is null and s.expires_at > now() and s.kind='session'`, hash).Scan(&uid, &tid)
 		if qerr != nil {
 			return httpx.Unauthorized("invalid or expired session")
+		}
+		var ustatus string
+		if qerr := tx.QueryRow(ctx, `select coalesce(status,'active') from users where id=$1`, uid).Scan(&ustatus); qerr != nil || ustatus != "active" {
+			return httpx.Unauthorized("account is not active")
+		}
+		want, r2, mErr := activeMembership(ctx, tx, uid, tid)
+		if mErr != nil {
+			return mErr
+		}
+		if want != tid {
+			if _, uerr := tx.Exec(ctx, `update sessions set tenant_id=nullif($2,'')::uuid where token_hash=$1`, hash, want); uerr != nil {
+				return uerr
+			}
+			tid = want
 		}
 		userID, tenantID, role, actor = uid, tid, r2, "user"
 		return nil
@@ -84,7 +98,20 @@ func bearer(r *http.Request) string {
 	return ""
 }
 
-// Middleware wraps handlers with auth, request ID, and error handling.
+// allowedWithoutOrg lists the endpoints a signed-in account may use while
+// it has no active organization membership (for example after removal or
+// before accepting an invitation).
+func allowedWithoutOrg(method, path string) bool {
+	if path == "/v1/me" || path == "/v1/tenants" || path == "/v1/organizations" || path == "/v1/me/profile" {
+		return true
+	}
+	if strings.HasPrefix(path, "/v1/auth/") && path != "/v1/auth/switch-org" {
+		return true
+	}
+	return false
+}
+
+// Middleware wraps handlers with auth, request ID, permissions, and error handling.
 func (s *Service) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := httpx.WithRequestID(r.Context(), httpx.NewRequestID())
@@ -101,8 +128,19 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			httpx.WriteError(w, err)
 			return
 		}
+		if ctid == "" {
+			if !allowedWithoutOrg(r.Method, r.URL.Path) {
+				httpx.WriteError(w, httpx.Forbidden("no active organization membership"))
+				return
+			}
+			ctx = httpx.WithAuthScopes(ctx, "", cuid, "", actor, scopes)
+			if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "flow_sk_") {
+				ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
 		// API-key scopes gate the HTTP method: read keys may only read.
-		// Session callers (nil scopes) are unaffected.
 		need := "read"
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
@@ -115,7 +153,24 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 				return
 			}
 		}
+		perms, rank, perr := s.EffectivePermissions(ctx, ctid, cuid, role)
+		if perr != nil {
+			httpx.WriteError(w, httpx.Internal("could not load permissions"))
+			return
+		}
 		ctx = httpx.WithAuthScopes(ctx, ctid, cuid, role, actor, scopes)
+		routePerm := requiredPermission(r.Method, r.URL.Path)
+		granular := routePerm != ""
+		ctx = httpx.WithPermissions(ctx, perms, rank, granular)
+		if routePerm != "" {
+			if perr := httpx.RequirePermission(ctx, routePerm); perr != nil {
+				httpx.WriteError(w, perr)
+				return
+			}
+		}
+		if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "flow_sk_") {
+			ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -126,7 +181,10 @@ func isPublic(r *http.Request) bool {
 	case p == "/v1/auth/signup", p == "/v1/auth/login",
 		p == "/v1/auth/refresh", p == "/v1/auth/logout",
 		p == "/v1/auth/forgot", p == "/v1/auth/reset",
-		p == "/v1/auth/verify", p == "/v1/auth/mfa/verify":
+		p == "/v1/auth/verify", p == "/v1/auth/mfa/verify", p == "/v1/auth/oidc",
+		p == "/v1/contact":
+		return true
+	case strings.HasPrefix(p, "/v1/invite/"):
 		return true
 	}
 	return false
@@ -143,6 +201,11 @@ type SignupInput struct {
 	// Empty keeps the defaults (US / USD). No country is forced.
 	Country  string `json:"country"`
 	Currency string `json:"currency"`
+	// Organization profile fields. Type is free text, never a fixed list.
+	OrgType  string `json:"org_type"`
+	Timezone string `json:"timezone"`
+	Location string `json:"location"`
+	LegalName string `json:"legal_name"`
 }
 
 // AuthOutput is a session pair. When MFARequired is true, Token and
@@ -160,7 +223,24 @@ type AuthOutput struct {
 	MFAChallenge string `json:"mfa_challenge,omitempty"`
 }
 
-// Signup creates user + tenant + owner membership in one transaction.
+// activeMembership returns the user's chosen active membership when valid,
+// else their oldest active membership. Empty tenant means no active org.
+func activeMembership(ctx context.Context, tx pgx.Tx, userID, wantedTenant string) (tenantID, role string, err error) {
+	if wantedTenant != "" {
+		qerr := tx.QueryRow(ctx, `select m.role from memberships m join tenants t on t.id=m.tenant_id where m.user_id=$1 and m.tenant_id=$2 and m.status='active' and coalesce(t.status,'active')='active'`, userID, wantedTenant).Scan(&role)
+		if qerr == nil {
+			return wantedTenant, role, nil
+		}
+	}
+	qerr := tx.QueryRow(ctx, `select m.tenant_id::text, m.role from memberships m join tenants t on t.id=m.tenant_id where m.user_id=$1 and m.status='active' and coalesce(t.status,'active')='active' order by m.created_at asc limit 1`, userID).Scan(&tenantID, &role)
+	if qerr != nil {
+		return "", "", nil
+	}
+	return tenantID, role, nil
+}
+
+// Signup creates user + organization + owner membership + default roles +
+// first legal entity in one transaction.
 func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error) {
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if email == "" || !strings.Contains(email, "@") {
@@ -169,31 +249,27 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 	if len(in.Password) < 10 {
 		return AuthOutput{}, httpx.BadRequest("password must be at least 10 characters")
 	}
-	if strings.TrimSpace(in.CompanyName) == "" {
-		return AuthOutput{}, httpx.BadRequest("company name required")
+	orgName := strings.TrimSpace(in.CompanyName)
+	if orgName == "" {
+		return AuthOutput{}, httpx.BadRequest("organization name required")
+	}
+	if len(orgName) > 160 {
+		return AuthOutput{}, httpx.BadRequest("organization name is too long")
 	}
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
 		return AuthOutput{}, httpx.Internal("hash failed")
-	}
-	rawTok, tokHash, err := auth.NewToken()
-	if err != nil {
-		return AuthOutput{}, httpx.Internal("token failed")
-	}
-	rawRef, refHash, err := auth.NewToken()
-	if err != nil {
-		return AuthOutput{}, httpx.Internal("token failed")
 	}
 	var out AuthOutput
 	err = s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 		var userID, tenantID string
 		qerr := tx.QueryRow(ctx, `
 			insert into users (email, name, password_hash) values ($1,$2,$3)
-			returning id`, email, in.Name, hash).Scan(&userID)
+			returning id`, email, strings.TrimSpace(in.Name), hash).Scan(&userID)
 		if qerr != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(qerr, &pgErr) && pgErr.Code == "23505" {
-				return httpx.Conflict("email already registered")
+				return httpx.Conflict("email already registered. Sign in, then create a new organization.")
 			}
 			return qerr
 		}
@@ -205,11 +281,21 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 		if currency == "" {
 			currency = "USD"
 		}
-		slug := auth.Slugify(in.CompanyName)
-	// Signup must ALWAYS create a new tenant. On slug conflict, retry
-	// with a suffixed slug in a savepoint - never return an existing
-	// tenant id (that would give the new user access to another
-	// company's data).
+		orgType := strings.TrimSpace(in.OrgType)
+		timezone := strings.TrimSpace(in.Timezone)
+		if timezone == "" {
+			timezone = "UTC"
+		}
+		location := strings.TrimSpace(in.Location)
+		legalName := strings.TrimSpace(in.LegalName)
+		if legalName == "" {
+			legalName = orgName
+		}
+		slug := auth.Slugify(orgName)
+		// Signup must ALWAYS create a new tenant. On slug conflict, retry
+		// with a suffixed slug in a savepoint - never return an existing
+		// tenant id (that would give the new user access to another
+		// company's data).
 		for attempt := 0; ; attempt++ {
 			trySlug := slug
 			if attempt > 0 {
@@ -219,8 +305,9 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 				return serr
 			}
 			qerr = tx.QueryRow(ctx, `
-				insert into tenants (name, slug, country, currency) values ($1,$2,$3,$4)
-				returning id`, in.CompanyName, trySlug, country, currency).Scan(&tenantID)
+				insert into tenants (name, slug, country, currency, org_type, timezone, location, legal_name, created_by)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+				returning id`, orgName, trySlug, country, currency, orgType, timezone, location, legalName, userID).Scan(&tenantID)
 			if qerr == nil {
 				if _, rerr := tx.Exec(ctx, "release savepoint signup_tenant"); rerr != nil {
 					return rerr
@@ -238,7 +325,7 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 				return rerr
 			}
 			if attempt >= 5 {
-				return httpx.Internal("could not create tenant")
+				return httpx.Internal("could not create organization")
 			}
 		}
 		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
@@ -249,68 +336,22 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 			tenantID, userID); qerr != nil {
 			return qerr
 		}
-		if _, qerr := tx.Exec(ctx, `
-			insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2, now()+interval '7 days', gen_random_uuid())`,
-			userID, refHash); qerr != nil {
+		if qerr := seedOrganizationTx(ctx, tx, tenantID, orgName, country, currency, timezone); qerr != nil {
 			return qerr
 		}
+		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, tenantID, "")
+		if ierr != nil {
+			return ierr
+		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: "owner"}
-		// Store access token hash as a session too (short-lived bearer row).
-		_, _ = tx.Exec(ctx, `
-			insert into sessions (user_id, token_hash, expires_at) values ($1,$2, now()+interval '15 minutes')`,
-			userID, tokHash)
-		return audit.Write(ctx, tx, tenantID, "auth.signup", "tenant", tenantID, nil,
-			map[string]any{"email": email})
+		return audit.Write(ctx, tx, tenantID, "auth.signup", "organization", tenantID, nil,
+			map[string]any{"email": email, "org_type": orgType})
 	})
 	if err != nil {
 		return AuthOutput{}, err
 	}
 	out.ExpiresAt = time.Now().Add(15 * time.Minute).Format(time.RFC3339)
 	return out, nil
-}
-
-// CreateMember adds a login to the caller's tenant. Admins and owners
-// only. The HR owner then links the login to an employee row, which is
-// what powers self-service and manager scope checks.
-func (s *Service) CreateMember(ctx context.Context, email, name, password, role string) (string, error) {
-	if err := httpx.RequireRole(ctx, "admin"); err != nil {
-		return "", err
-	}
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" || !strings.Contains(email, "@") {
-		return "", httpx.BadRequest("valid email required")
-	}
-	if len(password) < 10 {
-		return "", httpx.BadRequest("password must be at least 10 characters")
-	}
-	switch role {
-	case "owner", "admin", "manager", "member", "viewer":
-	default:
-		return "", httpx.BadRequest("role must be owner, admin, manager, member or viewer")
-	}
-	hash, err := auth.HashPassword(password)
-	if err != nil {
-		return "", httpx.Internal("hash failed")
-	}
-	var userID string
-	err = s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
-		qerr := tx.QueryRow(ctx, `insert into users (email, name, password_hash) values ($1,$2,$3) returning id`, email, name, hash).Scan(&userID)
-		if qerr != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(qerr, &pgErr) && pgErr.Code == "23505" {
-				return httpx.Conflict("email already registered")
-			}
-			return qerr
-		}
-		if _, qerr := tx.Exec(ctx, `insert into memberships (tenant_id, user_id, role) values ($1,$2,$3)`, httpx.TenantID(ctx), userID, role); qerr != nil {
-			return qerr
-		}
-		return audit.Write(ctx, tx, httpx.TenantID(ctx), "member.create", "user", userID, nil, map[string]any{"role": role})
-	})
-	if err != nil {
-		return "", err
-	}
-	return userID, nil
 }
 
 // Login verifies password and returns a fresh session pair. When the
@@ -320,18 +361,27 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 	email = strings.ToLower(strings.TrimSpace(email))
 	var out AuthOutput
 	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
-		var userID, stored, name string
-		qerr := tx.QueryRow(ctx, `select id, coalesce(password_hash,''), name from users where lower(email)=$1`, email).Scan(&userID, &stored, &name)
+		var userID, stored, name, ustatus string
+		qerr := tx.QueryRow(ctx, `select id, coalesce(password_hash,''), name, coalesce(status,'active') from users where lower(email)=$1`, email).Scan(&userID, &stored, &name, &ustatus)
 		if qerr != nil {
 			return httpx.Unauthorized("invalid email or password")
 		}
 		if auth.VerifyPassword(stored, password) != nil {
 			return httpx.Unauthorized("invalid email or password")
 		}
-		var tenantID, role string
-		qerr = tx.QueryRow(ctx, `select tenant_id, role from memberships where user_id=$1 order by created_at asc limit 1`, userID).Scan(&tenantID, &role)
-		if qerr != nil {
-			return httpx.Unauthorized("no membership")
+		if ustatus != "active" {
+			return httpx.Forbidden("account is suspended")
+		}
+		tenantID, role, merr := activeMembership(ctx, tx, userID, "")
+		if merr != nil {
+			return merr
+		}
+		if tenantID == "" {
+			var suspendedOrgs int
+			_ = tx.QueryRow(ctx, `select count(*) from memberships m join tenants t on t.id=m.tenant_id where m.user_id=$1 and m.status='active' and coalesce(t.status,'active')<>'active'`, userID).Scan(&suspendedOrgs)
+			if suspendedOrgs > 0 {
+				return httpx.Forbidden("organization is suspended")
+			}
 		}
 		// MFA gate: TOTP enabled means no session tokens yet.
 		var totpOn bool
@@ -339,27 +389,32 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 		if totpOn {
 			rawCh, chHash, _ := auth.NewToken()
 			if _, qerr := tx.Exec(ctx, `
-				insert into sessions (user_id, token_hash, expires_at, kind)
-				values ($1,$2, now()+interval '10 minutes', 'mfa_challenge')`, userID, chHash); qerr != nil {
+				insert into sessions (user_id, token_hash, expires_at, kind, tenant_id)
+				values ($1,$2, now()+interval '10 minutes', 'mfa_challenge', nullif($3,'')::uuid)`, userID, chHash, tenantID); qerr != nil {
 				return qerr
 			}
 			out = AuthOutput{UserID: userID, Email: email, TenantID: tenantID, Role: role,
 				MFARequired: true, MFAChallenge: rawCh}
-			return audit.Write(ctx, tx, tenantID, "auth.login_mfa", "user", userID, nil, map[string]any{"email": email})
+			if tenantID != "" {
+				_, _ = tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID)
+				return audit.Write(ctx, tx, tenantID, "auth.login_mfa", "user", userID, nil, map[string]any{"email": email})
+			}
+			return nil
 		}
-		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
-			return qerr
+		if tenantID != "" {
+			if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+				return qerr
+			}
 		}
-		rawTok, tokHash, _ := auth.NewToken()
-		rawRef, refHash, _ := auth.NewToken()
-		if _, qerr := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '15 minutes')`, userID, tokHash); qerr != nil {
-			return qerr
-		}
-		if _, qerr := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', gen_random_uuid())`, userID, refHash); qerr != nil {
-			return qerr
+		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, tenantID, "")
+		if ierr != nil {
+			return ierr
 		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: role}
-		return audit.Write(ctx, tx, tenantID, "auth.login", "user", userID, nil, map[string]any{"email": email})
+		if tenantID != "" {
+			return audit.Write(ctx, tx, tenantID, "auth.login", "user", userID, nil, map[string]any{"email": email})
+		}
+		return nil
 	})
 	if err != nil {
 		return AuthOutput{}, err
@@ -368,9 +423,10 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 	return out, nil
 }
 
-// issueSession creates a fresh access+refresh pair for userID in family.
-// Caller holds the tx and has set tenant/user config.
-func issueSession(ctx context.Context, tx pgx.Tx, userID, familyID string) (string, string, error) {
+// issueSession creates a fresh access+refresh pair for userID in a session
+// family, bound to the active organization. Caller holds the tx; tenant and
+// user config should already be set when tenantID is not empty.
+func issueSession(ctx context.Context, tx pgx.Tx, userID, tenantID, familyID string) (string, string, error) {
 	rawTok, tokHash, err := auth.NewToken()
 	if err != nil {
 		return "", "", err
@@ -379,25 +435,18 @@ func issueSession(ctx context.Context, tx pgx.Tx, userID, familyID string) (stri
 	if err != nil {
 		return "", "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '15 minutes')`, userID, tokHash); err != nil {
+	if familyID == "" {
+		if err := tx.QueryRow(ctx, `select gen_random_uuid()::text`).Scan(&familyID); err != nil {
+			return "", "", err
+		}
+	}
+	if _, err := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, tenant_id, family_id) values ($1,$2,now()+interval '15 minutes', nullif($3,'')::uuid, $4::uuid)`, userID, tokHash, tenantID, familyID); err != nil {
 		return "", "", err
 	}
-	if familyID == "" {
-		_, err = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', gen_random_uuid())`, userID, refHash)
-	} else {
-		_, err = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', $3)`, userID, refHash, familyID)
+	if _, err := tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, tenant_id, family_id) values ($1,$2,now()+interval '7 days', nullif($3,'')::uuid, $4::uuid)`, userID, refHash, tenantID, familyID); err != nil {
+		return "", "", err
 	}
-	return rawTok, rawRef, err
-}
-
-// loadIdentity returns tenant, role, email for a user (earliest membership).
-func loadIdentity(ctx context.Context, tx pgx.Tx, userID string) (string, string, string, error) {
-	var tenantID, role, email string
-	if err := tx.QueryRow(ctx, `select tenant_id::text, role from memberships where user_id=$1 order by created_at asc limit 1`, userID).Scan(&tenantID, &role); err != nil {
-		return "", "", "", err
-	}
-	_ = tx.QueryRow(ctx, `select email from users where id=$1`, userID).Scan(&email)
-	return tenantID, role, email, nil
+	return rawTok, rawRef, nil
 }
 
 // VerifyMFA completes a login challenged for TOTP. Code may be a TOTP
@@ -439,19 +488,28 @@ func (s *Service) VerifyMFA(ctx context.Context, challenge, code string) (AuthOu
 		if !ok {
 			return httpx.Unauthorized("invalid MFA code")
 		}
+		var wantedTenant string
+		_ = tx.QueryRow(ctx, `select coalesce(tenant_id::text,'') from sessions where token_hash=$1`, hash).Scan(&wantedTenant)
 		_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where token_hash=$1`, hash)
-		tenantID, role, email, lerr := loadIdentity(ctx, tx, userID)
-		if lerr != nil {
-			return httpx.Unauthorized("no membership")
+		var email string
+		_ = tx.QueryRow(ctx, `select email from users where id=$1`, userID).Scan(&email)
+		tenantID, role, merr := activeMembership(ctx, tx, userID, wantedTenant)
+		if merr != nil {
+			return merr
 		}
-		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
-			return qerr
+		if tenantID != "" {
+			if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+				return qerr
+			}
 		}
-		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, "")
+		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, tenantID, "")
 		if ierr != nil {
 			return ierr
 		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: role}
+		if tenantID == "" {
+			return nil
+		}
 		return audit.Write(ctx, tx, tenantID, "auth.mfa_verified", "user", userID, nil, nil)
 	})
 	if err != nil {
@@ -540,19 +598,23 @@ func (s *Service) RevokeAllSessions(ctx context.Context) error {
 		if qerr != nil {
 			return qerr
 		}
+		if httpx.TenantID(ctx) == "" {
+			return nil
+		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "auth.revoke_all", "user", userID, nil, nil)
 	})
 }
 
 // Refresh rotates a refresh token inside its session family. Reuse of a
-// revoked token revokes the whole family (token-theft signal).
+// revoked token revokes the whole family (token-theft signal). The new pair
+// keeps the family's active organization when the membership is active.
 func (s *Service) Refresh(ctx context.Context, refresh string) (AuthOutput, error) {
 	hash := auth.HashToken(refresh)
 	var out AuthOutput
 	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
-		var userID, familyID string
+		var userID, familyID, wantedTenant string
 		var revoked bool
-		qerr := tx.QueryRow(ctx, `select user_id::text, coalesce(family_id::text,''), revoked_at is not null from sessions where token_hash=$1`, hash).Scan(&userID, &familyID, &revoked)
+		qerr := tx.QueryRow(ctx, `select user_id::text, coalesce(family_id::text,''), coalesce(tenant_id::text,''), revoked_at is not null from sessions where token_hash=$1 and kind='session'`, hash).Scan(&userID, &familyID, &wantedTenant, &revoked)
 		if qerr != nil {
 			return httpx.Unauthorized("invalid refresh token")
 		}
@@ -565,24 +627,24 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (AuthOutput, erro
 			}
 			return httpx.Unauthorized("refresh token reuse detected")
 		}
-		tenantID, role, email, lerr := loadIdentity(ctx, tx, userID)
-		if lerr != nil {
-			return httpx.Unauthorized("no membership")
+		var email string
+		_ = tx.QueryRow(ctx, `select email from users where id=$1`, userID).Scan(&email)
+		tenantID, role, merr := activeMembership(ctx, tx, userID, wantedTenant)
+		if merr != nil {
+			return merr
 		}
-		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+		if tenantID != "" {
+			if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+				return qerr
+			}
+		}
+		// Mark the chain: old refresh row points at its replacement, same family.
+		if _, qerr := tx.Exec(ctx, `update sessions set revoked_at=now() where token_hash=$1`, hash); qerr != nil {
 			return qerr
 		}
-		rawTok, tokHash, _ := auth.NewToken()
-		rawRef, refHash, _ := auth.NewToken()
-		// Mark the chain: old row points at its replacement, same family.
-		if _, qerr := tx.Exec(ctx, `update sessions set revoked_at=now(), replaced_by_hash=$2 where token_hash=$1`, hash, refHash); qerr != nil {
-			return qerr
-		}
-		_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at) values ($1,$2,now()+interval '15 minutes')`, userID, tokHash)
-		if familyID == "" {
-			_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', gen_random_uuid())`, userID, refHash)
-		} else {
-			_, _ = tx.Exec(ctx, `insert into sessions (user_id, token_hash, expires_at, family_id) values ($1,$2,now()+interval '7 days', $3)`, userID, refHash, familyID)
+		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, tenantID, familyID)
+		if ierr != nil {
+			return ierr
 		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: role}
 		return nil
@@ -594,59 +656,33 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (AuthOutput, erro
 	return out, nil
 }
 
-// ListMemberships returns tenants for the current user (for the switcher).
+// ListMemberships returns the caller's active organizations for the switcher.
 func (s *Service) ListMemberships(ctx context.Context) ([]map[string]any, error) {
 	userID := httpx.UserID(ctx)
-	var rows []map[string]any
+	active := httpx.TenantID(ctx)
+	rows := []map[string]any{}
 	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
 		r, err := tx.Query(ctx, `
-			select m.tenant_id, t.name, t.slug, t.country, t.currency, m.role
+			select m.tenant_id::text, t.name, t.slug, t.org_type, t.country, t.currency, t.timezone, m.role
 			from memberships m join tenants t on t.id=m.tenant_id
-			where m.user_id=$1 order by m.created_at`, userID)
+			where m.user_id=$1 and m.status='active' order by m.created_at`, userID)
 		if err != nil {
 			return err
 		}
 		defer r.Close()
 		for r.Next() {
-			var tid, name, slug, country, cur, role string
-			if err := r.Scan(&tid, &name, &slug, &country, &cur, &role); err != nil {
+			var tid, name, slug, orgType, country, cur, tz, role string
+			if err := r.Scan(&tid, &name, &slug, &orgType, &country, &cur, &tz, &role); err != nil {
 				return err
 			}
-			rows = append(rows, map[string]any{"tenant_id": tid, "name": name, "slug": slug, "country": country, "currency": cur, "role": role})
+			rows = append(rows, map[string]any{
+				"tenant_id": tid, "name": name, "slug": slug, "org_type": orgType,
+				"country": country, "currency": cur, "timezone": tz, "role": role,
+				"active": tid == active,
+			})
 		}
 		return r.Err()
 	})
-	return rows, err
-}
-
-// ListMembers returns the tenant member list for Settings. Admin and
-// owner only, tenant-scoped by RLS + explicit tenant filter.
-func (s *Service) ListMembers(ctx context.Context) ([]map[string]any, error) {
-	if err := httpx.RequireRole(ctx, "admin"); err != nil {
-		return nil, err
-	}
-	var rows []map[string]any
-	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
-		r, err := tx.Query(ctx, `
-			select m.user_id::text, coalesce(u.email,''), coalesce(u.name,''), m.role, coalesce(m.employee_id::text,'')
-			from memberships m join users u on u.id = m.user_id
-			where m.tenant_id = $1 order by m.created_at`, httpx.TenantID(ctx))
-		if err != nil {
-			return err
-		}
-		defer r.Close()
-		for r.Next() {
-			var uid, email, name, role, empID string
-			if err := r.Scan(&uid, &email, &name, &role, &empID); err != nil {
-				return err
-			}
-			rows = append(rows, map[string]any{"user_id": uid, "email": email, "name": name, "role": role, "employee_id": empID})
-		}
-		return r.Err()
-	})
-	if rows == nil {
-		rows = []map[string]any{}
-	}
 	return rows, err
 }
 

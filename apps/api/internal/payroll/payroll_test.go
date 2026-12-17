@@ -7,7 +7,8 @@ import (
 )
 
 func baseInput() CalcInput {
-	p := pack.DefaultUS2024()
+	pk, _ := pack.LoadPack("us/2024")
+	p := pack.USPack{Federal: pack.FederalRule{Expression: pk.Lines[0].Expression}, FICA: pack.FICARule{Expression: pk.Lines[1].Expression}, FUTA: pack.FUTARule{Expression: pk.Lines[2].Expression}}
 	return CalcInput{
 		Kind:                     "salary",
 		AmountCents:              6000000, // $60,000 a year
@@ -140,7 +141,8 @@ func TestYearToDateCaps(t *testing.T) {
 }
 
 func ukInput() CalcInput {
-	p := pack.DefaultUK2024()
+	pk, _ := pack.LoadPack("gb/2024")
+	p := pack.USPack{Federal: pack.FederalRule{Expression: pk.Lines[0].Expression}, FICA: pack.FICARule{Expression: pk.Lines[1].Expression}, FUTA: pack.FUTARule{Expression: pk.Lines[2].Expression}}
 	return CalcInput{
 		Kind:                   "salary",
 		AmountCents:            3600000,

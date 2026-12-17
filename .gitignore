@@ -10,3 +10,6 @@ tools/
 .env.local
 .env.*.local
 .DS_Store
+apps/agent/data/
+*.exe
+*.tsbuildinfo

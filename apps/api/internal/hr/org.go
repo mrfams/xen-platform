@@ -18,49 +18,156 @@ import (
 type EntityInput struct {
 	Code                   string `json:"code"`
 	Name                   string `json:"name"`
+	LegalName              string `json:"legal_name"`
+	RegistrationNumber     string `json:"registration_number"`
+	TaxID                  string `json:"tax_id"`
+	Address                string `json:"address"`
+	Timezone               string `json:"timezone"`
 	Country                string `json:"country"`
 	Currency               string `json:"currency"`
 	FiscalYearStartMonth   int    `json:"fiscal_year_start_month"`
 	ParentID               string `json:"parent_id"`
 	EliminationAccountCode string `json:"elimination_account_code"`
+	BankDetails            string `json:"bank_details"`
 }
 
 type EntityView struct {
 	ID                     string `json:"id"`
 	Code                   string `json:"code"`
 	Name                   string `json:"name"`
+	LegalName              string `json:"legal_name"`
+	RegistrationNumber     string `json:"registration_number"`
+	TaxID                  string `json:"tax_id"`
+	Address                string `json:"address"`
+	Timezone               string `json:"timezone"`
 	Country                string `json:"country"`
 	Currency               string `json:"currency"`
 	FiscalYearStartMonth   int    `json:"fiscal_year_start_month"`
 	ParentID               string `json:"parent_id,omitempty"`
 	EliminationAccountCode string `json:"elimination_account_code"`
+	BankDetails            string `json:"bank_details"`
 	Active                 bool   `json:"active"`
 }
 
 func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView, error) {
-	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Name) == "" {
+	if err := httpx.RequirePermission(ctx, "org.update"); err != nil {
+		return EntityView{}, err
+	}
+	in.Code = strings.ToUpper(strings.TrimSpace(in.Code))
+	in.Name = strings.TrimSpace(in.Name)
+	if in.Code == "" || in.Name == "" {
 		return EntityView{}, httpx.BadRequest("code and name required")
+	}
+	if len(in.Code) > 24 || len(in.Name) > 160 || len(in.LegalName) > 200 || len(in.Address) > 400 ||
+		len(in.RegistrationNumber) > 80 || len(in.TaxID) > 80 || len(in.Timezone) > 64 || len(in.BankDetails) > 1000 {
+		return EntityView{}, httpx.BadRequest("one of the legal entity fields is too long")
 	}
 	if in.FiscalYearStartMonth == 0 {
 		in.FiscalYearStartMonth = 1
 	}
+	if in.FiscalYearStartMonth < 1 || in.FiscalYearStartMonth > 12 {
+		return EntityView{}, httpx.BadRequest("fiscal year start month must be between 1 and 12")
+	}
+	in.Country = strings.ToUpper(strings.TrimSpace(in.Country))
+	in.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
+	if in.Country == "" || in.Currency == "" || in.Timezone == "" {
+		var tCountry, tCurrency, tTZ string
+		_ = s.tenant(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `select country, currency, timezone from tenants where id=$1`, httpx.TenantID(ctx)).Scan(&tCountry, &tCurrency, &tTZ)
+		})
+		if in.Country == "" {
+			in.Country = tCountry
+		}
+		if in.Currency == "" {
+			in.Currency = tCurrency
+		}
+		if in.Timezone == "" {
+			in.Timezone = tTZ
+		}
+	}
+	if in.LegalName == "" {
+		in.LegalName = in.Name
+	}
 	var out EntityView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into legal_entities (tenant_id, code, name, country, currency, fiscal_year_start_month, parent_id, elimination_account_code)
-			values ($1,$2,$3,$4,$5,$6,nullif($7,'')::uuid,$8)
-			on conflict (tenant_id, code) do update set name=excluded.name, country=excluded.country,
-			  currency=excluded.currency, fiscal_year_start_month=excluded.fiscal_year_start_month
-			returning id`, httpx.TenantID(ctx), in.Code, in.Name, in.Country, in.Currency,
-			in.FiscalYearStartMonth, in.ParentID, in.EliminationAccountCode).Scan(&out.ID)
+			insert into legal_entities (tenant_id, code, name, legal_name, registration_number, tax_id, address, timezone,
+			  country, currency, fiscal_year_start_month, parent_id, elimination_account_code, bank_details)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,nullif($12,'')::uuid,$13,$14)
+			on conflict (tenant_id, code) do update set name=excluded.name, legal_name=excluded.legal_name,
+			  registration_number=excluded.registration_number, tax_id=excluded.tax_id, address=excluded.address,
+			  timezone=excluded.timezone, country=excluded.country, currency=excluded.currency,
+			  fiscal_year_start_month=excluded.fiscal_year_start_month, parent_id=excluded.parent_id,
+			  elimination_account_code=excluded.elimination_account_code, bank_details=excluded.bank_details
+			returning id`, httpx.TenantID(ctx), in.Code, in.Name, in.LegalName, in.RegistrationNumber,
+			in.TaxID, in.Address, in.Timezone, in.Country, in.Currency, in.FiscalYearStartMonth,
+			in.ParentID, in.EliminationAccountCode, in.BankDetails).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
-		out = EntityView{ID: out.ID, Code: in.Code, Name: in.Name, Country: in.Country, Currency: in.Currency,
+		out = EntityView{ID: out.ID, Code: in.Code, Name: in.Name, LegalName: in.LegalName,
+			RegistrationNumber: in.RegistrationNumber, TaxID: in.TaxID, Address: in.Address,
+			Timezone: in.Timezone, Country: in.Country, Currency: in.Currency,
 			FiscalYearStartMonth: in.FiscalYearStartMonth, ParentID: in.ParentID,
-			EliminationAccountCode: in.EliminationAccountCode, Active: true}
+			EliminationAccountCode: in.EliminationAccountCode, BankDetails: in.BankDetails, Active: true}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "entity.create", "legal_entity", out.ID, nil,
 			map[string]any{"code": in.Code, "country": in.Country})
+	})
+	return out, err
+}
+
+// UpdateEntity changes one legal entity by id.
+func (s *Service) UpdateEntity(ctx context.Context, id string, in EntityInput) (EntityView, error) {
+	if err := httpx.RequirePermission(ctx, "org.update"); err != nil {
+		return EntityView{}, err
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return EntityView{}, httpx.BadRequest("name required")
+	}
+	if in.FiscalYearStartMonth == 0 {
+		in.FiscalYearStartMonth = 1
+	}
+	if in.FiscalYearStartMonth < 1 || in.FiscalYearStartMonth > 12 {
+		return EntityView{}, httpx.BadRequest("fiscal year start month must be between 1 and 12")
+	}
+	if len(name) > 160 || len(in.LegalName) > 200 || len(in.Address) > 400 ||
+		len(in.RegistrationNumber) > 80 || len(in.TaxID) > 80 || len(in.Timezone) > 64 || len(in.BankDetails) > 1000 {
+		return EntityView{}, httpx.BadRequest("one of the legal entity fields is too long")
+	}
+	legalName := strings.TrimSpace(in.LegalName)
+	if legalName == "" {
+		legalName = name
+	}
+	country := strings.ToUpper(strings.TrimSpace(in.Country))
+	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
+	if in.ParentID == id {
+		return EntityView{}, httpx.BadRequest("a legal entity cannot be its own parent")
+	}
+	var out EntityView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			update legal_entities set name=$3, legal_name=$4, registration_number=$5, tax_id=$6,
+			  address=$7, timezone=$8, country=$9, currency=$10, fiscal_year_start_month=$11,
+			  parent_id=nullif($12,'')::uuid, elimination_account_code=$13, bank_details=$14
+			where id=$1 and tenant_id=$2
+			returning id, code, name, legal_name, registration_number, tax_id, address, timezone,
+			  country, currency, fiscal_year_start_month, coalesce(parent_id::text,''),
+			  elimination_account_code, bank_details, active`,
+			id, httpx.TenantID(ctx), name, legalName, strings.TrimSpace(in.RegistrationNumber), strings.TrimSpace(in.TaxID),
+			strings.TrimSpace(in.Address), strings.TrimSpace(in.Timezone), country, currency, in.FiscalYearStartMonth,
+			in.ParentID, in.EliminationAccountCode, in.BankDetails).
+			Scan(&out.ID, &out.Code, &out.Name, &out.LegalName, &out.RegistrationNumber, &out.TaxID,
+				&out.Address, &out.Timezone, &out.Country, &out.Currency, &out.FiscalYearStartMonth,
+				&out.ParentID, &out.EliminationAccountCode, &out.BankDetails, &out.Active)
+		if qerr != nil {
+			if qerr.Error() == "no rows in result set" {
+				return httpx.NotFound("legal entity not found")
+			}
+			return qerr
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "entity.update", "legal_entity", id, nil,
+			map[string]any{"name": name, "country": country, "currency": currency})
 	})
 	return out, err
 }
@@ -69,8 +176,9 @@ func (s *Service) ListEntities(ctx context.Context) ([]EntityView, error) {
 	out := []EntityView{}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select id, code, name, country, currency, fiscal_year_start_month,
-			  coalesce(parent_id::text,''), elimination_account_code, active
+			select id, code, name, legal_name, registration_number, tax_id, address, timezone,
+			  country, currency, fiscal_year_start_month, coalesce(parent_id::text,''),
+			  elimination_account_code, bank_details, active
 			from legal_entities where tenant_id=$1 order by code`, httpx.TenantID(ctx))
 		if err != nil {
 			return err
@@ -78,8 +186,9 @@ func (s *Service) ListEntities(ctx context.Context) ([]EntityView, error) {
 		defer rows.Close()
 		for rows.Next() {
 			var v EntityView
-			if err := rows.Scan(&v.ID, &v.Code, &v.Name, &v.Country, &v.Currency,
-				&v.FiscalYearStartMonth, &v.ParentID, &v.EliminationAccountCode, &v.Active); err != nil {
+			if err := rows.Scan(&v.ID, &v.Code, &v.Name, &v.LegalName, &v.RegistrationNumber, &v.TaxID,
+				&v.Address, &v.Timezone, &v.Country, &v.Currency, &v.FiscalYearStartMonth, &v.ParentID,
+				&v.EliminationAccountCode, &v.BankDetails, &v.Active); err != nil {
 				return err
 			}
 			out = append(out, v)

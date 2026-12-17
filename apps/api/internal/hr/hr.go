@@ -160,7 +160,7 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 			       e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields,
 			       coalesce(b.account_last4,''), coalesce(e.legal_entity_id::text,''), coalesce(e.cost_center_id::text,''), coalesce(e.project_id::text,''), coalesce(e.position_id::text,'')
 			from employees e
-			left join employee_bank b on b.employee_id=e.id and b.tenant_id=e.tenant_id
+			left join lateral (select account_last4 from employee_bank where employee_id=e.id and tenant_id=e.tenant_id and active order by is_default desc, created_at asc limit 1) b on true
 			where e.tenant_id=$1 and ($2='%%' or lower(e.first_name||' '||e.last_name) like $2)
 			order by e.last_name, e.first_name
 			limit $3 offset $4`, httpx.TenantID(ctx), like, limit, offset)
@@ -181,9 +181,17 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 			return err
 		}
 		// Attach latest term per employee (masked for members/viewers).
+		// The agent is never privileged, so it always sees masked rows.
+		// Each row that carries sensitive fields is logged; masked rows
+		// are logged too, with exposed=false, so a reviewer can see who
+		// read what. One log row per employee in this page.
 		for i := range out {
-			if !s.canSeePay(ctx, tx, out[i].ID) {
+			priv := s.canSeeSensitive(ctx, tx, out[i].ID)
+			if !priv {
 				maskView(&out[i])
+				if err := s.logSensitiveRead(ctx, tx, out[i].ID, "list", false, nil); err != nil {
+					return err
+				}
 				continue
 			}
 			var t TermView
@@ -194,6 +202,9 @@ func (s *Service) ListEmployees(ctx context.Context, search string, limit, offse
 				&t.ID, &t.Kind, &t.AmountCents, &t.HoursPerPeriod, &t.FTE, &t.PayFrequency, &t.EffectiveFrom, &t.EffectiveTo)
 			if qerr == nil {
 				out[i].Terms = []TermView{t}
+			}
+			if err := s.logSensitiveRead(ctx, tx, out[i].ID, "list", true, exposedFields(out[i])); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -207,45 +218,65 @@ func (s *Service) GetEmployee(ctx context.Context, id string) (EmployeeView, err
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var custom []byte
 		qerr := tx.QueryRow(ctx, `
-			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status, e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields, coalesce(b.account_last4,''), coalesce(e.legal_entity_id::text,''), coalesce(e.cost_center_id::text,''), coalesce(e.project_id::text,''), coalesce(e.position_id::text,''), coalesce(e.emergency_contact,''), coalesce(e.nationality,''), coalesce(e.work_permit_ref,''), coalesce(e.work_permit_expiry::text,''), coalesce(e.candidate_id::text,'')
-			from employees e left join employee_bank b on b.employee_id=e.id and b.tenant_id=e.tenant_id
+			select e.id, e.first_name, e.last_name, coalesce(e.email,''), coalesce(e.phone,''), coalesce(e.job_title,''), coalesce(e.employee_number,''), coalesce(e.department_id::text,''), coalesce(e.manager_id::text,''), e.status, e.start_date::text, coalesce(e.end_date::text,''), e.custom_fields, coalesce(b.account_last4,''), coalesce(e.legal_entity_id::text,''), coalesce(e.cost_center_id::text,''), coalesce(e.project_id::text,''), coalesce(e.position_id::text,''), coalesce(e.date_of_birth::text,''), coalesce(e.emergency_contact,''), coalesce(e.nationality,''), coalesce(e.work_permit_ref,''), coalesce(e.work_permit_expiry::text,''), coalesce(e.candidate_id::text,'')
+			from employees e left join lateral (select account_last4 from employee_bank where employee_id=e.id and tenant_id=e.tenant_id and active order by is_default desc, created_at asc limit 1) b on true
 			where e.id=$1 and e.tenant_id=$2`, id, httpx.TenantID(ctx)).Scan(
-			&out.ID, &out.FirstName, &out.LastName, &out.Email, &out.Phone, &out.JobTitle, &out.EmployeeNumber, &out.DepartmentID, &out.ManagerID, &out.Status, &out.StartDate, &out.EndDate, &custom, &out.BankLast4, &out.LegalEntityID, &out.CostCenterID, &out.ProjectID, &out.PositionID, &out.EmergencyContact, &out.Nationality, &out.WorkPermitRef, &out.WorkPermitExpiry, &out.CandidateID)
+			&out.ID, &out.FirstName, &out.LastName, &out.Email, &out.Phone, &out.JobTitle, &out.EmployeeNumber, &out.DepartmentID, &out.ManagerID, &out.Status, &out.StartDate, &out.EndDate, &custom, &out.BankLast4, &out.LegalEntityID, &out.CostCenterID, &out.ProjectID, &out.PositionID, &out.DateOfBirth, &out.EmergencyContact, &out.Nationality, &out.WorkPermitRef, &out.WorkPermitExpiry, &out.CandidateID)
 		if qerr != nil {
 			return httpx.NotFound("employee not found")
 		}
 		_ = json.Unmarshal(custom, &out.CustomFields)
-		if !s.canSeePay(ctx, tx, id) {
+		priv := s.canSeeSensitive(ctx, tx, id)
+		if !priv {
 			maskView(&out)
-		} else {
-			rows, err := tx.Query(ctx, `
-				select id, kind, amount_cents, coalesce(hours_per_period::text,''), coalesce(fte::text,'1'), pay_frequency, effective_from::text, coalesce(effective_to::text,'')
-				from employment_terms where tenant_id=$1 and employee_id=$2 order by effective_from desc`,
-				httpx.TenantID(ctx), id)
-			if err != nil {
-				return err
-			}
-			defer rows.Close()
-			for rows.Next() {
-				var t TermView
-				if err := rows.Scan(&t.ID, &t.Kind, &t.AmountCents, &t.HoursPerPeriod, &t.FTE, &t.PayFrequency, &t.EffectiveFrom, &t.EffectiveTo); err != nil {
-					return err
-				}
-				out.Terms = append(out.Terms, t)
-			}
-			if err := rows.Err(); err != nil {
-				return err
-			}
+			return s.logSensitiveRead(ctx, tx, id, "read", false, nil)
 		}
-		return nil
+		rows, err := tx.Query(ctx, `
+			select id, kind, amount_cents, coalesce(hours_per_period::text,''), coalesce(fte::text,'1'), pay_frequency, effective_from::text, coalesce(effective_to::text,'')
+			from employment_terms where tenant_id=$1 and employee_id=$2 order by effective_from desc`,
+			httpx.TenantID(ctx), id)
+		if err != nil {
+			return err
+		}
+		var terms []TermView
+		for rows.Next() {
+			var t TermView
+			if err := rows.Scan(&t.ID, &t.Kind, &t.AmountCents, &t.HoursPerPeriod, &t.FTE, &t.PayFrequency, &t.EffectiveFrom, &t.EffectiveTo); err != nil {
+				rows.Close()
+				return err
+			}
+			terms = append(terms, t)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+		out.Terms = terms
+		return s.logSensitiveRead(ctx, tx, id, "read", true, exposedFields(out))
 	})
 	return out, err
+}
+
+// canSeeSensitive reports whether the caller may see sensitive
+// fields (date of birth, emergency contact, nationality, work
+// permit, bank last-4, pay terms) for employeeID: managers and
+// above, or the employee themself (linked login). The agent is
+// never privileged, even with an admin role in its context.
+func (s *Service) canSeeSensitive(ctx context.Context, tx pgx.Tx, employeeID string) bool {
+	if httpx.ActorType(ctx) == "agent" {
+		return false
+	}
+	return s.canSeePay(ctx, tx, employeeID)
 }
 
 // canSeePay reports whether the caller may see pay amounts and bank
 // hints for employeeID: managers and above, or the employee themself
 // (linked login). Members and viewers see masked views.
 func (s *Service) canSeePay(ctx context.Context, tx pgx.Tx, employeeID string) bool {
+	if httpx.ActorType(ctx) == "agent" {
+		return false
+	}
 	if httpx.HasRole(httpx.Role(ctx), "manager") {
 		return true
 	}
@@ -256,10 +287,123 @@ func (s *Service) canSeePay(ctx context.Context, tx pgx.Tx, employeeID string) b
 	return qerr == nil && linked != "" && linked == employeeID
 }
 
-// maskView hides pay terms and bank hints for callers without pay rights.
+// sensitiveFields names the fields hidden from non-privileged
+// callers. It is the one list both masking and logging use.
+var sensitiveFields = []string{
+	"date_of_birth", "emergency_contact", "nationality",
+	"work_permit_ref", "work_permit_expiry", "bank_last4", "terms",
+}
+
+// maskView hides pay terms, bank hints and sensitive personal
+// fields for callers without sensitive rights.
 func maskView(v *EmployeeView) {
 	v.Terms = nil
 	v.BankLast4 = ""
+	v.DateOfBirth = ""
+	v.EmergencyContact = ""
+	v.Nationality = ""
+	v.WorkPermitRef = ""
+	v.WorkPermitExpiry = ""
+}
+
+// logSensitiveRead writes one row to hr_sensitive_read_log in the
+// caller's transaction. fields is the list actually exposed to
+// this caller (empty when masked). A failed read never reaches
+// this, so blocked reads leave no row.
+func (s *Service) logSensitiveRead(ctx context.Context, tx pgx.Tx, employeeID, action string, exposed bool, fields []string) error {
+	if fields == nil {
+		fields = []string{}
+	}
+	raw, _ := json.Marshal(fields)
+	_, err := tx.Exec(ctx, `
+		insert into hr_sensitive_read_log
+			(tenant_id, employee_id, reader_id, reader_role, actor_type, action, exposed, fields)
+		values ($1,nullif($2,'')::uuid,nullif($3,'')::uuid,$4,$5,$6,$7,$8)`,
+		httpx.TenantID(ctx), employeeID, httpx.UserID(ctx), httpx.Role(ctx),
+		httpx.ActorType(ctx), action, exposed, raw)
+	return err
+}
+
+// exposedFields returns the sensitive fields a view actually carries.
+func exposedFields(v EmployeeView) []string {
+	out := []string{}
+	if v.DateOfBirth != "" {
+		out = append(out, "date_of_birth")
+	}
+	if v.EmergencyContact != "" {
+		out = append(out, "emergency_contact")
+	}
+	if v.Nationality != "" {
+		out = append(out, "nationality")
+	}
+	if v.WorkPermitRef != "" {
+		out = append(out, "work_permit_ref")
+	}
+	if v.WorkPermitExpiry != "" {
+		out = append(out, "work_permit_expiry")
+	}
+	if v.BankLast4 != "" {
+		out = append(out, "bank_last4")
+	}
+	if len(v.Terms) > 0 {
+		out = append(out, "terms")
+	}
+	return out
+}
+
+// SensitiveReadView is one row of the sensitive-read log.
+type SensitiveReadView struct {
+	ID          string   `json:"id"`
+	EmployeeID  string   `json:"employee_id,omitempty"`
+	ReaderID    string   `json:"reader_id,omitempty"`
+	ReaderRole  string   `json:"reader_role"`
+	ActorType   string   `json:"actor_type"`
+	Action      string   `json:"action"`
+	Exposed     bool     `json:"exposed"`
+	Fields      []string `json:"fields"`
+	CreatedAt   string   `json:"created_at"`
+}
+
+// ListSensitiveReads returns recent sensitive-read rows. Admin only;
+// the agent never sees this. It is a read of the log itself, so it
+// does not write a new log row.
+func (s *Service) ListSensitiveReads(ctx context.Context, employeeID string, limit int) ([]SensitiveReadView, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return nil, err
+	}
+	if err := noAgent(ctx); err != nil {
+		return nil, err
+	}
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	out := []SensitiveReadView{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select id::text, coalesce(employee_id::text,''), coalesce(reader_id::text,''),
+			       reader_role, actor_type, action, exposed, fields, created_at::text
+			from hr_sensitive_read_log
+			where tenant_id=$1 and ($2='' or employee_id=$2::uuid)
+			order by created_at desc limit $3`, httpx.TenantID(ctx), employeeID, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v SensitiveReadView
+			var raw []byte
+			if err := rows.Scan(&v.ID, &v.EmployeeID, &v.ReaderID, &v.ReaderRole, &v.ActorType, &v.Action, &v.Exposed, &raw, &v.CreatedAt); err != nil {
+				return err
+			}
+			_ = json.Unmarshal(raw, &v.Fields)
+			if v.Fields == nil {
+				v.Fields = []string{}
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // CreateTerm adds employment terms.
@@ -291,16 +435,28 @@ func (s *Service) CreateTerm(ctx context.Context, in CreateTermInput) error {
 	})
 }
 
-// SetBank stores only masked bank data. Full numbers never enter the DB here.
+// SetBank stores masked bank data as the new default account. The
+// old default is deactivated, never deleted, so history stays.
+// Multiple accounts per person are supported (0026).
 func (s *Service) SetBank(ctx context.Context, employeeID, holder, routingLast4, accountLast4 string) error {
+	return s.SetBankSealed(ctx, employeeID, holder, routingLast4, accountLast4, "", "")
+}
+
+// SetBankSealed stores masked data plus sealed full numbers (already
+// encrypted server-side). Sealed values are only decrypted by the
+// payment file builder; screens see last-4 only.
+func (s *Service) SetBankSealed(ctx context.Context, employeeID, holder, routingLast4, accountLast4, sealedAccount, sealedRouting string) error {
 	return s.tenant(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			insert into employee_bank (tenant_id, employee_id, account_holder, routing_last4, account_last4)
-			values ($1,$2,nullif($3,''),nullif($4,''),nullif($5,''))
-			on conflict (tenant_id, employee_id) do update set
-			  account_holder=excluded.account_holder, routing_last4=excluded.routing_last4, account_last4=excluded.account_last4`,
-			httpx.TenantID(ctx), employeeID, holder, routingLast4, accountLast4)
-		if err != nil {
+		tenantID := httpx.TenantID(ctx)
+		if _, err := tx.Exec(ctx, `
+			update employee_bank set is_default=false, active=false
+			where tenant_id=$1 and employee_id=$2 and active`, tenantID, employeeID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into employee_bank (tenant_id, employee_id, account_holder, routing_last4, account_last4, is_default, active, sealed_account, sealed_routing)
+			values ($1,$2,nullif($3,''),nullif($4,''),nullif($5,''),true,true,$6,$7)`,
+			tenantID, employeeID, holder, routingLast4, accountLast4, sealedAccount, sealedRouting); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.bank.set", "employee", employeeID, nil, nil)
@@ -395,6 +551,9 @@ func (s *Service) ListLeave(ctx context.Context, employeeID, status string) ([]L
 // DecideLeave approves or rejects a pending leave request.
 // Approved unpaid leave reduces pay in the payroll calculation.
 func (s *Service) DecideLeave(ctx context.Context, leaveID string, approve bool) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	status := "rejected"
 	if approve {
 		status = "approved"

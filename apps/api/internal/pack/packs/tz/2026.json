@@ -1,0 +1,128 @@
+{
+  "key": "tz-2026",
+  "name": "Tanzania (2026)",
+  "year": 2026,
+  "country": "TZ",
+  "currency": "TZS",
+  "effective_from": "2026-01-01",
+  "effective_to": null,
+  "source": "TRA Taxes and Duties at a Glance 2025/2026; NSSF Act; WCF Act. DRAFT: SDL 3.5% (10+ employees) gated by employee_count condition; NHIF employer 3% on gross (NHIF Act s9; base definition to confirm with NHIF/NSSF) - accountant sign-off open",
+  "status": "draft",
+  "tax_year_start": {"start_month": 1, "start_day": 1},
+  "accounts": [
+    {"code": "1010", "name": "Checking", "type": "asset", "normal": "debit"},
+    {"code": "1100", "name": "Accounts Receivable", "type": "asset", "normal": "debit"},
+    {"code": "2010", "name": "Accounts Payable", "type": "liability", "normal": "credit"},
+    {"code": "2100", "name": "Payroll Tax Payable", "type": "liability", "normal": "credit"},
+    {"code": "2110", "name": "Wages Payable", "type": "liability", "normal": "credit"},
+    {"code": "3010", "name": "Owner Capital", "type": "equity", "normal": "credit"},
+    {"code": "4010", "name": "Revenue", "type": "income", "normal": "credit"},
+    {"code": "5010", "name": "Wages Expense", "type": "expense", "normal": "debit"},
+    {"code": "5020", "name": "Payroll Tax Expense", "type": "expense", "normal": "debit"},
+    {"code": "5030", "name": "Office Expense", "type": "expense", "normal": "debit"},
+    {"code": "1510", "name": "Fixed Assets", "type": "asset", "normal": "debit"},
+    {"code": "1520", "name": "Accumulated Depreciation", "type": "asset", "normal": "credit"},
+    {"code": "2105", "name": "VAT Payable", "type": "liability", "normal": "credit"},
+    {"code": "4090", "name": "FX Gain", "type": "income", "normal": "credit"},
+    {"code": "5040", "name": "Depreciation Expense", "type": "expense", "normal": "debit"},
+    {"code": "5050", "name": "FX Loss", "type": "expense", "normal": "debit"}
+  ],
+  "pay_elements": [
+    {"code": "basic_pay", "name": "Basic Salary", "kind": "earning"},
+    {"code": "paye", "name": "PAYE", "kind": "deduction"},
+    {"code": "nssf", "name": "NSSF (employee)", "kind": "deduction"},
+    {"code": "nhif", "name": "NHIF (employee)", "kind": "deduction"},
+    {"code": "nssf_employer", "name": "NSSF (employer)", "kind": "employer_cost"},
+    {"code": "nhif_employer", "name": "NHIF (employer)", "kind": "employer_cost"},
+    {"code": "wcf", "name": "WCF (employer)", "kind": "employer_cost"},
+    {"code": "sdl", "name": "SDL (employer, 10+ staff)", "kind": "employer_cost"}
+  ],
+  "lines": [
+    {
+      "code": "tz_nssf_employee", "name": "NSSF (employee 10%)", "module": "nssf",
+      "expression": "gross_cents*0.10",
+      "side": "worker", "base": "gross", "order": 1, "cumulative": false, "before_tax": true,
+      "account_code": "2100", "tax_group": "resident", "slot": "fica", "exempt_flag": "fica_exempt",
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 20000000},
+        {"input": {"gross_cents": 50000000}, "expected": 5000000}
+      ]
+    },
+    {
+      "code": "tz_nhif_employee", "name": "NHIF (employee 3%)", "module": "nhif",
+      "expression": "gross_cents*0.03",
+      "side": "worker", "base": "gross", "order": 2, "cumulative": false, "before_tax": false,
+      "account_code": "2100", "tax_group": "resident", "slot": "state", "exempt_flag": "state_exempt",
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 6000000},
+        {"input": {"gross_cents": 50000000}, "expected": 1500000}
+      ]
+    },
+    {
+      "code": "tz_paye_resident", "name": "PAYE (resident)", "module": "income_tax",
+      "expression": "if(taxable_cents<=27000000,0,if(taxable_cents<=52000000,(taxable_cents-27000000)*0.08,if(taxable_cents<=76000000,2000000+(taxable_cents-52000000)*0.20,if(taxable_cents<=100000000,6800000+(taxable_cents-76000000)*0.25,12800000+(taxable_cents-100000000)*0.30))))",
+      "side": "worker", "base": "taxable", "order": 3, "cumulative": false,
+      "account_code": "2100", "tax_group": "resident", "slot": "federal", "exempt_flag": "fed_exempt",
+      "tests": [
+        {"input": {"taxable_cents": 27000000}, "expected": 0},
+        {"input": {"taxable_cents": 30000000}, "expected": 240000},
+        {"input": {"taxable_cents": 52000000}, "expected": 2000000},
+        {"input": {"taxable_cents": 76000000}, "expected": 6800000},
+        {"input": {"taxable_cents": 100000000}, "expected": 12800000},
+        {"input": {"taxable_cents": 120000000}, "expected": 18800000},
+        {"input": {"taxable_cents": 20000000}, "expected": 0}
+      ]
+    },
+    {
+      "code": "tz_paye_nonresident", "name": "PAYE (non-resident 15% of gross)", "module": "income_tax",
+      "expression": "gross_cents*0.15",
+      "side": "worker", "base": "gross", "order": 3, "cumulative": false,
+      "account_code": "2100", "tax_group": "nonresident", "slot": "federal", "exempt_flag": "fed_exempt",
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 30000000},
+        {"input": {"gross_cents": 100000000}, "expected": 15000000}
+      ]
+    },
+    {
+      "code": "tz_nssf_employer", "name": "NSSF (employer 10%)", "module": "nssf",
+      "expression": "gross_cents*0.10",
+      "side": "employer", "base": "gross", "order": 4, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 20000000}
+      ]
+    },
+    {
+      "code": "tz_wcf_employer", "name": "WCF (employer 0.5%)", "module": "wcf",
+      "expression": "gross_cents*0.005",
+      "side": "employer", "base": "gross", "order": 5, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 1000000},
+        {"input": {"gross_cents": 100000000}, "expected": 500000}
+      ]
+    },
+    {
+      "code": "tz_nhif_employer", "name": "NHIF (employer 3%)", "module": "nhif",
+      "expression": "gross_cents*0.03",
+      "side": "employer", "base": "gross", "order": 6, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 6000000},
+        {"input": {"gross_cents": 100000000}, "expected": 3000000}
+      ]
+    },
+    {
+      "code": "tz_sdl_employer", "name": "Skills Development Levy (employer 3.5%, 10+ employees)", "module": "sdl",
+      "expression": "gross_cents*0.035",
+      "side": "employer", "base": "gross", "order": 7, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "condition": {"attr": "employee_count", "op": "gte", "value": "10"},
+      "tests": [
+        {"input": {"gross_cents": 200000000}, "expected": 7000000},
+        {"input": {"gross_cents": 100000000}, "expected": 3500000}
+      ]
+    }
+  ],
+  "journal_mapping": {"wages_expense": "5010", "employer_tax_expense": "5020", "wages_payable": "2110", "payroll_tax_payable": "2100"}
+}

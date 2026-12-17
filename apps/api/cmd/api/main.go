@@ -111,6 +111,17 @@ func main() {
 				} else if n > 0 {
 					logger.Info("outbox processed", "count", n)
 				}
+				// Once a day, queue overdue-bill alerts (idempotent).
+				if time.Now().UTC().Minute() == 0 && time.Now().UTC().Second() < 20 {
+					if _, werr := srv.Acct.ProcessWebhooks(ctx); werr != nil {
+					slog.Warn("webhook processing", "err", werr)
+				}
+				if m, aerr := srv.Acct.AlertOverdueBills(ctx); aerr != nil {
+						logger.Warn("bill alerts", "error", aerr)
+					} else if m > 0 {
+						logger.Info("bill alerts queued", "count", m)
+					}
+				}
 			}
 		}
 	}()

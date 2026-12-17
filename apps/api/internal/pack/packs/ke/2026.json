@@ -1,0 +1,113 @@
+{
+  "key": "ke-2026",
+  "name": "Kenya (2026)",
+  "year": 2026,
+  "country": "KE",
+  "currency": "KES",
+  "effective_from": "2026-01-01",
+  "effective_to": null,
+  "source": "KRA PAYE bands; NSSF Act Year 4 from Feb 2026 (NEL 9,000, UEL 108,000, cap 6,480/mo); SHIF 2.75% min 300; Housing Levy 1.5%; NITA 50. DRAFT: pensionable pay = gross (no tier split); rent relief n/a; accountant sign-off open",
+  "status": "draft",
+  "tax_year_start": {"start_month": 1, "start_day": 1},
+  "accounts": [
+    {"code": "1010", "name": "Checking", "type": "asset", "normal": "debit"},
+    {"code": "1100", "name": "Accounts Receivable", "type": "asset", "normal": "debit"},
+    {"code": "2010", "name": "Accounts Payable", "type": "liability", "normal": "credit"},
+    {"code": "2100", "name": "Payroll Tax Payable", "type": "liability", "normal": "credit"},
+    {"code": "2110", "name": "Wages Payable", "type": "liability", "normal": "credit"},
+    {"code": "3010", "name": "Owner Capital", "type": "equity", "normal": "credit"},
+    {"code": "4010", "name": "Revenue", "type": "income", "normal": "credit"},
+    {"code": "5010", "name": "Wages Expense", "type": "expense", "normal": "debit"},
+    {"code": "5020", "name": "Payroll Tax Expense", "type": "expense", "normal": "debit"},
+    {"code": "5030", "name": "Office Expense", "type": "expense", "normal": "debit"},
+    {"code": "1510", "name": "Fixed Assets", "type": "asset", "normal": "debit"},
+    {"code": "1520", "name": "Accumulated Depreciation", "type": "asset", "normal": "credit"},
+    {"code": "2105", "name": "VAT Payable", "type": "liability", "normal": "credit"},
+    {"code": "4090", "name": "FX Gain", "type": "income", "normal": "credit"},
+    {"code": "5040", "name": "Depreciation Expense", "type": "expense", "normal": "debit"},
+    {"code": "5050", "name": "FX Loss", "type": "expense", "normal": "debit"}
+  ],
+  "pay_elements": [
+    {"code": "basic_pay", "name": "Basic Salary", "kind": "earning"},
+    {"code": "paye", "name": "PAYE", "kind": "deduction"},
+    {"code": "nssf", "name": "NSSF (employee)", "kind": "deduction"},
+    {"code": "shif", "name": "SHIF (employee)", "kind": "deduction"},
+    {"code": "housing_levy", "name": "Housing Levy (employee)", "kind": "deduction"},
+    {"code": "nssf_employer", "name": "NSSF (employer)", "kind": "employer_cost"},
+    {"code": "housing_levy_employer", "name": "Housing Levy (employer)", "kind": "employer_cost"},
+    {"code": "nita", "name": "NITA Levy", "kind": "employer_cost"}
+  ],
+  "lines": [
+    {
+      "code": "ke_nssf", "name": "NSSF (employee)", "module": "nssf",
+      "expression": "min(gross_cents*0.06,648000)",
+      "side": "worker", "base": "gross", "order": 1, "cumulative": false, "before_tax": true,
+      "account_code": "2100", "tax_group": "resident", "slot": "fica", "exempt_flag": "fica_exempt",
+      "tests": [
+        {"input": {"gross_cents": 10000000}, "expected": 600000},
+        {"input": {"gross_cents": 5000000}, "expected": 300000},
+        {"input": {"gross_cents": 20000000}, "expected": 648000}
+      ]
+    },
+    {
+      "code": "ke_shif", "name": "SHIF (employee)", "module": "shif",
+      "expression": "max(gross_cents*0.0275,30000)",
+      "side": "worker", "base": "gross", "order": 2, "cumulative": false, "before_tax": true,
+      "account_code": "2100", "tax_group": "resident", "slot": "state", "exempt_flag": "state_exempt",
+      "tests": [
+        {"input": {"gross_cents": 10000000}, "expected": 275000},
+        {"input": {"gross_cents": 4000000}, "expected": 110000}
+      ]
+    },
+    {
+      "code": "ke_housing_levy", "name": "Housing Levy (employee)", "module": "housing",
+      "expression": "gross_cents*0.015",
+      "side": "worker", "base": "gross", "order": 3, "cumulative": false, "before_tax": true,
+      "account_code": "2100", "tax_group": "resident", "slot": "federal", "exempt_flag": "fed_exempt",
+      "tests": [
+        {"input": {"gross_cents": 10000000}, "expected": 150000},
+        {"input": {"gross_cents": 4000000}, "expected": 60000}
+      ]
+    },
+    {
+      "code": "ke_paye", "name": "PAYE", "module": "income_tax",
+      "expression": "max(min(taxable_cents,2400000)*0.10+max(min(taxable_cents,3233300)-2400000,0)*0.25+max(min(taxable_cents,50000000)-3233300,0)*0.30+max(min(taxable_cents,80000000)-50000000,0)*0.325+max(taxable_cents-80000000,0)*0.35-240000,0)",
+      "side": "worker", "base": "taxable", "order": 4, "cumulative": false,
+      "account_code": "2100", "tax_group": "resident", "slot": "federal", "exempt_flag": "",
+      "tests": [
+        {"input": {"taxable_cents": 8975000}, "expected": 1930835},
+        {"input": {"taxable_cents": 2000000}, "expected": 0},
+        {"input": {"taxable_cents": 2400000}, "expected": 0}
+      ]
+    },
+    {
+      "code": "ke_nssf_employer", "name": "NSSF (employer)", "module": "nssf",
+      "expression": "min(gross_cents*0.06,648000)",
+      "side": "employer", "base": "gross", "order": 5, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "tests": [
+        {"input": {"gross_cents": 10000000}, "expected": 600000}
+      ]
+    },
+    {
+      "code": "ke_housing_levy_employer", "name": "Housing Levy (employer)", "module": "housing",
+      "expression": "gross_cents*0.015",
+      "side": "employer", "base": "gross", "order": 6, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "tests": [
+        {"input": {"gross_cents": 10000000}, "expected": 150000}
+      ]
+    },
+    {
+      "code": "ke_nita", "name": "NITA Levy", "module": "nita",
+      "expression": "5000",
+      "side": "employer", "base": "gross", "order": 7, "cumulative": false,
+      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "tests": [
+        {"input": {"gross_cents": 10000000}, "expected": 5000},
+        {"input": {"gross_cents": 1000000}, "expected": 5000}
+      ]
+    }
+  ],
+  "journal_mapping": {"wages_expense": "5010", "employer_tax_expense": "5020", "wages_payable": "2110", "payroll_tax_payable": "2100"}
+}

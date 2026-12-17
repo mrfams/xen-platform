@@ -17,6 +17,8 @@ type Config struct {
 	ResendAPIKey      string
 	EmailFrom         string
 	TriggerSecretKey  string
+	OIDCSecret        string
+	FilingEnabled     bool
 }
 
 // Load reads the environment and returns a Config.
@@ -32,6 +34,8 @@ func Load() (Config, error) {
 		ResendAPIKey:      os.Getenv("RESEND_API_KEY"),
 		EmailFrom:         getenv("EMAIL_FROM", "no-reply@example.com"),
 		TriggerSecretKey:  os.Getenv("TRIGGER_SECRET_KEY"),
+		OIDCSecret:        os.Getenv("FLOW_OIDC_SECRET"),
+		FilingEnabled:     getbool("FLOW_FILING_ENABLED", false),
 	}
 
 	if c.DatabaseURL == "" {

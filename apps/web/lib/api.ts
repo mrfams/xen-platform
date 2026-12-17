@@ -17,22 +17,215 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
   const res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...headers, ...(init?.headers ?? {}) } });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, body?.error?.code ?? "error", body?.error?.message ?? res.statusText);
+    handle401(res.status);
+    const serverText = typeof body?.error === "string" ? body.error : body?.error?.message;
+    const fallback = res.status === 401 ? "Please sign in again." : res.statusText || "Something went wrong.";
+    throw new ApiError(res.status, body?.error?.code ?? "error", serverText ?? fallback);
   }
-  return body as T;
+  return (body === null ? [] : body) as T;
 }
 
 export type AuthOut = {
   token: string; refresh: string; user_id: string; email: string;
   tenant_id: string; role: string; expires_at: string;
+  joined?: boolean; new_account?: boolean;
 };
 
+export type Org = {
+  id: string; name: string; slug: string; org_type: string; country: string; currency: string;
+  timezone: string; location: string; legal_name: string; registration_number: string;
+  tax_id: string; address: string; custom_fields: { label: string; value: string }[];
+  created_at?: string;
+};
+export type MeOut = {
+  user_id: string; tenant_id: string; role: string; role_rank: number; actor: string;
+  permissions: string[]; email?: string; name?: string; organization?: Org;
+};
+export type PermDef = { key: string; group: string; label: string; description: string };
+export type RoleOut = {
+  key: string; name: string; description: string; rank: number; is_system: boolean;
+  permissions: string[]; member_count: number;
+};
+export type InvitationOut = {
+  id: string; email?: string; kind: string; role_key: string; role_label: string; status: string;
+  max_uses: number; uses: number; expires_at: string; created_at: string;
+  invited_by_name?: string; invite_url?: string;
+};
+
+export type AgentPending = {
+  type: string;
+  tool_call_id?: string;
+  name?: string;
+  args?: { action_id?: string; args?: Record<string, unknown> };
+  description?: string;
+};
+export type AgentChat = {
+  id: string; title: string; mode: string; plan: boolean; model: string;
+  created_at?: string; updated_at?: string;
+};
+export type AgentConfig = {
+  defaultModel: string;
+  models: { id: string; label: string }[];
+  judgeModel: string; judgeReady: boolean; providers: string[]; anyReady: boolean;
+  storage: string; modules: { id: string; name: string; blurb: string; count: number }[];
+};
+
+export const agentApi = {
+  config: () => request<AgentConfig>("/v1/agent/config"),
+  modules: () => request<{ modules: AgentConfig["modules"] }>("/v1/agent/modules"),
+  listChats: async () => (await request<{ chats: AgentChat[] }>("/v1/agent/chats")).chats,
+  createChat: async (b: { title?: string; mode?: string; plan?: boolean; model?: string }) =>
+    (await request<{ chat: AgentChat }>("/v1/agent/chats", { method: "POST", body: JSON.stringify(b) })).chat,
+  getChat: (id: string) =>
+    request<{ chat: AgentChat; messages: any[]; pending: AgentPending | null; files: any[] }>(`/v1/agent/chats/${id}`),
+  patchChat: async (id: string, b: { title?: string; mode?: string; plan?: boolean; model?: string }) =>
+    (await request<{ chat: AgentChat }>(`/v1/agent/chats/${id}`, { method: "PATCH", body: JSON.stringify(b) })).chat,
+  deleteChat: (id: string) => request(`/v1/agent/chats/${id}`, { method: "DELETE" }),
+  pending: async (id: string) => (await request<{ pending: AgentPending | null }>(`/v1/agent/chats/${id}/pending`)).pending,
+  uploadFile: async (chatId: string, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const t = typeof window !== "undefined" ? localStorage.getItem("flow_token") ?? "" : "";
+    const res = await fetch(`${API_URL}/v1/agent/chats/${chatId}/files`, {
+      method: "POST", headers: t ? { Authorization: `Bearer ${t}` } : {}, body: fd,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) { handle401(res.status); throw new ApiError(res.status, body?.error?.code ?? "error", typeof body?.error === "string" ? body.error : body?.error?.message ?? (res.status === 401 ? "Please sign in again." : res.statusText || "Something went wrong.")); }
+    return body?.file ?? body;
+  },
+  listFiles: async (chatId: string) =>
+    (await request<{ files: any[] }>(`/v1/agent/chats/${chatId}/files`)).files,
+  memories: async () => (await request<{ memories: any[] }>("/v1/agent/memory")).memories,
+  createMemory: (body: string) => request("/v1/agent/memory", { method: "POST", body: JSON.stringify({ body }) }),
+  deleteMemory: (id: string) => request(`/v1/agent/memory/${id}`, { method: "DELETE" }),
+  knowledge: async () => (await request<{ knowledge: any[] }>("/v1/agent/knowledge")).knowledge,
+  createKnowledge: (title: string, body: string) =>
+    request("/v1/agent/knowledge", { method: "POST", body: JSON.stringify({ title, body }) }),
+  deleteKnowledge: (id: string) => request(`/v1/agent/knowledge/${id}`, { method: "DELETE" }),
+  onboarding: async () => (await request<{ onboarding: any }>("/v1/agent/onboarding")).onboarding,
+  onboardingAnswers: async (answers: Record<string, string>) =>
+    (await request<any>("/v1/agent/onboarding/answers", { method: "POST", body: JSON.stringify({ answers }) })).onboarding,
+  onboardingStep: async (id: string, decision: "approve" | "skip") =>
+    request<any>(`/v1/agent/onboarding/steps/${id}/decide`, { method: "POST", body: JSON.stringify({ decision }) }),
+  onboardingFinish: async () =>
+    (await request<any>("/v1/agent/onboarding/finish", { method: "POST", body: "{}" })).onboarding,
+  onboardingLaterDone: async (id: string) =>
+    (await request<any>(`/v1/agent/onboarding/later/${id}/done`, { method: "POST", body: "{}" })).onboarding,
+};
+
+/**
+ * Stream one chat turn or one resume over Server-Sent Events.
+ * Calls onToken for each text piece, onPending when the agent stops
+ * to ask, onMessage for the saved final reply, onError, onDone.
+ */
+export async function streamChatTurn(
+  path: string,
+  payload: unknown,
+  handlers: {
+    onToken?: (t: string) => void;
+    onToolCall?: (c: { name: string; args?: any }) => void;
+    onToolResult?: (r: { name: string; result?: any }) => void;
+    onPending?: (p: AgentPending) => void;
+    onMessage?: (m: { id: string; role: string; body: string }) => void;
+    onError?: (message: string) => void;
+    onDone?: (pending: AgentPending | null) => void;
+    signal?: AbortSignal;
+  },
+): Promise<void> {
+  const t = typeof window !== "undefined" ? localStorage.getItem("flow_token") ?? "" : "";
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+    body: JSON.stringify(payload),
+    signal: handlers.signal,
+  });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({}));
+    handle401(res.status);
+    throw new ApiError(res.status, body?.error?.code ?? "error", typeof body?.error === "string" ? body.error : body?.error?.message ?? (res.status === 401 ? "Please sign in again." : res.statusText || "Something went wrong."));
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let event = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n\n")) >= 0) {
+      const block = buf.slice(0, idx);
+      buf = buf.slice(idx + 2);
+      let data = "";
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trim();
+      }
+      if (!data) { event = ""; continue; }
+      let j: any;
+      try { j = JSON.parse(data); } catch { event = ""; continue; }
+      if (event === "token") handlers.onToken?.(String(j.text ?? ""));
+      else if (event === "tool_call") handlers.onToolCall?.(j);
+      else if (event === "tool_result") handlers.onToolResult?.(j);
+      else if (event === "pending") handlers.onPending?.(j.pending);
+      else if (event === "message") handlers.onMessage?.(j);
+      else if (event === "error") handlers.onError?.(String(j.message ?? "Something went wrong."));
+      else if (event === "done") handlers.onDone?.(j.pending ?? null);
+      event = "";
+    }
+  }
+}
+
 export const api = {
-  signup: (company_name: string, email: string, password: string, name?: string) =>
-    request<AuthOut>("/v1/auth/signup", { method: "POST", body: JSON.stringify({ company_name, email, password, name }) }),
+  signup: (b: { company_name: string; email: string; password: string; name?: string; country?: string; currency?: string; org_type?: string; timezone?: string; location?: string; legal_name?: string }) =>
+    request<AuthOut>("/v1/auth/signup", { method: "POST", body: JSON.stringify({ name: "", country: "", currency: "", org_type: "", timezone: "", location: "", legal_name: "", ...b }) }),
+  auditLog: (limit = 50, offset = 0) => request<any[]>(`/v1/audit-log?limit=${limit}&offset=${offset}`),
+  billDuplicates: (b: { vendor_name: string; number: string; total_cents: number; issue_date?: string }) =>
+    request<any[]>(`/v1/bills/duplicates?vendor_name=${encodeURIComponent(b.vendor_name)}&number=${encodeURIComponent(b.number)}&total_cents=${b.total_cents}${b.issue_date ? `&issue_date=${b.issue_date}` : ""}`),
+  captureBill: (b: unknown) => request<any>("/v1/bills/capture", { method: "POST", body: JSON.stringify(b) }),
+  importBankCSV: (b: unknown) => request<any>("/v1/bank-imports/csv", { method: "POST", body: JSON.stringify(b) }),
   login: (email: string, password: string) =>
     request<AuthOut>("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  me: () => request<{ user_id: string; tenant_id: string; role: string }>("/v1/me"),
+  me: () => request<MeOut>("/v1/me"),
+  switchOrg: (tenant_id: string) => request<{ tenant_id: string; role: string; organization: Org }>("/v1/auth/switch-org", { method: "POST", body: JSON.stringify({ tenant_id }) }),
+  organizations: () => request<Array<{ tenant_id: string; name: string; slug: string; org_type: string; country: string; currency: string; timezone: string; role: string; active: boolean }>>("/v1/organizations"),
+  createOrganization: (b: Partial<Org> & { name: string }) => request<Org>("/v1/organizations", { method: "POST", body: JSON.stringify(b) }),
+  organization: () => request<Org>("/v1/organization"),
+  updateOrganization: (b: Partial<Org>) => request<Org>("/v1/organization", { method: "PATCH", body: JSON.stringify(b) }),
+  orgStructure: () => request<any>("/v1/organization/structure"),
+  orgRoles: () => request<{ roles: RoleOut[]; permissions: PermDef[]; can_manage: boolean }>("/v1/org/roles"),
+  createRole: (b: { name: string; description?: string; base_role?: string; permissions?: string[] }) => request<RoleOut>("/v1/org/roles", { method: "POST", body: JSON.stringify(b) }),
+  updateRole: (key: string, b: { name?: string; description?: string; permissions?: string[] }) => request(`/v1/org/roles/${encodeURIComponent(key)}`, { method: "PATCH", body: JSON.stringify(b) }),
+  deleteRole: (key: string) => request(`/v1/org/roles/${encodeURIComponent(key)}`, { method: "DELETE" }),
+  updateMember: (userID: string, b: { role?: string; permissions?: { permission: string; effect: "allow" | "deny" }[] }) =>
+    request(`/v1/members/${encodeURIComponent(userID)}`, { method: "PATCH", body: JSON.stringify(b) }),
+  suspendMember: (userID: string) => request(`/v1/members/${encodeURIComponent(userID)}/suspend`, { method: "POST", body: "{}" }),
+  restoreMember: (userID: string) => request(`/v1/members/${encodeURIComponent(userID)}/restore`, { method: "POST", body: "{}" }),
+  removeMember: (userID: string) => request(`/v1/members/${encodeURIComponent(userID)}`, { method: "DELETE" }),
+  invitations: () => request<InvitationOut[]>("/v1/invitations"),
+  createInvitation: (b: { email?: string; role: string; kind?: string; expires_in_days?: number; max_uses?: number }) =>
+    request<InvitationOut>("/v1/invitations", { method: "POST", body: JSON.stringify(b) }),
+  bulkInvite: (b: { invites: { email: string; role: string }[]; expires_in_days?: number }) =>
+    request<{ results: any[]; sent: number; total: number }>("/v1/invitations/bulk", { method: "POST", body: JSON.stringify(b) }),
+  resendInvitation: (id: string) => request<InvitationOut>(`/v1/invitations/${encodeURIComponent(id)}/resend`, { method: "POST", body: "{}" }),
+  revokeInvitation: (id: string) => request(`/v1/invitations/${encodeURIComponent(id)}/revoke`, { method: "POST", body: "{}" }),
+  invitePreview: (token: string) => request<any>(`/v1/invite/${encodeURIComponent(token)}`),
+  acceptInvite: (token: string, b: { name?: string; email?: string; password?: string }) =>
+    request<AuthOut>(`/v1/invite/${encodeURIComponent(token)}/accept`, { method: "POST", body: JSON.stringify(b) }),
+  declineInvite: (token: string) => request(`/v1/invite/${encodeURIComponent(token)}/decline`, { method: "POST", body: "{}" }),
+  ownershipTransfers: () => request<any[]>("/v1/ownership/transfers"),
+  createOwnershipTransfer: (user_id: string) => request<any>("/v1/ownership/transfers", { method: "POST", body: JSON.stringify({ user_id }) }),
+  acceptOwnershipTransfer: (id: string) => request(`/v1/ownership/transfers/${encodeURIComponent(id)}/accept`, { method: "POST", body: "{}" }),
+  cancelOwnershipTransfer: (id: string) => request(`/v1/ownership/transfers/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" }),
+  createTeam: (b: { name: string; code?: string; description?: string; department_id?: string }) => request<any>("/v1/teams", { method: "POST", body: JSON.stringify(b) }),
+  deleteTeam: (id: string) => request(`/v1/teams/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  createLocation: (b: { name: string; kind?: string; country?: string; city?: string; address?: string; timezone?: string }) => request<any>("/v1/locations", { method: "POST", body: JSON.stringify(b) }),
+  deleteLocation: (id: string) => request(`/v1/locations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  createEntity: (b: unknown) => request<any>("/v1/entities", { method: "POST", body: JSON.stringify(b) }),
+  createDepartment: (b: { name: string; code?: string; parent_id?: string }) => request<any>("/v1/departments", { method: "POST", body: JSON.stringify(b) }),
+  createCostCenter: (b: { code: string; name: string; department_id?: string }) => request<any>("/v1/cost-centers", { method: "POST", body: JSON.stringify(b) }),
+  createProject: (b: { code: string; name: string }) => request<any>("/v1/projects", { method: "POST", body: JSON.stringify(b) }),
+  updateEntity: (id: string, b: unknown) => request<any>(`/v1/entities/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(b) }),
   meProfile: () => request<any>("/v1/me/profile"),
   mfaStatus: () => request<any>("/v1/auth/mfa/status"),
   mfaEnroll: () => request<any>("/v1/auth/mfa/enroll", { method: "POST", body: "{}" }),
@@ -40,17 +233,17 @@ export const api = {
   mfaDisable: (code: string) => request<any>("/v1/auth/mfa/disable", { method: "POST", body: JSON.stringify({ code }) }),
   revokeAll: () => request("/v1/auth/revoke-all", { method: "POST", body: "{}" }),
   members: () => request<any[]>("/v1/members"),
-  createMember: (b: unknown) => request("/v1/members", { method: "POST", body: JSON.stringify(b) }),
   apiKeys: () => request<any[]>("/v1/api-keys"),
   createApiKey: (b: unknown) => request<any>("/v1/api-keys", { method: "POST", body: JSON.stringify(b) }),
   revokeApiKey: (id: string) => request(`/v1/api-keys/${id}/revoke`, { method: "POST", body: "{}" }),
-  tenants: () => request<Array<{ tenant_id: string; name: string; role: string }>>("/v1/tenants"),
+  tenants: () => request<Array<{ tenant_id: string; name: string; role: string; org_type?: string; active?: boolean }>>("/v1/tenants"),
   installUSPack: () => request("/v1/packs/us/install", { method: "POST", body: "{}" }),
   employees: (q = "") => request<{ items: any[]; total: number }>(`/v1/employees?q=${encodeURIComponent(q)}`),
   createEmployee: (b: unknown) => request("/v1/employees", { method: "POST", body: JSON.stringify(b) }),
   createTerm: (b: unknown) => request("/v1/employees/terms", { method: "POST", body: JSON.stringify(b) }),
   payRuns: () => request<any[]>("/v1/pay-runs"),
   createPayRun: (b: unknown) => request("/v1/pay-runs", { method: "POST", body: JSON.stringify(b) }),
+  payRun: (id: string) => request<any>(`/v1/pay-runs/${id}`),
   calculatePayRun: (id: string) => request(`/v1/pay-runs/${id}/calculate`, { method: "POST", body: "{}" }),
   approvePayRun: (id: string) => request(`/v1/pay-runs/${id}/approve`, { method: "POST", body: "{}" }),
   postPayRun: (id: string) => request(`/v1/pay-runs/${id}/post`, { method: "POST", body: "{}" }),
@@ -66,15 +259,11 @@ export const api = {
     request("/v1/rules/test", { method: "POST", body: JSON.stringify({ expression, cases }) }),
   metaObjects: () => request<any[]>("/v1/meta/objects"),
   addField: (b: unknown) => request("/v1/meta/fields", { method: "POST", body: JSON.stringify(b) }),
-  pendingActions: () => request<any[]>("/v1/agents/actions/pending"),
-  proposeAction: (b: unknown) => request("/v1/agents/actions", { method: "POST", body: JSON.stringify(b) }),
-  decideAction: (id: string, approve: boolean) =>
-    request(`/v1/agents/actions/${id}/decide`, { method: "POST", body: JSON.stringify({ approve }) }),
-  detectors: () => request<any[]>("/v1/agents/detectors"),
   createInvoice: (b: unknown) => request("/v1/invoices", { method: "POST", body: JSON.stringify(b) }),
   invoices: (status = "") => request<any[]>(`/v1/invoices${status ? `?status=${status}` : ""}`),
   voidInvoice: (id: string) => request(`/v1/invoices/${id}/void`, { method: "POST", body: "{}" }),
   bills: (status = "") => request<any[]>(`/v1/bills${status ? `?status=${status}` : ""}`),
+  bill: (id: string) => request<any>(`/v1/bills/${encodeURIComponent(id)}`),
   approveBill: (id: string) => request(`/v1/bills/${id}/approve`, { method: "POST", body: "{}" }),
   postBill: (id: string) => request(`/v1/bills/${id}/post`, { method: "POST", body: "{}" }),
   creditNotes: () => request<any[]>("/v1/credit-notes"),
@@ -114,27 +303,6 @@ export const api = {
   createBill: (b: unknown) => request("/v1/bills", { method: "POST", body: JSON.stringify(b) }),
   recordPayment: (b: unknown) => request("/v1/payments", { method: "POST", body: JSON.stringify(b) }),
   capabilities: () => request<any[]>("/v1/capabilities"),
-  today: () => request<any>("/v1/agents/today"),
-  detectorsAll: () => request<any[]>("/v1/agents/detectors"),
-  agentRuns: () => request<any[]>("/v1/agents/runs"),
-  tools: () => request<any[]>("/v1/agents/tools"),
-  policies: () => request<any[]>("/v1/agents/policies"),
-  setPolicy: (b: unknown) => request("/v1/agents/policies", { method: "POST", body: JSON.stringify(b) }),
-  identities: () => request<any[]>("/v1/agents/identities"),
-  createIdentity: (name: string, role: string) => request<any>("/v1/agents/identities", { method: "POST", body: JSON.stringify({ name, role }) }),
-  killSwitch: (id: string, enabled: boolean) =>
-    request(`/v1/agents/identities/${id}/kill-switch`, { method: "POST", body: JSON.stringify({ enabled }) }),
-  memories: () => request<any[]>("/v1/agents/memories"),
-  searchMemories: (q: string) => request<any[]>(`/v1/agents/memories/search?q=${encodeURIComponent(q)}`),
-  createMemory: (b: unknown) => request("/v1/agents/memories", { method: "POST", body: JSON.stringify(b) }),
-  deleteMemory: (id: string) => request(`/v1/agents/memories/${id}`, { method: "DELETE" }),
-  knowledge: () => request<any[]>("/v1/agents/knowledge"),
-  searchKnowledge: (q: string) => request<any[]>(`/v1/agents/knowledge/search?q=${encodeURIComponent(q)}`),
-  createKnowledge: (b: unknown) => request("/v1/agents/knowledge", { method: "POST", body: JSON.stringify(b) }),
-  deleteKnowledge: (id: string) => request(`/v1/agents/knowledge/${id}`, { method: "DELETE" }),
-  gaps: () => request<any[]>("/v1/agents/gaps"),
-  logGap: (b: unknown) => request("/v1/agents/gaps", { method: "POST", body: JSON.stringify(b) }),
-  conversations: () => request<any[]>("/v1/agents/conversations"),
   meEmployee: () => request<any>("/v1/me/employee"),
   createBankChangeRequest: (b: unknown) => request<any>("/v1/bank-change-requests", { method: "POST", body: JSON.stringify(b) }),
   bankChangeRequests: () => request<any[]>("/v1/bank-change-requests"),
@@ -178,6 +346,28 @@ export const api = {
   createSavedReport: (b: unknown) => request("/v1/saved-reports", { method: "POST", body: JSON.stringify(b) }),
   importCSV: (b: unknown) => request("/v1/imports/csv", { method: "POST", body: JSON.stringify(b) }),
   importErrors: (batchID: string) => request<any[]>(`/v1/imports/${batchID}/errors`),
+  // Phase 5-11 (new backends; UI screens follow, calls ready).
+  bankAccounts: () => request<any[]>("/v1/bank-accounts"),
+  createBankAccount: (b: unknown) => request("/v1/bank-accounts", { method: "POST", body: JSON.stringify(b) }),
+  paymentBatch: (runId: string) => request<any>(`/v1/pay-runs/${runId}/payment-batch`),
+  bankFile: (runId: string) => request<any>(`/v1/pay-runs/${runId}/bank-file`),
+  paymentConfirmations: (runId: string, scheme: string, arr: unknown) => request<any>(`/v1/pay-runs/${runId}/payment-confirmations`, { method: "POST", body: JSON.stringify({ scheme, confirmations: arr }) }),
+  paymentFailures: (runId: string) => request<any[]>(`/v1/pay-runs/${runId}/payment-failures`),
+  resolvePaymentFailure: (runId: string, employeeId: string) => request(`/v1/pay-runs/${runId}/payment-failures/resolve`, { method: "POST", body: JSON.stringify({ employee_id: employeeId }) }),
+  approvePaymentBatch: (runId: string, batchId: string) => request<any>(`/v1/pay-runs/${runId}/payment-batch/approve`, { method: "POST", body: JSON.stringify({ batch_id: batchId }) }),
+  voidPaymentBatch: (runId: string, batchId: string, reason: string) => request(`/v1/pay-runs/${runId}/payment-batch/void`, { method: "POST", body: JSON.stringify({ batch_id: batchId, reason }) }),
+  prepareFiling: (packKey: string, taxYear: number) => request<any>("/v1/payroll/filing-prep", { method: "POST", body: JSON.stringify({ pack_key: packKey, tax_year: taxYear }) }),
+  filingPreps: (year = 0) => request<any[]>(`/v1/payroll/filing-prep${year ? `?year=${year}` : ""}`),
+  submitFilingLocal: (id: string) => request<any>(`/v1/payroll/filing-prep/${id}/submit-local`, { method: "POST", body: "{}" }),
+  docTemplates: () => request<any[]>("/v1/doc-templates"),
+  upsertDocTemplate: (b: unknown) => request<any>("/v1/doc-templates", { method: "POST", body: JSON.stringify(b) }),
+  renderDocTemplate: (code: string, vars: Record<string, string>) => request<any>(`/v1/doc-templates/${code}/render`, { method: "POST", body: JSON.stringify({ vars }) }),
+  loginOIDC: (idToken: string) => request<AuthOut>("/v1/auth/oidc", { method: "POST", body: JSON.stringify({ id_token: idToken }) }),
+  deferredRevenue: (invoiceId = "") => request<any[]>(`/v1/deferred-revenue${invoiceId ? `?invoice_id=${invoiceId}` : ""}`),
+  createDeferredRevenue: (b: unknown) => request<any>("/v1/deferred-revenue", { method: "POST", body: JSON.stringify(b) }),
+  postDueDeferredRevenue: (asOf = "") => request<any>("/v1/deferred-revenue/post-due", { method: "POST", body: JSON.stringify({ as_of: asOf }) }),
+  prepareEInvoice: (id: string) => request<any>(`/v1/invoices/${id}/e-invoice`, { method: "POST", body: "{}" }),
+  launchReadiness: () => request<any>("/v1/ops/launch-readiness"),
   webhooks: () => request<any[]>("/v1/webhooks"),
   createWebhook: (b: unknown) => request("/v1/webhooks", { method: "POST", body: JSON.stringify(b) }),
   opsAlerts: () => request<any[]>("/v1/ops/alerts"),
@@ -186,20 +376,321 @@ export const api = {
   backups: () => request<any[]>("/v1/ops/backups"),
   modulePermissions: () => request<any[]>("/v1/module-permissions"),
   setModulePermission: (b: unknown) => request("/v1/module-permissions", { method: "POST", body: JSON.stringify(b) }),
+  approvalLimits: () => request<any>("/v1/payroll/approval-limits"),
+  setApprovalLimits: (b: unknown) => request<any>("/v1/payroll/approval-limits", { method: "POST", body: JSON.stringify(b) }),
   installUKPack: () => request("/v1/packs/uk/install", { method: "POST", body: "{}" }),
   installGMPack: () => request("/v1/packs/gm/install", { method: "POST", body: "{}" }),
+  installKEPack: () => request("/v1/packs/ke/install", { method: "POST", body: "{}" }),
+  installTZPack: () => request("/v1/packs/tz/install", { method: "POST", body: "{}" }),
+  installNGPack: () => request("/v1/packs/ng/install", { method: "POST", body: "{}" }),
+  approveRule: (id: string) => request(`/v1/rules/${id}/approve`, { method: "POST", body: "{}" }),
   entities: () => request<any[]>("/v1/entities"),
   payGroups: () => request<any[]>("/v1/pay-groups"),
   team: (from = "", to = "") => request<any[]>(`/v1/me/team${from || to ? `?from=${from}&to=${to}` : ""}`),
-  createConversation: (title?: string) =>
-    request("/v1/agents/conversations", { method: "POST", body: JSON.stringify({ title: title ?? "New conversation" }) }),
-  renameConversation: (id: string, title: string) =>
-    request<any>(`/v1/agents/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),
-  deleteConversation: (id: string) =>
-    request(`/v1/agents/conversations/${id}`, { method: "DELETE" }),
-  messages: (id: string) => request<any[]>(`/v1/agents/conversations/${id}/messages`),
-  sendMessage: (id: string, text: string) =>
-    request<any>(`/v1/agents/conversations/${id}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
+};
+
+// HR: contracts, employments, dated changes, exits and the person profile.
+// Every call needs a signed-in user. The server checks the role.
+export const hrApi = {
+  profile: (id: string) => request<any>(`/v1/employees/${id}/profile`),
+  employments: (employeeId = "") =>
+    request<any[]>(`/v1/employments${employeeId ? `?employee_id=${employeeId}` : ""}`),
+  contractTypes: () => request<any[]>("/v1/contract-types"),
+  arrangements: () => request<any[]>("/v1/arrangements"),
+  classifications: () => request<any[]>("/v1/classifications"),
+  contracts: (p: { employee_id?: string; status?: string; expiring_within_days?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (p.employee_id) q.set("employee_id", p.employee_id);
+    if (p.status) q.set("status", p.status);
+    if (p.expiring_within_days) q.set("expiring_within_days", String(p.expiring_within_days));
+    const s = q.toString();
+    return request<any[]>(`/v1/contracts${s ? `?${s}` : ""}`);
+  },
+  contract: (id: string) => request<any>(`/v1/contracts/${id}`),
+  createContract: (b: unknown) => request<any>("/v1/contracts", { method: "POST", body: JSON.stringify(b) }),
+  amendContract: (id: string, b: unknown) =>
+    request<any>(`/v1/contracts/${id}/amend`, { method: "POST", body: JSON.stringify(b) }),
+  decideAmendment: (id: string, approve: boolean, note = "") =>
+    request(`/v1/contract-amendments/${id}/decide`, { method: "POST", body: JSON.stringify({ approve, note }) }),
+  renewContract: (id: string, b: unknown) =>
+    request<any>(`/v1/contracts/${id}/renew`, { method: "POST", body: JSON.stringify(b) }),
+  endContract: (id: string, endDate: string, reason: string) =>
+    request(`/v1/contracts/${id}/end`, { method: "POST", body: JSON.stringify({ end_date: endDate, reason }) }),
+  changes: (employeeId = "", status = "") => {
+    const q = new URLSearchParams();
+    if (employeeId) q.set("employee_id", employeeId);
+    if (status) q.set("status", status);
+    const s = q.toString();
+    return request<any[]>(`/v1/changes${s ? `?${s}` : ""}`);
+  },
+  proposeChange: (b: unknown) => request<any>("/v1/changes", { method: "POST", body: JSON.stringify(b) }),
+  decideChange: (id: string, approve: boolean, note = "") =>
+    request(`/v1/changes/${id}/decide`, { method: "POST", body: JSON.stringify({ approve, note }) }),
+  applyDueChanges: (asOf = "") =>
+    request<any>("/v1/changes/apply-due", { method: "POST", body: JSON.stringify({ as_of: asOf }) }),
+  offboarding: (employeeId = "") =>
+    request<any[]>(`/v1/offboarding${employeeId ? `?employee_id=${employeeId}` : ""}`),
+  offboardingCase: (id: string) => request<any>(`/v1/offboarding/${id}`),
+  startOffboarding: (b: unknown) => request<any>("/v1/offboarding", { method: "POST", body: JSON.stringify(b) }),
+  completeOffboarding: (id: string) =>
+    request<any>(`/v1/offboarding/${id}/complete`, { method: "POST", body: "{}" }),
+  cancelOffboarding: (id: string, reason: string) =>
+    request(`/v1/offboarding/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  taskDone: (id: string, note = "") =>
+    request(`/v1/offboarding-tasks/${id}/done`, { method: "POST", body: JSON.stringify({ note }) }),
+  taskWaive: (id: string, reason: string) =>
+    request(`/v1/offboarding-tasks/${id}/waive`, { method: "POST", body: JSON.stringify({ reason }) }),
+  certificate: (id: string) => request<{ text: string }>(`/v1/employees/${id}/certificate`),
+  jobs: (status = "") => request<any[]>(`/v1/jobs${status ? `?status=${status}` : ""}`),
+  candidates: (jobId = "", stage = "") => {
+    const q = new URLSearchParams();
+    if (jobId) q.set("job_id", jobId);
+    if (stage) q.set("stage", stage);
+    const s = q.toString();
+    return request<any[]>(`/v1/candidates${s ? `?${s}` : ""}`);
+  },
+  interviews: (candidateId = "") =>
+    request<any[]>(`/v1/interviews${candidateId ? `?candidate_id=${candidateId}` : ""}`),
+  cycles: () => request<any[]>("/v1/performance-cycles"),
+  reviews: (cycleId = "", employeeId = "") => {
+    const q = new URLSearchParams();
+    if (cycleId) q.set("cycle_id", cycleId);
+    if (employeeId) q.set("employee_id", employeeId);
+    const s = q.toString();
+    return request<any[]>(`/v1/performance-reviews${s ? `?${s}` : ""}`);
+  },
+  goals: (employeeId = "") =>
+    request<any[]>(`/v1/goals${employeeId ? `?employee_id=${employeeId}` : ""}`),
+  bands: () => request<any[]>("/v1/salary-bands"),
+  raises: (status = "") => request<any[]>(`/v1/raise-proposals${status ? `?status=${status}` : ""}`),
+  policies: () => request<any[]>("/v1/policies"),
+  courses: () => request<any[]>("/v1/courses"),
+  enrolments: (courseId = "", employeeId = "") => {
+    const q = new URLSearchParams();
+    if (courseId) q.set("course_id", courseId);
+    if (employeeId) q.set("employee_id", employeeId);
+    const s = q.toString();
+    return request<any[]>(`/v1/course-enrolments${s ? `?${s}` : ""}`);
+  },
+  surveys: () => request<any[]>("/v1/surveys"),
+  workflows: (entityType = "", state = "") => {
+    const q = new URLSearchParams();
+    if (entityType) q.set("entity_type", entityType);
+    if (state) q.set("state", state);
+    const s = q.toString();
+    return request<any[]>(`/v1/workflows${s ? `?${s}` : ""}`);
+  },
+  headcount: (periodMonth = "") =>
+    request<any[]>(`/v1/headcount-plans${periodMonth ? `?period_month=${periodMonth}` : ""}`),
+  assignments: (employeeId = "") =>
+    request<any[]>(`/v1/org/assignments${employeeId ? `?employee_id=${employeeId}` : ""}`),
+  permits: (employeeId = "") =>
+    request<any[]>(`/v1/permits${employeeId ? `?employee_id=${employeeId}` : ""}`),
+  timeRules: () => request<any[]>("/v1/time-rules"),
+  saveTimeRule: (b: unknown) => request("/v1/time-rules", { method: "POST", body: JSON.stringify(b) }),
+  timesheets: (employeeId = "", status = "") => {
+    const q = new URLSearchParams();
+    if (employeeId) q.set("employee_id", employeeId);
+    if (status) q.set("status", status);
+    const s = q.toString();
+    return request<any[]>(`/v1/timesheets${s ? `?${s}` : ""}`);
+  },
+  timesheet: (id: string) => request<any>(`/v1/timesheets/${id}`),
+  buildTimesheet: (b: { employee_id: string; period_start: string; period_end: string }) =>
+    request<any>("/v1/timesheets/build", { method: "POST", body: JSON.stringify(b) }),
+  addTimesheetLine: (id: string, b: unknown) =>
+    request(`/v1/timesheets/${id}/lines`, { method: "POST", body: JSON.stringify(b) }),
+  deleteTimesheetLine: (lineId: string) =>
+    request(`/v1/timesheet-lines/${lineId}`, { method: "DELETE" }),
+  submitTimesheet: (id: string) =>
+    request(`/v1/timesheets/${id}/submit`, { method: "POST", body: "{}" }),
+  approveTimesheet: (id: string) =>
+    request<any>(`/v1/timesheets/${id}/approve`, { method: "POST", body: "{}" }),
+  rejectTimesheet: (id: string, reason: string) =>
+    request(`/v1/timesheets/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  lockTimesheet: (id: string, payRunId: string) =>
+    request(`/v1/timesheets/${id}/lock`, { method: "POST", body: JSON.stringify({ pay_run_id: payRunId }) }),
+  reopenTimesheet: (id: string, reason: string) =>
+    request(`/v1/timesheets/${id}/reopen`, { method: "POST", body: JSON.stringify({ reason }) }),
+  candidateSummary: (id: string) => request<any>(`/v1/candidates/${id}/summary`),
+  createCandidate: (b: unknown) =>
+    request<any>("/v1/candidates", { method: "POST", body: JSON.stringify(b) }),
+  createJob: (b: unknown) =>
+    request<any>("/v1/jobs", { method: "POST", body: JSON.stringify(b) }),
+  addInterview: (candidateId: string, b: unknown) =>
+    request(`/v1/candidates/${candidateId}/interviews`, { method: "POST", body: JSON.stringify(b) }),
+  addScorecard: (candidateId: string, b: unknown) =>
+    request(`/v1/candidates/${candidateId}/scorecards`, { method: "POST", body: JSON.stringify(b) }),
+  addReference: (candidateId: string, b: unknown) =>
+    request<any>(`/v1/candidates/${candidateId}/references`, { method: "POST", body: JSON.stringify(b) }),
+  offers: (candidateId = "", status = "") => {
+    const q = new URLSearchParams();
+    if (candidateId) q.set("candidate_id", candidateId);
+    if (status) q.set("status", status);
+    const s = q.toString();
+    return request<any[]>(`/v1/offers${s ? `?${s}` : ""}`);
+  },
+  offer: (id: string) => request<any>(`/v1/offers/${id}`),
+  createOffer: (b: unknown) => request<any>("/v1/offers", { method: "POST", body: JSON.stringify(b) }),
+  decideOffer: (id: string, action: string) =>
+    request(`/v1/offers/${id}/decide`, { method: "POST", body: JSON.stringify({ action }) }),
+  sendOffer: (id: string) => request(`/v1/offers/${id}/send`, { method: "POST", body: "{}" }),
+  candidateDecision: (id: string, accept: boolean, note = "") =>
+    request(`/v1/offers/${id}/candidate-decision`, { method: "POST", body: JSON.stringify({ accept, note }) }),
+  hireFromOffer: (id: string, legalEntityId = "") =>
+    request<any>(`/v1/offers/${id}/hire`, { method: "POST", body: JSON.stringify({ legal_entity_id: legalEntityId }) }),
+  criteria: (cycleId = "") =>
+    request<any[]>(`/v1/performance-criteria${cycleId ? `?cycle_id=${cycleId}` : ""}`),
+  saveCriterion: (b: unknown) => request("/v1/performance-criteria", { method: "POST", body: JSON.stringify(b) }),
+  saveReviewForm: (b: unknown) =>
+    request<any>("/v1/performance-reviews/form", { method: "POST", body: JSON.stringify(b) }),
+  decideReview: (id: string, action: string, note = "") =>
+    request(`/v1/performance-reviews/${id}/decide`, { method: "POST", body: JSON.stringify({ action, note }) }),
+  closeCycle: (id: string) => request(`/v1/performance-cycles/${id}/close`, { method: "POST", body: "{}" }),
+  skills: (employeeId = "", kind = "") => {
+    const q = new URLSearchParams();
+    if (employeeId) q.set("employee_id", employeeId);
+    if (kind) q.set("kind", kind);
+    const s = q.toString();
+    return request<any[]>(`/v1/employee-skills${s ? `?${s}` : ""}`);
+  },
+  saveSkill: (b: unknown) => request("/v1/employee-skills", { method: "POST", body: JSON.stringify(b) }),
+  expiringSkills: (days = 90) => request<any[]>(`/v1/employee-skills/expiring?days=${days}`),
+  courseRequirements: () => request<any[]>("/v1/course-requirements"),
+  saveCourseRequirement: (b: unknown) =>
+    request("/v1/course-requirements", { method: "POST", body: JSON.stringify(b) }),
+  applyTraining: (employeeId: string, anchorDate = "") =>
+    request<any>("/v1/training/apply", { method: "POST", body: JSON.stringify({ employee_id: employeeId, anchor_date: anchorDate }) }),
+  enrolRequired: (b: unknown) =>
+    request("/v1/training/enrol-required", { method: "POST", body: JSON.stringify(b) }),
+  startEnrolment: (id: string) =>
+    request(`/v1/course-enrolments/${id}/start`, { method: "POST", body: "{}" }),
+  completeEnrolment: (id: string) =>
+    request(`/v1/course-enrolments/${id}/complete`, { method: "POST", body: "{}" }),
+  createCourse: (b: unknown) =>
+    request<any>("/v1/courses", { method: "POST", body: JSON.stringify(b) }),
+  enrolCourse: (b: unknown) =>
+    request("/v1/course-enrolments", { method: "POST", body: JSON.stringify(b) }),
+  createCycle: (b: unknown) =>
+    request<any>("/v1/performance-cycles", { method: "POST", body: JSON.stringify(b) }),
+  setGoal: (b: unknown) => request("/v1/goals", { method: "POST", body: JSON.stringify(b) }),
+  cases: (employeeId = "", status = "") => {
+    const q = new URLSearchParams();
+    if (employeeId) q.set("employee_id", employeeId);
+    if (status) q.set("status", status);
+    const s = q.toString();
+    return request<any[]>(`/v1/hr-cases${s ? `?${s}` : ""}`);
+  },
+  caseDetail: (id: string) => request<any>(`/v1/hr-cases/${id}`),
+  createCase: (b: unknown) =>
+    request<any>("/v1/hr-cases", { method: "POST", body: JSON.stringify(b) }),
+  addCaseEvent: (id: string, b: unknown) =>
+    request(`/v1/hr-cases/${id}/events`, { method: "POST", body: JSON.stringify(b) }),
+  closeCase: (id: string, outcome: string, note = "") =>
+    request(`/v1/hr-cases/${id}/close`, { method: "POST", body: JSON.stringify({ outcome, note }) }),
+  caseAccessLog: (caseId = "") =>
+    request<any[]>(`/v1/hr-case-access-log${caseId ? `?case_id=${caseId}` : ""}`),
+  policyVersions: (policyId: string) =>
+    request<any[]>(`/v1/policies/${policyId}/versions`),
+  createPolicyVersion: (policyId: string, b: unknown) =>
+    request<any>(`/v1/policies/${policyId}/versions`, { method: "POST", body: JSON.stringify(b) }),
+  publishPolicyVersion: (policyId: string, versionId: string) =>
+    request(`/v1/policies/${policyId}/versions/${versionId}/publish`, { method: "POST", body: "{}" }),
+  acknowledgePolicyVersion: (policyId: string, versionId: string) =>
+    request(`/v1/policies/${policyId}/versions/${versionId}/acknowledge`, { method: "POST", body: "{}" }),
+  applicablePolicy: (policyId: string, employeeId: string) =>
+    request<any>(`/v1/policies/${policyId}/applicable?employee_id=${employeeId}`),
+  countryRules: (country = "", topic = "") => {
+    const q = new URLSearchParams();
+    if (country) q.set("country", country);
+    if (topic) q.set("topic", topic);
+    const s = q.toString();
+    return request<any[]>(`/v1/hr-country-rules${s ? `?${s}` : ""}`);
+  },
+  createCountryRule: (b: unknown) =>
+    request<any>("/v1/hr-country-rules", { method: "POST", body: JSON.stringify(b) }),
+  signCountryRule: (id: string) =>
+    request(`/v1/hr-country-rules/${id}/sign`, { method: "POST", body: "{}" }),
+  publishCountryRule: (id: string) =>
+    request(`/v1/hr-country-rules/${id}/publish`, { method: "POST", body: "{}" }),
+  customTypes: () => request<any[]>("/v1/hr-custom-record-types"),
+  createCustomType: (b: unknown) =>
+    request<any>("/v1/hr-custom-record-types", { method: "POST", body: JSON.stringify(b) }),
+  customRecords: (typeCode = "", status = "") => {
+    const q = new URLSearchParams();
+    if (typeCode) q.set("type_code", typeCode);
+    if (status) q.set("status", status);
+    const s = q.toString();
+    return request<any[]>(`/v1/hr-custom-records${s ? `?${s}` : ""}`);
+  },
+  createCustomRecord: (b: unknown) =>
+    request<any>("/v1/hr-custom-records", { method: "POST", body: JSON.stringify(b) }),
+  submitCustomRecord: (id: string) =>
+    request(`/v1/hr-custom-records/${id}/submit`, { method: "POST", body: "{}" }),
+  decideCustomRecord: (id: string, approve: boolean, note = "") =>
+    request(`/v1/hr-custom-records/${id}/decide`, { method: "POST", body: JSON.stringify({ approve, note }) }),
+  intelligence: (asOf = "", withinDays = 30) =>
+    request<any>(`/v1/reports/hr-intelligence?as_of=${asOf}&within_days=${withinDays}`),
+  runMonitors: () => request<any>("/v1/hr-monitors/run", { method: "POST", body: "{}" }),
+  // Rival parity (migration 0037): shift swaps, talent pools, referrals,
+  // recognition, engagement surveys, goal cascade, stamped punches.
+  shiftRequests: (status = "", kind = "") => {
+    const q = new URLSearchParams();
+    if (status) q.set("status", status);
+    if (kind) q.set("kind", kind);
+    const s = q.toString();
+    return request<any[]>(`/v1/shift-requests${s ? `?${s}` : ""}`);
+  },
+  createShiftRequest: (b: unknown) =>
+    request<any>("/v1/shift-requests", { method: "POST", body: JSON.stringify(b) }),
+  decideShiftRequest: (id: string, action: string, note = "") =>
+    request(`/v1/shift-requests/${id}/decide`, { method: "POST", body: JSON.stringify({ action, note }) }),
+  talentPools: () => request<any[]>("/v1/talent-pools"),
+  createTalentPool: (b: unknown) =>
+    request<any>("/v1/talent-pools", { method: "POST", body: JSON.stringify(b) }),
+  addToTalentPool: (poolId: string, candidateId: string) =>
+    request(`/v1/talent-pools/${poolId}/members`, { method: "POST", body: JSON.stringify({ candidate_id: candidateId }) }),
+  talentPoolMembers: (poolId = "") =>
+    request<any[]>(`/v1/talent-pool-members${poolId ? `?pool_id=${poolId}` : ""}`),
+  referrals: (status = "", referrerId = "") => {
+    const q = new URLSearchParams();
+    if (status) q.set("status", status);
+    if (referrerId) q.set("referrer_id", referrerId);
+    const s = q.toString();
+    return request<any[]>(`/v1/employee-referrals${s ? `?${s}` : ""}`);
+  },
+  createReferral: (b: unknown) =>
+    request<any>("/v1/employee-referrals", { method: "POST", body: JSON.stringify(b) }),
+  setReferralStatus: (id: string, status: string) =>
+    request(`/v1/employee-referrals/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }),
+  recognitions: (employeeId = "") =>
+    request<any[]>(`/v1/recognitions${employeeId ? `?employee_id=${employeeId}` : ""}`),
+  createRecognition: (b: unknown) =>
+    request<any>("/v1/recognitions", { method: "POST", body: JSON.stringify(b) }),
+  createEngagementSurvey: (b: unknown) =>
+    request<any>("/v1/engagement-surveys", { method: "POST", body: JSON.stringify(b) }),
+  respondEngagementSurvey: (id: string, b: unknown) =>
+    request(`/v1/engagement-surveys/${id}/respond`, { method: "POST", body: JSON.stringify(b) }),
+  engagementReport: (id: string) => request<any>(`/v1/engagement-surveys/${id}/report`),
+  goalsFull: (employeeId = "", kind = "") => {
+    const q = new URLSearchParams();
+    if (employeeId) q.set("employee_id", employeeId);
+    if (kind) q.set("kind", kind);
+    const s = q.toString();
+    return request<any[]>(`/v1/goals/full${s ? `?${s}` : ""}`);
+  },
+  createGoalFull: (b: unknown) =>
+    request<any>("/v1/goals/full", { method: "POST", body: JSON.stringify(b) }),
+  updateGoalProgress: (id: string, progressHundredths: number) =>
+    request(`/v1/goals/${id}/progress`, { method: "POST", body: JSON.stringify({ progress_hundredths: progressHundredths }) }),
+  stampedPunches: (employeeId = "", from = "", to = "") => {
+    const q = new URLSearchParams();
+    if (employeeId) q.set("employee_id", employeeId);
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
+    const s = q.toString();
+    return request<any[]>(`/v1/clock/punches-stamped${s ? `?${s}` : ""}`);
+  },
 };
 
 export function money(cents: number): string {
@@ -218,6 +709,40 @@ export function clearSession() {
   localStorage.removeItem("flow_token");
   localStorage.removeItem("flow_refresh");
   localStorage.removeItem("flow_tenant");
+}
+
+// If sign-in is gone, clear it and go to the sign-in page.
+// Keep the page the user wanted so they return there after sign-in.
+// Never call this from the sign-in page itself.
+export function redirectToSignIn(): boolean {
+  if (typeof window === "undefined") return false;
+  const here = window.location.pathname;
+  if (here === "/login" || here === "/signup" || here === "/onboarding") return false;
+  clearSession();
+  const back = encodeURIComponent(here + window.location.search);
+  window.location.replace(`/login?next=${back}`);
+  return true;
+}
+
+function handle401(status: number): void {
+  if (status === 401) redirectToSignIn();
+}
+
+// Map any failure to a short action the user can do.
+// Full detail stays out of the screen. Own plain errors (no status) pass through.
+export function userActionFor(e: any): string {
+  const status = e?.status;
+  if (status === 401) return "Please sign in again.";
+  if (status === 403) return "You do not have access to do that.";
+  if (status === 404) return "That page or record was not found.";
+  if (status === 409) return "That already exists. Check it, then try again.";
+  if (status === 400 || status === 413 || status === 422) {
+    const m = String(e?.message ?? "");
+    if (m && m.length <= 160 && !/[<>{}]|stack|sql|panic|goroutine/i.test(m)) return m;
+    return "Please check what you entered, then try again.";
+  }
+  if (!status && e instanceof Error && e.message && !/fetch|network|load failed/i.test(e.message)) return e.message;
+  return "Something went wrong. Try again.";
 }
 
 export function token(): string {

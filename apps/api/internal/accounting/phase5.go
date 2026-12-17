@@ -300,6 +300,9 @@ func (s *Service) CreateAPPolicy(ctx context.Context, in APInput) (string, error
 // ApproveBillP5 enforces the AP policy: above-threshold bills need
 // required_approvals distinct approvers; maker-checker blocks the creator.
 func (s *Service) ApproveBillP5(ctx context.Context, billID string) (map[string]any, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return nil, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tid := httpx.TenantID(ctx)
 	uid := httpx.UserID(ctx)
 	res := map[string]any{}
@@ -678,6 +681,9 @@ func (s *Service) CreateExpense(ctx context.Context, in ExpenseInput) (string, i
 }
 
 func (s *Service) ApproveExpense(ctx context.Context, claimID string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tid := httpx.TenantID(ctx)
 	uid := httpx.UserID(ctx)
 	return s.tenant(ctx, func(tx pgx.Tx) error {
@@ -703,6 +709,9 @@ func (s *Service) ApproveExpense(ctx context.Context, claimID string) error {
 // PayExpense posts Dr expense lines + Dr input tax (per line tax code) /
 // Cr cash total, and marks the claim paid. Pays once: a second call errors.
 func (s *Service) PayExpense(ctx context.Context, claimID, date, method, bankCode string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tid := httpx.TenantID(ctx)
 	if date == "" {
 		date = todayStr()
@@ -879,6 +888,9 @@ type MoveInput struct {
 }
 
 func (s *Service) RecordMove(ctx context.Context, in MoveInput) (map[string]any, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return nil, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	if in.Kind != "receipt" && in.Kind != "issue" && in.Kind != "adjustment" {
 		return nil, httpx.BadRequest("kind must be receipt, issue or adjustment")
 	}
@@ -1074,6 +1086,9 @@ func (s *Service) ListMoves(ctx context.Context, itemID string) ([]map[string]an
 // PostCOGS posts the COGS journal for an issue move's computed value change.
 // Returns journal id, number and COGS cents.
 func (s *Service) PostCOGS(ctx context.Context, itemID, date string) (int64, string, string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return 0, "", "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	// Replay-based COGS for all unposted issue moves of this item.
 	// pendingCOGS uses exactly the same rounding as InventoryValuation
 	// (FIFO lot (unit*qtyH+50)/100; WA (totalVal*100)/onHand then
@@ -1215,6 +1230,9 @@ type PayRunInput struct {
 }
 
 func (s *Service) CreatePaymentRun(ctx context.Context, in PayRunInput) (string, int64, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", 0, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	if in.Number == "" || len(in.Lines) == 0 {
 		return "", 0, httpx.BadRequest("number and lines required")
 	}
@@ -1256,6 +1274,9 @@ func (s *Service) CreatePaymentRun(ctx context.Context, in PayRunInput) (string,
 // already posts Dr payable / Cr cash per payment. Maker-checker: the run
 // creator cannot execute it.
 func (s *Service) ExecutePaymentRun(ctx context.Context, runID string) (map[string]any, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return nil, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tid := httpx.TenantID(ctx)
 	uid := httpx.UserID(ctx)
 	var status, bankCode, runDate string
@@ -1387,6 +1408,9 @@ func (s *Service) CreateRecurringInvoice(ctx context.Context, in RecurringInvInp
 // RunDueRecurringInvoices issues one invoice per due template. Numbers are
 // deterministic: CODE-YYYYMMDD. Idempotent per date by invoice number.
 func (s *Service) RunDueRecurringInvoices(ctx context.Context, asOf string) (int, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return 0, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tid := httpx.TenantID(ctx)
 	if asOf == "" {
 		asOf = todayStr()
@@ -1496,6 +1520,9 @@ func (s *Service) checkCreditLimit(ctx context.Context, partyID string, lines []
 
 // SendInvoiceWithLimit creates+sends an invoice after a credit-limit check.
 func (s *Service) SendInvoiceWithLimit(ctx context.Context, number, customer, partyID, issue, due, memo string, lines []DocLineInput) (string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	if partyID != "" {
 		if err := s.checkCreditLimit(ctx, partyID, lines); err != nil {
 			return "", err

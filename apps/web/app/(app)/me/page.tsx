@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "../../../lib/api";
+import { userActionFor, api } from "../../../lib/api";
 import { badgeClass, moneyFmt } from "../../../lib/ui";
 
 // Employee portal: your record, documents, leave balances, and bank
@@ -21,7 +21,8 @@ export default function MePage() {
       setView(v);
       setError("");
     } catch (e: any) {
-      setError(e?.message ?? "load failed");
+      if (e?.status === 404) { setView({ employee: {}, _none: true }); setError(""); }
+      else setError(userActionFor(e));
     }
   }
   useEffect(() => { load(); }, []);
@@ -38,7 +39,7 @@ export default function MePage() {
       setMsg(`Bank change requested (${out.id ?? "pending"}). HR must approve before it applies.`);
       setHolder(""); setRouting(""); setAccount("");
     } catch (err: any) {
-      setError(err?.message ?? "request failed");
+      setError(userActionFor(err));
     } finally { setBusy(false); }
   }
 
@@ -50,7 +51,13 @@ export default function MePage() {
       <div className="error" style={{ display: error ? undefined : "none" }}>{error}</div>
       {msg && <div className="ok">{msg}</div>}
       {!view && !error && <p>Loading…</p>}
-      {view && (
+      {view?._none && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>No employee record is linked to this login yet</h3>
+          <p style={{ margin: 0 }}>Ask your company admin to link your login to your employee record. Then your pay, leave, and bank details will show here.</p>
+        </div>
+      )}
+      {view && !view._none && (
         <div className="grid cols2">
           <section className="card">
             <h3 style={{ marginTop: 0 }}>Personal record {emp.status && <span className={`badge ${badgeClass(emp.status)}`}>{emp.status}</span>}</h3>

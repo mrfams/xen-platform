@@ -1,0 +1,149 @@
+FLOW PAYROLL - TEST SHEET FOR SIGN-OFF
+Date: 14 December 2026
+To: accountant / owner
+
+WHAT WAS TESTED
+
+1. All 28 database changes (migrations 0001 to 0028) run clean on a new empty
+   database. That is the local test database. The live cloud database was
+   not touched.
+
+2. Tests in the code (all passed):
+   - Gambia, US, UK, Kenya tax amounts to the cent.
+   - Tanzania, Nigeria tax amounts to the cent (new).
+   - Money rules, rule engine, app tests.
+   Test command result: all packages pass. Exit code 0.
+
+3. Real-database end-to-end test (all six countries, one program):
+   Steps for each country: create company, add worker, install tax pack,
+   run pay, approve, post journal (must balance), write payslip,
+   make payment file, check other company cannot see the run.
+   Result: ALL E2E OK. Exit code 0.
+
+NUMBERS AT REALISTIC MONTHLY PAY (from the database test)
+
+  GM  pay 500,000.00/month
+      tax 123,832.70  worker pension 25,000.00
+      company pension total 75,000.00  take-home 351,167.30
+
+  US  pay 5,000.00/month
+      federal tax 434.67  FICA 382.50  take-home 4,182.83
+
+  UK  pay 10,000.00/month
+      tax 2,952.67  National Insurance 431.98  take-home 6,615.35
+
+  KE  pay 100,000.00/month
+      PAYE 19,308.35  NSSF 6,000.00  SHIF 2,750.00  housing 1,500.00
+      company cost 7,550.00  take-home 70,441.65
+
+  TZ  pay 2,000,000.00/month
+      PAYE 368,000.00  NHIF 60,000.00  NSSF (before tax) 200,000.00
+      company cost 210,000.00  take-home 1,372,000.00
+
+  NG  pay 1,000,000.00/month
+      PAYE 148,100.00  NHF 25,000.00  pension (before tax) 80,000.00
+      company cost 110,000.00  take-home 746,900.00
+
+  Note: salary in the system is yearly. Monthly pay above is yearly/12.
+
+SAFETY CHECKS THAT PASSED (in the database test)
+
+  - The assistant cannot approve pay. Blocked.
+  - The person who made the run cannot approve it. Blocked.
+  - A run over the approval limit needs a second approver. Blocked alone.
+  - Another company cannot see this run. Blocked.
+  - Journal debits equal credits. Balanced every country.
+
+WHAT IS STILL DRAFT (needs your sign)
+
+GM pack is signed/published (owner signed). The other five packs are
+marked "draft". They are data files:
+  gm/2026 (published), us/2024, gb/2024, ke/2026, tz/2026, ng/2026 (draft)
+
+Open items inside the packs (marked in each file):
+  - GM: industry injury levy 1% (cap D15/month) NOT included. Base unclear.
+  - KE (corrected 2026): NSSF cap KES 6,480/month each side (Year 4 from
+    Feb 2026); at KES 100,000/month pay the 6,000 amount is below the cap.
+    SHIF minimum KES 300/month. PAYE bands 10/25/30/32.5/35%, relief 2,400.
+  - TZ (corrected): employer NHIF 3% of pay NOW INCLUDED (company cost at
+    pay 2,000,000/month is 270,000, not 210,000). Skills levy SDL 3.5%
+    INCLUDED only for companies with 10+ workers (company cost 340,000 at
+    10 workers). The test below used 1 worker, so SDL is not in the number.
+  - NG (corrected): employer ITF 1% INCLUDED only for 25+ workers
+    (company cost 120,000 at 25 workers; test used 1 worker = 110,000).
+    Rent relief (20% of rent, cap 500,000/year) NOT included - it needs a
+    claim from the worker. Pension % used on full pay. NHF 2.5% may be
+    voluntary in the private sector - check. ITF threshold 25 vs 5 is open.
+  - US: state unemployment tax (SUTA) NOT included. State wage bases vary.
+  - UK: apprenticeship levy and student loans NOT included. Pack is the
+    2024/25 version; a later year needs accountant sign-off.
+
+PHASE 3 AND 4 ADDED (trust and daily tools) - tested on the real database:
+  - Approval alerts: when a pay run is calculated, approval emails are
+    queued to admins/managers (not the preparer). Once-only per run.
+  - Payment failure alerts: when a pay line cannot be paid, approvers
+    get an email with the reason. Once-only per line and person.
+  - Audit log page (Settings): who did what, when, before/after values,
+    your company only.
+  - Bill due and overdue alerts: emails queued when a bill is saved and
+    once a day by the worker for overdue bills. Once-only per bill+date.
+  - Duplicate bills: saving a bill with the same supplier and number (or
+    same amount within a month) warns first. Force checkbox overrides.
+  - CSV imports: workers, accounts, suppliers/customers, and bank lines.
+    Bank CSV uses saved rules to suggest matches.
+  - Signup: new company chooses country and currency when it signs up.
+  - Emails are queued in the outbox (mailbox). Real sending waits for
+    the Resend key (MAIL key in server settings). No mail is lost.
+
+NEXT STEP
+
+You sign the numbers above. Then the packs become final.
+Bank acceptance of payment files is not tested yet (deferred by owner).
+No commit, push, or launch until owner says so.
+
+PHASES 5 TO 11 ADDED (money safety, filing prep, documents,
+platform, advanced records, launch check) - tested as below:
+
+  - Payment files: only posted runs. One live file ("batch") per run.
+    Making the same file again returns the same batch. Different
+    amounts are refused until an approver voids the old batch.
+    Maker and approver must be different people; assistant blocked.
+    Every file ends with a SHA-256 check line.
+  - Bank confirmations: accepted only after batch approved.
+  - Filing preparation: yearly totals hashed and stored. Draft packs
+    and empty years are marked not ready with plain reasons.
+    GM (published) is ready when pay exists. Local "submit" needs
+    server switch FLOW_FILING_ENABLED; it makes NO network call
+    and no live filing in this build.
+  - Document templates: letters/contracts made from company data,
+    strict fields (missing value stops the document).
+  - Deferred revenue: split over months to the cent, posted monthly.
+  - E-invoice: canonical payload + hash per invoice; sent nowhere.
+  - Webhooks: queued events are POSTed with HMAC signature, 5 tries,
+    private-address URLs refused.
+  - Single sign-on: HS256 ID token verified server-side (env secret
+    FLOW_OIDC_SECRET), existing user only, normal session issued.
+  - Launch readiness page (admin): database, JWT secret, field key,
+    mail key, filing switch, SSO secret, tables, auth_remove gate.
+    auth_remove file is ABSENT; deletion still needs its own OK.
+
+CHECKS DONE (2026-12-14 run):
+  - Backend build: pass. Vet: pass. Unit tests (all packages): pass.
+    Includes checksum, batch rules, filing-ready rules, deferred
+    split, webhook URL guard, OIDC token verification.
+  - Real-database test (local only, fresh migrations 0001-0029):
+    ALL E2E OK for GM, US, UK, KE, TZ, NG, including new Phase 5-11
+    block (batch approve, idempotent retry, confirmation gate,
+    filing prep + switch-off refusal, strict doc render).
+  - Web API client calls added for the new endpoints. Web type
+    check NOT run (no node_modules on this disk).
+
+NOT CHECKED / OPEN:
+  - No real bank acceptance. No live tax filing. No deploy.
+  - No mail sending (no Resend key; mail queues safely).
+  - Mobile app deferred by owner.
+  - Five packs still draft until accountant signs. Open items in the
+    pack notes above stand (UK 2025 rates, NG ITF threshold, GM IICF).
+  - Disk C: is nearly full (about 1.5 GB free). Free space before
+    installs/builds.
+  - No commit or push yet; awaiting owner go-ahead.

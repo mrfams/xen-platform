@@ -21,6 +21,10 @@ const (
 	keyRole
 	keyActorType
 	keyScopes
+	keyPermissions
+	keyRoleRank
+	keyGranular
+	keySessionHash
 )
 
 // WithRequestID stores the request ID.
@@ -48,6 +52,81 @@ func WithAuth(ctx context.Context, tenantID, userID, role, actorType string) con
 func WithAuthScopes(ctx context.Context, tenantID, userID, role, actorType string, scopes []string) context.Context {
 	ctx = WithAuth(ctx, tenantID, userID, role, actorType)
 	return context.WithValue(ctx, keyScopes, scopes)
+}
+
+// WithPermissions stores the caller's effective permissions, role rank, and
+// whether a route-level permission check already ran.
+func WithPermissions(ctx context.Context, perms []string, rank int, granular bool) context.Context {
+	set := make(map[string]struct{}, len(perms))
+	for _, p := range perms {
+		set[p] = struct{}{}
+	}
+	ctx = context.WithValue(ctx, keyPermissions, set)
+	ctx = context.WithValue(ctx, keyRoleRank, rank)
+	return context.WithValue(ctx, keyGranular, granular)
+}
+
+// WithGranular marks that a route-level permission check already decided access.
+func WithGranular(ctx context.Context, granular bool) context.Context {
+	return context.WithValue(ctx, keyGranular, granular)
+}
+
+// WithSessionHash stores the verified bearer token hash (sessions only).
+func WithSessionHash(ctx context.Context, hash string) context.Context {
+	return context.WithValue(ctx, keySessionHash, hash)
+}
+
+// SessionHash returns the verified bearer token hash, or empty for API keys.
+func SessionHash(ctx context.Context) string {
+	if v, ok := ctx.Value(keySessionHash).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// Permissions returns the caller's effective permission keys.
+func Permissions(ctx context.Context) []string {
+	if v, ok := ctx.Value(keyPermissions).(map[string]struct{}); ok {
+		out := make([]string, 0, len(v))
+		for p := range v {
+			out = append(out, p)
+		}
+		return out
+	}
+	return []string{}
+}
+
+// HasPermission reports whether the caller's effective permission set includes p.
+// The owner always has every permission. When no permission set is loaded
+// (internal tests and direct service calls), fall back to the role rank.
+func HasPermission(ctx context.Context, p string) bool {
+	if Role(ctx) == "owner" {
+		return true
+	}
+	if v, ok := ctx.Value(keyPermissions).(map[string]struct{}); ok {
+		_, exists := v[p]
+		return exists
+	}
+	if v, ok := ctx.Value(keyGranular).(bool); ok && v {
+		return false
+	}
+	return true
+}
+
+// RequirePermission returns 403 when the caller lacks the permission.
+func RequirePermission(ctx context.Context, p string) error {
+	if !HasPermission(ctx, p) {
+		return Forbidden("you do not have permission to do that")
+	}
+	return nil
+}
+
+// RoleRank returns the stored rank when loaded, else the built-in default.
+func RoleRank(ctx context.Context) int {
+	if v, ok := ctx.Value(keyRoleRank).(int); ok {
+		return v
+	}
+	return roleRank(Role(ctx))
 }
 
 // APIScopes returns stored scopes, or nil when the caller is a session
@@ -185,18 +264,27 @@ func DecodeJSON(r *http.Request, dst any) error {
 	return nil
 }
 
-// HasRole checks a role at or above the required rank.
-func HasRole(role, need string) bool {
-	rank := map[string]int{"viewer": 1, "member": 2, "manager": 3, "admin": 4, "owner": 5}
-	return rank[role] >= rank[need]
+func roleRank(role string) int {
+	return map[string]int{"external": 0, "viewer": 1, "employee": 2, "member": 2, "manager": 3, "admin": 4, "owner": 5}[role]
 }
 
-// RequireRole returns an error if the role is too low.
+// HasRole checks a role at or above the required rank.
+func HasRole(role, need string) bool {
+	return roleRank(role) >= roleRank(need)
+}
+
+// RequireRole returns an error if the role is too low. When the middleware
+// already checked a granular route permission, roles do not block the caller.
 func RequireRole(ctx context.Context, need string) error {
-	if !HasRole(Role(ctx), need) {
-		return Forbidden("insufficient role")
+	if v, ok := ctx.Value(keyGranular).(bool); ok && v {
+		return nil
 	}
-	return nil
+	rank := RoleRank(ctx)
+	base := map[string]int{"viewer": 1, "member": 2, "employee": 2, "manager": 3, "admin": 4, "owner": 5}
+	if rank >= base[need] {
+		return nil
+	}
+	return Forbidden("insufficient role")
 }
 
 // ParsePagination reads offset/limit with safe defaults and caps.

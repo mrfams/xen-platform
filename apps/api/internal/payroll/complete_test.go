@@ -174,8 +174,11 @@ func TestPaymentFilesReconcile(t *testing.T) {
 		if !strings.Contains(content, "418283") || !strings.Contains(content, "207364") {
 			t.Errorf("%s lines missing:\n%s", scheme, content)
 		}
-		if !strings.HasSuffix(content, "END\n") {
+		if !strings.Contains(content, "END\n") {
 			t.Errorf("%s missing END trailer", scheme)
+		}
+		if !VerifyPaymentFileChecksum(content) {
+			t.Errorf("%s checksum must verify:\n%s", scheme, content)
 		}
 	}
 	if _, err := renderPaymentFile("wire", "run-1", lines, total); err == nil {

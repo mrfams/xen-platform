@@ -334,6 +334,12 @@ func (s *Service) CreateComponent(ctx context.Context, in ComponentCreateInput) 
 	if in.Code == "" {
 		in.Code = "component"
 	}
+	// A component can never declare itself legally tax-exempt; only
+	// the country pack (law) exempts pay. No pack-exempt source
+	// exists yet, so any user tax_free attempt is refused here.
+	if err := guardTaxTreatment(in.Code, in.TaxFree, nil); err != nil {
+		return ComponentView{}, httpx.BadRequest(err.Error())
+	}
 	if in.EffectiveFrom == "" {
 		in.EffectiveFrom = time.Now().UTC().Format("2006-01-02")
 	}
@@ -378,19 +384,33 @@ func (s *Service) ListComponents(ctx context.Context, employeeID string) ([]Comp
 
 // ---------- Official files ----------
 // Format codes are data held in tenant rule `payment_file_format`
-// params {scheme}. Supported values: ach, bacs, sepa. Default from pack:
-// US tenants get ach, UK tenants get bacs when the rule is absent we infer
-// from the error-free fallback "ach" only when a US tax rule exists,
-// otherwise sepa. The file itself is generated deterministically from
-// posted run lines + employee bank + employee number/name. Amounts are
-// integer cents in the file. No real money moves in v1.
+// params {scheme}. Supported values: ach, bacs, sepa, mobile (bulk
+// mobile-money file: phone, amount, reference per employee). Default
+// ach when the rule is absent. The file itself is generated
+// deterministically from posted run lines + employee bank/phone +
+// employee number/name. Amounts are integer cents. No real money
+// moves in Flow: the file goes to the bank or provider outside Flow.
+// Lines that cannot be paid (no net pay, or no account/phone for the
+// scheme) are returned in Failed and stored in payroll_payment_failures
+// so a person can fix the data and retry (P5.2, scenario 13.21).
 
 type PaymentFile struct {
-	Scheme      string `json:"scheme"`
-	Content     string `json:"content"`
-	LineCount   int    `json:"line_count"`
-	TotalCents  int64  `json:"total_cents"`
-	RunID       string `json:"run_id"`
+	Scheme      string            `json:"scheme"`
+	Content     string            `json:"content"`
+	LineCount   int               `json:"line_count"`
+	TotalCents  int64             `json:"total_cents"`
+	RunID       string            `json:"run_id"`
+	Failed      []PaymentFailure  `json:"failed,omitempty"`
+	FailedCents int64             `json:"failed_cents,omitempty"`
+	BatchID     string            `json:"batch_id,omitempty"`
+	BatchStatus string            `json:"batch_status,omitempty"`
+}
+
+type PaymentFailure struct {
+	EmployeeID string `json:"employee_id"`
+	Name       string `json:"name,omitempty"`
+	AmountCents int64 `json:"amount_cents"`
+	Reason     string `json:"reason"`
 }
 
 type fileLine struct {
@@ -398,35 +418,50 @@ type fileLine struct {
 	name       string
 	account    string
 	routing    string
+	phone      string
 	netCents   int64
 	ref        string
 }
 
-// PaymentFileForRun builds the bank payment file for a posted/approved run.
+// PaymentFileForRun builds the payment file for a posted/paid run.
+// Approved-but-not-posted runs are refused (Phase 5 hardening):
+// a bank file must only ever come from a posted journal run.
+// Every line is accounted for: payable lines go in the file, the rest
+// come back in Failed with a plain reason and are stored for retry.
+// One live batch per run (migration 0029). Regeneration with
+// byte-identical content returns the stored batch (idempotent
+// retry); different content is refused until the old batch is voided
+// by an approver. Batch lifecycle: generated -> approved -> used
+// for confirmations. The assistant (agent actor) can never approve.
 func (s *Service) PaymentFileForRun(ctx context.Context, runID string) (PaymentFile, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return PaymentFile{}, httpx.BadRequest("the assistant cannot make payment files. A person in your company must do this.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	var scheme string
 	var lines []fileLine
-	var total int64
+	var failed []PaymentFailure
+	var total, failedCents int64
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var status string
 		qerr := tx.QueryRow(ctx, `select status from pay_runs where id=$1 and tenant_id=$2`, runID, tenantID).Scan(&status)
 		if qerr != nil {
 			return httpx.NotFound("pay run not found")
 		}
-		if status != "posted" && status != "paid" && status != "approved" {
-			return httpx.Conflict("payment file needs an approved, posted or paid run")
+		if status != "posted" && status != "paid" {
+			return httpx.Conflict("payment file needs a posted or paid run. Post the journal first.")
 		}
 		scheme = s.paymentScheme(ctx, tx)
 		rows, err := tx.Query(ctx, `
 			select prl.employee_id, e.first_name||' '||e.last_name,
 			       coalesce(b.account_last4,''), coalesce(b.routing_last4,''),
-			       coalesce(e.employee_number,''), prl.net_cents,
-			       prl.breakdown
+			       coalesce(b.sealed_account,''), coalesce(b.sealed_routing,''),
+			       coalesce(e.phone,''),
+			       coalesce(e.employee_number,''), prl.net_cents
 			from pay_run_lines prl
 			join employees e on e.id=prl.employee_id and e.tenant_id=prl.tenant_id
-			left join employee_bank b on b.employee_id=e.id and b.tenant_id=e.tenant_id
-			where prl.pay_run_id=$1 and prl.tenant_id=$2 and prl.net_cents > 0
+			left join lateral (select account_last4, routing_last4, sealed_account, sealed_routing from employee_bank where employee_id=e.id and tenant_id=e.tenant_id and active order by is_default desc, created_at asc limit 1) b on true
+			where prl.pay_run_id=$1 and prl.tenant_id=$2
 			order by e.last_name, e.first_name`, runID, tenantID)
 		if err != nil {
 			return err
@@ -434,26 +469,130 @@ func (s *Service) PaymentFileForRun(ctx context.Context, runID string) (PaymentF
 		defer rows.Close()
 		for rows.Next() {
 			var fl fileLine
-			var bd []byte
-			if err := rows.Scan(&fl.employeeID, &fl.name, &fl.account, &fl.routing, &fl.ref, &fl.netCents, &bd); err != nil {
+			var sealedAcc, sealedRou string
+			if err := rows.Scan(&fl.employeeID, &fl.name, &fl.account, &fl.routing, &sealedAcc, &sealedRou, &fl.phone, &fl.ref, &fl.netCents); err != nil {
 				return err
+			}
+			// Full numbers exist only sealed; decrypt server-side for
+			// the file. Last-4 stays the fallback when no seal exists.
+			if sealedAcc != "" {
+				if plain, perr := openField(sealedAcc); perr == nil && plain != "" {
+					fl.account = plain
+				}
+			}
+			if sealedRou != "" {
+				if plain, perr := openField(sealedRou); perr == nil && plain != "" {
+					fl.routing = plain
+				}
+			}
+			if reason := paymentFailureReason(scheme, fl); reason != "" {
+				amt := fl.netCents
+				if amt < 0 {
+					amt = 0
+				}
+				failed = append(failed, PaymentFailure{EmployeeID: fl.employeeID, Name: fl.name, AmountCents: amt, Reason: reason})
+				failedCents += amt
+				continue
 			}
 			lines = append(lines, fl)
 			total += fl.netCents
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		for _, f := range failed {
+			_, _ = tx.Exec(ctx, `insert into payroll_payment_failures (tenant_id, pay_run_id, employee_id, amount_cents, reason)
+				values ($1,$2,$3,$4,$5)
+				on conflict do nothing`, tenantID, runID, f.EmployeeID, f.AmountCents, f.Reason)
+		}
+		return nil
 	})
 	if err != nil {
 		return PaymentFile{}, err
 	}
 	if len(lines) == 0 {
-		return PaymentFile{}, httpx.Conflict("run has no positive net pay lines")
+		return PaymentFile{}, httpx.Conflict("run has no payable lines. Every line needs positive net pay and an account or phone for the payment method.")
 	}
 	content, err := renderPaymentFile(scheme, runID, lines, total)
 	if err != nil {
 		return PaymentFile{}, err
 	}
-	return PaymentFile{Scheme: scheme, Content: content, LineCount: len(lines), TotalCents: total, RunID: runID}, nil
+	// One live batch per run (Phase 5). Identical content = idempotent
+	// retry of the same batch. Different content = refuse; an
+	// approver must void the old batch first. This check and the
+	// partial unique index in migration 0029 both guard double pay.
+	newHash := batchHash(content)
+	if existing, found, lerr := s.LatestPaymentBatch(ctx, runID); lerr == nil && found {
+		if existing.ContentHash == newHash {
+			return PaymentFile{Scheme: scheme, Content: content, LineCount: len(lines), TotalCents: total, RunID: runID, Failed: failed, FailedCents: failedCents, BatchID: existing.ID, BatchStatus: existing.Status}, nil
+		}
+		return PaymentFile{}, httpx.Conflict("a payment file already exists for this run with different amounts. Ask an approver to void the old batch first, then make a new file.")
+	}
+	// Store the batch (scheme, totals, hash) for later proof.
+	recorded, rerr := s.RecordPaymentBatch(ctx, runID, scheme, len(lines), total, failedCents, content)
+	if rerr != nil {
+		return PaymentFile{}, httpx.Conflict("payment file could not be stored. The run may already have a live batch. Ask an approver to check it.")
+	}
+	// Alert approvers about each failed line. Best-effort, once-only
+	// through the outbox idempotency key.
+	s.alertPaymentFailures(ctx, runID, failed)
+	return PaymentFile{Scheme: scheme, Content: content, LineCount: len(lines), TotalCents: total, RunID: runID, Failed: failed, FailedCents: failedCents, BatchID: recorded.ID, BatchStatus: recorded.Status}, nil
+}
+
+// paymentFailureReason says in plain words why a line cannot be paid
+// by this scheme. Empty reason = payable. Pure; unit-tested.
+func paymentFailureReason(scheme string, l fileLine) string {
+	if l.netCents <= 0 {
+		if l.netCents == 0 {
+			return "net pay is zero for this run"
+		}
+		return "net pay is negative; deductions took more than the pay"
+	}
+	switch scheme {
+	case "mobile":
+		if strings.TrimSpace(l.phone) == "" {
+			return "no phone number on record for mobile money"
+		}
+		if strings.TrimSpace(l.ref) == "" {
+			return "no employee number for the payment reference"
+		}
+	case "cash":
+		return paymentFailureReasonCash(l.ref, l.netCents)
+	case "cheque":
+		return paymentFailureReasonCheque(l.account, l.netCents)
+	default:
+		if strings.TrimSpace(l.account) == "" {
+			return "no bank account on record"
+		}
+	}
+	return ""
+}
+
+// ListPaymentFailures returns stored failures for a run.
+func (s *Service) ListPaymentFailures(ctx context.Context, runID string) ([]PaymentFailure, error) {
+	tenantID := httpx.TenantID(ctx)
+	out := []PaymentFailure{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select f.employee_id::text, e.first_name||' '||e.last_name, f.amount_cents, f.reason
+			from payroll_payment_failures f join employees e on e.id=f.employee_id
+			where f.tenant_id=$1 and f.pay_run_id=$2 and f.status='open'
+			order by e.last_name`, tenantID, runID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var f PaymentFailure
+			if err := rows.Scan(&f.EmployeeID, &f.Name, &f.AmountCents, &f.Reason); err != nil {
+				return err
+			}
+			out = append(out, f)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 func (s *Service) paymentScheme(ctx context.Context, tx pgx.Tx) string {
@@ -464,24 +603,13 @@ func (s *Service) paymentScheme(ctx context.Context, tx pgx.Tx) string {
 		}
 		if json.Unmarshal(params, &p) == nil {
 			switch strings.ToLower(p.Scheme) {
-			case "ach", "bacs", "sepa":
+			case "ach", "bacs", "sepa", "mobile", "cash", "cheque":
 				return strings.ToLower(p.Scheme)
 			}
 		}
 	}
-	// Infer from installed tax rules: UK pack present means bacs, else ach.
-	if _, _, _, err := s.Rules.ActiveExpression(ctx, tx, "uk_paye"); err == nil {
-		// ActiveExpression returns empty expr with nil error when missing in
-		// some paths; check the rows instead.
-	}
-	var hasUK bool
-	_ = tx.QueryRow(ctx, `
-		select exists(select 1 from rules r join rule_versions rv on rv.rule_id=r.id
-		            where r.tenant_id=$1 and r.code='uk_paye' and r.status='approved')`,
-		httpx.TenantID(ctx)).Scan(&hasUK)
-	if hasUK {
-		return "bacs"
-	}
+	// Bank scheme comes from pack data (payment_file_format rule above),
+	// never a country code in the calc path. Default ach.
 	return "ach"
 }
 
@@ -495,19 +623,37 @@ func renderPaymentFile(scheme, runID string, lines []fileLine, total int64) (str
 		for _, l := range lines {
 			b.WriteString(fmt.Sprintf("22%09s%017d%-22s%-10s\n", leftPad(l.routing, 9), l.netCents, trunc(l.name, 22), trunc(l.ref, 10)))
 		}
-		b.WriteString("END\n")
+				b.WriteString("END\n")
+		b.WriteString(paymentChecksumTrailer(b.String()))
 	case "bacs":
 		b.WriteString(fmt.Sprintf("BACS-PAYROLL %s LINES=%d TOTAL=%d\n", runID, len(lines), total))
 		for _, l := range lines {
 			b.WriteString(fmt.Sprintf("BACS|%s|%s|%d|%s\n", leftPad(l.routing, 6), leftPad(l.account, 8), l.netCents, trunc(l.name, 18)))
 		}
 		b.WriteString("END\n")
+		b.WriteString(paymentChecksumTrailer(b.String()))
 	case "sepa":
 		b.WriteString(fmt.Sprintf("SEPA-PAYROLL %s LINES=%d TOTAL=%d\n", runID, len(lines), total))
 		for _, l := range lines {
 			b.WriteString(fmt.Sprintf("SEPA|%s|%d|%s\n", trunc(l.account, 34), l.netCents, trunc(l.name, 70)))
 		}
 		b.WriteString("END\n")
+		b.WriteString(paymentChecksumTrailer(b.String()))
+	case "mobile":
+		// Bulk mobile-money file: phone | amount_cents | reference | name.
+		// Reference is the employee number; providers map their own codes.
+		b.WriteString(fmt.Sprintf("MOBILE-PAYROLL %s LINES=%d TOTAL=%d\n", runID, len(lines), total))
+		for _, l := range lines {
+			b.WriteString(fmt.Sprintf("MOBILE|%s|%d|%s|%s\n", trunc(l.phone, 20), l.netCents, trunc(l.ref, 20), trunc(l.name, 30)))
+		}
+		b.WriteString("END\n")
+		b.WriteString(paymentChecksumTrailer(b.String()))
+	case "cash":
+		b.WriteString(renderCashFile(runID, lines, total))
+		b.WriteString(paymentChecksumTrailer(b.String()))
+	case "cheque":
+		b.WriteString(renderChequeFile(runID, lines, total))
+		b.WriteString(paymentChecksumTrailer(b.String()))
 	default:
 		return "", httpx.BadRequest("unsupported payment scheme: " + scheme)
 	}

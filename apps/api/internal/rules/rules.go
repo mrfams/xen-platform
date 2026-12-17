@@ -105,6 +105,9 @@ func (s *Service) Test(expr string, cases []rulcalc.TestCase) error {
 
 // Approve promotes a rule to approved after its tests pass.
 func (s *Service) Approve(ctx context.Context, id string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	userID := httpx.UserID(ctx)
 	return s.Store.WithTenant(ctx, tenantID, userID, func(tx pgx.Tx) error {

@@ -19,6 +19,10 @@ import (
 func (s *Server) phase6(mux *http.ServeMux) {
 
 	mux.HandleFunc("POST /v1/imports/csv", func(w http.ResponseWriter, r *http.Request) {
+		if httpx.ActorType(r.Context()) == "agent" {
+			hx(w, httpx.Forbidden("the agent cannot import data. A person must do it."))
+			return
+		}
 		if err := s.Acct.GuardModule(r.Context(), "accounting", true); err != nil {
 			hx(w, err)
 			return
@@ -195,7 +199,7 @@ func (s *Server) phase6(mux *http.ServeMux) {
 			return
 		}
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
-			return pack.InstallGM(r.Context(), tx, httpx.TenantID(r.Context()), pack.DefaultGambia2026())
+			pk, _ := pack.LoadPack("gm/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
 		})
 		if err != nil {
 			hx(w, err)
@@ -205,8 +209,59 @@ func (s *Server) phase6(mux *http.ServeMux) {
 		hx2(w, 200, map[string]string{"status": "installed", "pack": "gm-2026"})
 	})
 
+	// Kenya, Tanzania and Nigeria pack installs (same data pattern).
+	mux.HandleFunc("POST /v1/packs/ke/install", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			hx(w, err)
+			return
+		}
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			pk, _ := pack.LoadPack("ke/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+		})
+		if err != nil {
+			hx(w, err)
+			return
+		}
+		_ = s.Meta.EnsureCore(r.Context())
+		hx2(w, 200, map[string]string{"status": "installed", "pack": "ke-2026"})
+	})
+	mux.HandleFunc("POST /v1/packs/tz/install", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			hx(w, err)
+			return
+		}
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			pk, _ := pack.LoadPack("tz/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+		})
+		if err != nil {
+			hx(w, err)
+			return
+		}
+		_ = s.Meta.EnsureCore(r.Context())
+		hx2(w, 200, map[string]string{"status": "installed", "pack": "tz-2026"})
+	})
+	mux.HandleFunc("POST /v1/packs/ng/install", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			hx(w, err)
+			return
+		}
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			pk, _ := pack.LoadPack("ng/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+		})
+		if err != nil {
+			hx(w, err)
+			return
+		}
+		_ = s.Meta.EnsureCore(r.Context())
+		hx2(w, 200, map[string]string{"status": "installed", "pack": "ng-2026"})
+	})
+
 	// CSV exports: employees and trial balance as files the company keeps.
 	mux.HandleFunc("GET /v1/exports/employees.csv", func(w http.ResponseWriter, r *http.Request) {
+		if httpx.ActorType(r.Context()) == "agent" {
+			hx(w, httpx.Forbidden("the agent cannot export employee data. A person must do it."))
+			return
+		}
 		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
 			hx(w, err)
 			return

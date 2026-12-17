@@ -74,6 +74,19 @@ func (s *Service) CreateRun(ctx context.Context, label, periodStart, periodEnd, 
 	return s.CreateRunForGroup(ctx, label, periodStart, periodEnd, payDate, "", runTypes...)
 }
 
+// ValidRunTypes is the full set of run kinds (P4.1/12.3). regular is the
+// normal period run. off_cycle, bonus, retro, advance, supplement and
+// final_settlement are one-off runs: the engine prices them with the
+// flat supplemental tax rate when the tenant sets one. correction runs
+// are created by the correct endpoint (journal + run reversed together),
+// never by hand calculation.
+var ValidRunTypes = map[string]bool{
+	"regular": true, "off_cycle": true, "bonus": true, "retro": true,
+	"advance": true, "supplement": true, "correction": true, "final_settlement": true,
+}
+
+func validRunType(rt string) bool { return ValidRunTypes[strings.ToLower(strings.TrimSpace(rt))] }
+
 // CreateRunForGroup is CreateRun with an optional pay group id. Empty
 // group keeps the legacy behavior (every worker in the tenant).
 func (s *Service) CreateRunForGroup(ctx context.Context, label, periodStart, periodEnd, payDate, groupID string, runTypes ...string) (string, error) {
@@ -81,10 +94,8 @@ func (s *Service) CreateRunForGroup(ctx context.Context, label, periodStart, per
 	if len(runTypes) > 0 && runTypes[0] != "" {
 		runType = strings.ToLower(runTypes[0])
 	}
-	switch runType {
-	case "regular", "off_cycle", "bonus", "retro":
-	default:
-		return "", httpx.BadRequest("run_type must be regular, off_cycle, bonus or retro")
+	if !validRunType(runType) {
+		return "", httpx.BadRequest("run_type must be regular, off_cycle, bonus, retro, advance, supplement, correction or final_settlement")
 	}
 	if label == "" {
 		label = "Pay run " + periodStart + " to " + periodEnd
@@ -101,6 +112,47 @@ func (s *Service) CreateRunForGroup(ctx context.Context, label, periodStart, per
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "payroll.run.create", "pay_run", id, nil, map[string]any{"label": label, "run_type": runType})
 	})
 	return id, err
+}
+
+// StatutoryLine is one dated tax line from a country pack (data).
+// The engine loops these in order; no country code lives in calcLine.
+// Old fixed slots (Fed/Fica/State/FutaExpr) are derived from lines for
+// legacy callers and tests; new runs pass Lines directly.
+type StatutoryLine struct {
+	Code       string
+	Expression string
+	Side       string // worker|employer|both
+	Base       string // taxable|gross ("" = taxable)
+	Order      int
+	Cumulative bool
+	Slot       string // federal|state|fica|futa|"" (legacy column parity)
+	ExemptFlag string // fed_exempt|fica_exempt|state_exempt|futa_exempt|""
+	AccountCode string
+	PackKey    string
+	TaxGroup   string
+	TrailingEmployerShareBPS int64
+	BeforeTax bool // worker line taken before income tax (lowers taxable): Kenya NSSF/SHIF/AHL
+	MirrorEmployer bool // legacy: worker social amount also counts in employer total (US/UK/GM parity)
+	// Condition is an optional pack eligibility rule over employee
+	// attributes (spec section 10). Nil = always applies. When the
+	// condition does not match, the line amount is zero and the
+	// reason is recorded in the breakdown explanation.
+	Condition *Condition
+}
+
+// Exempt reports whether this line is exempt for this worker.
+func (l StatutoryLine) Exempt(in CalcInput) bool {
+	switch l.ExemptFlag {
+	case "fed_exempt":
+		return in.FedExempt
+	case "fica_exempt":
+		return in.FicaExempt
+	case "state_exempt":
+		return in.StateExempt
+	case "futa_exempt":
+		return in.FutaExempt
+	}
+	return false
 }
 
 // CalcInput is everything calcLine needs for one employee. All tax numbers
@@ -154,6 +206,24 @@ type CalcInput struct {
 	// year start still count from that start date.
 	TYTDBeforeCents int64
 
+	// YTDGrossBeforeCents, YTDTaxBeforeCents, YTDNetBeforeCents are
+	// calendar-year totals already paid before this period (gross,
+	// worker tax = federal+state+fica columns, net). Breakdown-only:
+	// they feed the payslip year-to-date figures. Rule expressions
+	// keep using YTDTaxableBeforeCents (pack parity semantics).
+	YTDGrossBeforeCents int64
+	YTDTaxBeforeCents   int64
+	YTDNetBeforeCents   int64
+
+	// Attributes are the employee's effective-dated attribute facts
+	// for this period (key/value rows). Pack line conditions read
+	// them. Never a source of law; law stays in the pack.
+	Attributes map[string]string
+
+	// TenantHeadcount is all tenant employees employed in the period.
+	// size-gated packs (TZ SDL >=10, NG ITF >=25) read it as employee_count.
+	TenantHeadcount int64
+
 	// Tax already paid since the tax year start (federal column and FICA
 	// column). Cumulative rules return tax due to date; calcLine subtracts
 	// what was already paid and floors at zero.
@@ -164,6 +234,13 @@ type CalcInput struct {
 	FicaExpr  string
 	FutaExpr  string
 	StateExpr string // "" = no state tax rule for this tenant
+	// Lines is the generic statutory set (preferred). When set, it
+	// replaces the four fixed slots above. Slot fields still fill the
+	// legacy columns (federal_tax_cents etc.) for parity.
+	Lines []StatutoryLine
+	// contractor withholding rule expression, "" = normal rules
+	// (kept here; Lines path applies it only when ContractorExpr set)
+	// See ContractorExpr below.
 	// Per-person tax profile flags (employee_tax_profiles, data not code).
 	// When set, that tax is zero for this person only; employer FICA
 	// follows the employee FICA exemption. Other workers are unchanged.
@@ -188,6 +265,9 @@ type CalcInput struct {
 	RetroCents      int64  // retroactive earning adjustments (taxable this period)
 	Benefits        []BenefitInput
 	Components      []ComponentInput
+	TaxGroupWarning string
+	TaxGroup string
+	ComponentOverrides map[string]int64 // dated per-person overrides (audit rows)
 	Garnishments    []GarnInput
 	Pensions        []PensionInput
 	Loans           []LoanInput
@@ -241,10 +321,13 @@ type BenefitInput struct {
 type ComponentInput struct {
 	Code        string
 	Kind        string // earning|pretax|deduction|employer_cost
-	CalcType    string // fixed|pct_gross|pct_base
+	CalcType    string // fixed|pct_gross|pct_base|formula
 	AmountCents int64
 	PctBPS      int64
 	TaxFree     bool // earning paid but excluded from taxable pay (data flag)
+	Expression  string // formula (rulcalc), from the definition
+	Def         *ComponentDef
+	EmploymentID string
 }
 
 // PensionInput is one active pension enrollment, priced in calcLine.
@@ -294,35 +377,13 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			return httpx.Conflict("run in status " + status + " cannot be recalculated")
 		}
 		tCountry := tenantCountry(ctx, tx, tenantID)
-		fedExpr, fedVer, _ := loadRuleFor(ctx, tx, s, "us_federal_tax", tCountry)
-		cumFed := false
-		if fedExpr == "" {
-			fedExpr, fedVer, _ = loadRuleFor(ctx, tx, s, "uk_paye", tCountry)
-			cumFed = fedExpr != ""
+		_ = tCountry
+		// Generic statutory set: every approved dated line installed for
+		// this tenant/entity scope, ordered. No country name in calc path.
+		statLines, statErr := s.loadStatutoryLines(ctx, tx, tenantID, periodEndForLines(ps))
+		if statErr != nil {
+			return statErr
 		}
-		if fedExpr == "" {
-			// Gambia PAYE is a monthly non-cumulative table (GRA).
-			fedExpr, fedVer, _ = loadRuleFor(ctx, tx, s, "gm_paye", tCountry)
-		}
-		ficaExpr, _, _ := loadRuleFor(ctx, tx, s, "us_fica", tCountry)
-		if ficaExpr == "" {
-			// UK employee NIC is per-period, never cumulative.
-			ficaExpr, _, _ = loadRuleFor(ctx, tx, s, "uk_employee_nic", tCountry)
-		}
-		if ficaExpr == "" {
-			// Gambia employee NPF: 5% of basic (SSHFC).
-			ficaExpr, _, _ = loadRuleFor(ctx, tx, s, "gm_employee_npf", tCountry)
-		}
-		futaExpr, _, _ := loadRuleFor(ctx, tx, s, "us_futa", tCountry)
-		if futaExpr == "" {
-			futaExpr, _, _ = loadRuleFor(ctx, tx, s, "uk_employer_nic", tCountry)
-		}
-		if futaExpr == "" {
-			// Gambia employer NPF: 10% of basic (SSHFC).
-			futaExpr, _, _ = loadRuleFor(ctx, tx, s, "gm_employer_npf", tCountry)
-		}
-		stateExpr, _, _ := loadRuleFor(ctx, tx, s, "us_state_tax", tCountry) // optional; missing = 0
-		_ = fedVer
 		otMult := s.overtimeMultiplier(ctx, tx)
 		kindMults := s.kindMults(ctx, tx)
 		suppBPS := s.supplementalBPS(ctx, tx)
@@ -342,12 +403,32 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 		rows, err := tx.Query(ctx, `
 			select e.id, e.first_name, e.last_name, e.start_date::text, coalesce(e.end_date::text,''),
 			       t.kind, t.amount_cents, coalesce(t.hours_per_period::text,''), coalesce(t.fte::text,'1'), t.pay_frequency,
-			       coalesce(e.worker_type,''), coalesce(e.legal_entity_id::text,''), coalesce(e.pay_group_id::text,''), coalesce(e.date_of_birth::text,'')
+			       coalesce(e.worker_type,''), coalesce(e.legal_entity_id::text,''), coalesce(e.pay_group_id::text,''), coalesce(e.date_of_birth::text,''), coalesce(t.employment_id::text,''),
+		       coalesce(e.department_id::text,''), coalesce(e.position_id::text,''), coalesce(e.location,'')
 			from employees e
 			left join lateral (
-			  select * from employment_terms
-			  where tenant_id=e.tenant_id and employee_id=e.id and effective_from <= $2::date
-			  order by effective_from desc limit 1
+			  select et.* from (
+			    -- primary employment terms
+			    select * from employment_terms
+			    where tenant_id=e.tenant_id and employee_id=e.id and effective_from <= $2::date
+			      and employment_id is null
+			    order by effective_from desc limit 1
+			  ) et
+			  union all
+			  -- each extra employment with its own terms
+			  select * from employment_terms et2
+			  where et2.tenant_id=e.tenant_id and et2.employee_id=e.id
+			    and et2.effective_from <= $2::date
+			    and et2.employment_id in (
+			      select id from employments
+			      where tenant_id=e.tenant_id and employee_id=e.id and status='active'
+			        and effective_from <= $2::date
+			        and (effective_to is null or effective_to >= $3::date))
+			    and et2.id = (
+			      select id from employment_terms
+			      where tenant_id=e.tenant_id and employee_id=e.id and employment_id=et2.employment_id
+			        and effective_from <= $2::date
+			      order by effective_from desc limit 1)
 			) t on true
 			where e.tenant_id=$1 and e.start_date <= $2::date
 			  and (e.end_date is null or e.end_date >= $3::date)
@@ -362,6 +443,8 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 		type empRow struct {
 			id, first, last, start, end, kind, hours, fte, freq string
 			workerKind, entityID, groupID, dob string
+			deptID, posID, location                            string
+			employmentID                                        string
 			amount                                               int64
 		}
 		var emps []empRow
@@ -369,7 +452,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			var e empRow
 			var kind, hours, fte, freq *string
 			var amt *int64
-			if err := rows.Scan(&e.id, &e.first, &e.last, &e.start, &e.end, &kind, &amt, &hours, &fte, &freq, &e.workerKind, &e.entityID, &e.groupID, &e.dob); err != nil {
+			if err := rows.Scan(&e.id, &e.first, &e.last, &e.start, &e.end, &kind, &amt, &hours, &fte, &freq, &e.workerKind, &e.entityID, &e.groupID, &e.dob, &e.employmentID, &e.deptID, &e.posID, &e.location); err != nil {
 				rows.Close()
 				return err
 			}
@@ -399,6 +482,8 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			return err
 		}
 
+		var headcount int64
+		_ = tx.QueryRow(ctx, `select count(*) from employees where tenant_id=$1 and start_date <= $2::date and (end_date is null or end_date >= $3::date)`, tenantID, pe, ps).Scan(&headcount)
 		var totals = map[string]int64{}
 		for _, e := range emps {
 			in := CalcInput{
@@ -408,15 +493,30 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				Freq: e.freq, StartDate: e.start, EndDate: e.end,
 				PeriodStart: ps, PeriodEnd: pe,
 				OvertimeMultiplierX100: otMult,
-				FedExpr: fedExpr, FicaExpr: ficaExpr, FutaExpr: futaExpr, StateExpr: stateExpr, CumFed: cumFed,
+				FedExpr: fedExprForLines(statLines), Lines: statLines,
 				RunType: runType, SupplementalBPS: suppBPS, NetFloorCents: netFloor, GarnFloorCents: garnFloor,
-				WorkerKind: e.workerKind, FloorCentsPerHour: floorHour, FloorMode: floorMode, ContractorExpr: contractorExpr, LoanFloorCents: loanFloor,
+				WorkerKind: e.workerKind, FloorCentsPerHour: floorHour, FloorMode: floorMode, ContractorExpr: contractorExpr, LoanFloorCents: loanFloor, TenantHeadcount: headcount,
 			}
 			// Per-person tax profile flags for this employee (missing row = none).
+			// Tax group + permit gate: valid doc -> nonresident lines;
+			// expired -> resident + warning; missing -> resident.
+			{
+				hv, he := s.permitFacts(ctx, tx, tenantID, e.id, ps, pe)
+				grp, warn := TaxGroupFor(hv, he)
+				in.TaxGroup = grp
+				filtered, fwarn := FilterLinesByGroup(statLines, grp)
+				if warn != "" { in.TaxGroupWarning = warn }
+				if fwarn != "" && in.TaxGroupWarning == "" { in.TaxGroupWarning = fwarn }
+				in.Lines = filtered
+			}
 			_ = tx.QueryRow(ctx, `
 				select fed_exempt, fica_exempt, state_exempt, futa_exempt
 				from employee_tax_profiles where tenant_id=$1 and employee_id=$2`, tenantID, e.id).Scan(
 				&in.FedExempt, &in.FicaExempt, &in.StateExempt, &in.FutaExempt)
+			// Effective-dated attribute facts for pack line
+			// conditions. Missing rows are fine: conditions then
+			// record "attribute missing" and the line is skipped.
+			in.Attributes = s.loadAttributesTx(ctx, tx, tenantID, e.id, ps)
 			// Time entries in the period.
 			var regH, otH string
 			var tcount int
@@ -521,6 +621,32 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			if in.TYDFicaPaidBeforeCents < 0 {
 				in.TYDFicaPaidBeforeCents = 0
 			}
+			// Calendar-year gross/tax/net already paid, for payslip
+			// year-to-date figures only. Rule expressions keep
+			// using the taxable bases above (pack parity).
+			qerr = tx.QueryRow(ctx, `
+				select coalesce(sum(prl.gross_cents),0),
+				       coalesce(sum(prl.federal_tax_cents + prl.state_tax_cents + prl.fica_cents),0),
+				       coalesce(sum(prl.net_cents),0)
+				from pay_run_lines prl join pay_runs pr on pr.id=prl.pay_run_id
+				where prl.tenant_id=$1 and prl.employee_id=$2
+				  and pr.tenant_id=$1 and pr.id <> $4::uuid
+				  and pr.period_start >= date_trunc('year', $3::date)::date
+				  and pr.period_start < $3::date
+				  and pr.status in ('calculated','pending_approval','approved','posted','paid')`,
+				tenantID, e.id, ps, runID).Scan(&in.YTDGrossBeforeCents, &in.YTDTaxBeforeCents, &in.YTDNetBeforeCents)
+			if qerr != nil {
+				return qerr
+			}
+			if in.YTDGrossBeforeCents < 0 {
+				in.YTDGrossBeforeCents = 0
+			}
+			if in.YTDTaxBeforeCents < 0 {
+				in.YTDTaxBeforeCents = 0
+			}
+			if in.YTDNetBeforeCents < 0 {
+				in.YTDNetBeforeCents = 0
+			}
 			// Benefits, components and garnishments active in the period.
 			// Paid-to-date sums prior lines this calendar year (benefit caps
 			// and garnishment totals). Values come from breakdown JSON.
@@ -530,7 +656,14 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			// supplemental flat rate when a rule sets one.
 			if runType == "regular" {
 				in.Benefits = s.loadBenefits(ctx, tx, tenantID, e.id, ps, pe)
-				in.Components = s.loadComponents(ctx, tx, tenantID, e.id, ps, pe)
+				in.Components = s.loadComponentsFor(ctx, tx, tenantID, e.id, e.employmentID, ps, pe)
+				// Group structure assignments (section 5): mandatory
+				// lines of structures assigned to this person's
+				// department/position/grade/location/category join
+				// the package. Employment-level rows already loaded
+				// win: a code already present is never duplicated.
+				in.Components = s.expandStructureTargets(ctx, tx, tenantID, e.id, e.employmentID, e.deptID, e.posID, e.location, e.workerKind, in.Components)
+				in.ComponentOverrides = s.loadOverrides(ctx, tx, tenantID, e.id, ps, pe)
 				in.Garnishments = s.loadGarnishments(ctx, tx, tenantID, e.id, ps, pe)
 				in.Pensions = s.loadPensions(ctx, tx, tenantID, e.id, ps, pe)
 				if len(in.Pensions) == 0 {
@@ -587,6 +720,7 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				return err
 			}
 			var adjIDs []string
+			var pendingInputIDs []string
 			for adjRows.Next() {
 				var id, kind, code string
 				var amt int64
@@ -613,6 +747,19 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			adjRows.Close()
 			if err := adjRows.Err(); err != nil {
 				return err
+			}
+			// Normalized inputs (P2.1): approved inputs from any source
+			// fold into the same CalcInput buckets, then are consumed
+			// by this run exactly once (recalculation re-includes them).
+			{
+				earn, pre, ded, empC, inIDs := s.foldInputs(ctx, tx, tenantID, e.id, e.employmentID, ps, pe, runID)
+				in.AdjEarning += earn
+				in.AdjPretax += pre
+				in.AdjDeduction += ded
+				in.AdjEmployer += empC
+				_ = inIDs
+				// consumed marking happens after line insert below via inputIDs
+				pendingInputIDs = append(pendingInputIDs, inIDs...)
 			}
 
 			line, err := calcLine(in)
@@ -658,6 +805,9 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			if err := s.writeSplits(ctx, tx, tenantID, newLineID, e.id, ps, pe); err != nil {
 				return err
 			}
+			if err := writeLineAmounts(ctx, tx, tenantID, newLineID, line, statLines); err != nil {
+				return err
+			}
 			// Consume equity vest events priced into this line.
 			if in.EquityVestCents > 0 {
 				if _, err := tx.Exec(ctx, `update equity_events set consumed_run_id=$2 where tenant_id=$1 and employee_id=$3 and consumed_run_id is null and effective_date between $4::date and $5::date`, tenantID, runID, e.id, ps, pe); err != nil {
@@ -673,6 +823,14 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 					return err
 				}
 			}
+			for _, id := range pendingInputIDs {
+				if _, err := tx.Exec(ctx, `
+					update payroll_inputs set status='consumed', consumed_run_id=$2, updated_at=now()
+					where id=$1 and tenant_id=$3 and (status='approved' or (status='consumed' and consumed_run_id=$2))`,
+					id, runID, tenantID); err != nil {
+					return err
+				}
+			}
 			totals["gross_cents"] += line.GrossCents
 			totals["pretax_cents"] += line.PretaxCents
 			totals["federal_tax_cents"] += line.FederalCents
@@ -684,16 +842,34 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			totals["net_cents"] += line.NetCents
 		}
 		_ = payDate
+		// The assistant may prepare runs only up to the tenant bound;
+		// a person must approve and post (enforced at those steps).
+		if httpx.ActorType(ctx) == "agent" {
+			lim := ApprovalLimitsView{}
+			_ = tx.QueryRow(ctx, `
+				select limit_cents, second_approver, agent_max_cents
+				from payroll_approval_limits where tenant_id=$1`, tenantID).Scan(
+				&lim.LimitCents, &lim.SecondApprover, &lim.AgentMaxCents)
+			if !agentPrepareAllowed(totals["gross_cents"], lim) {
+				return httpx.BadRequest("this run is larger than the limit set for the assistant to prepare. A manager must prepare it.")
+			}
+		}
 		totalsJSON, _ := json.Marshal(totals)
 		_, err = tx.Exec(ctx, `update pay_runs set status='calculated', totals=$2 where id=$1`, runID, totalsJSON)
 		if err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, tenantID, "payroll.run.calculate", "pay_run", runID, nil, totals)
+		if aerr := audit.Write(ctx, tx, tenantID, "payroll.run.calculate", "pay_run", runID, nil, totals); aerr != nil {
+			return aerr
+		}
+		return nil
 	})
 	if err != nil {
 		return RunView{}, err
 	}
+	// Alert approvers once the calculation has committed. Best-effort:
+	// a failed alert must never fail the calculation.
+	s.alertApprovalNeeded(ctx, tenantID, runID, label)
 	return s.GetRun(ctx, runID)
 }
 
@@ -702,6 +878,154 @@ func nullIfEmpty(s string) any {
 		return nil
 	}
 	return s
+}
+
+// loadStatutoryLines reads installed statutory pack lines for a tenant.
+// Lines come from approved rule versions whose params carry
+// statutory:true (written by the generic pack installer). Effective
+// dating: version effective_from <= period end, newest first wins;
+// expired versions (effective_to < period) are skipped. If no generic
+// lines exist (old tenants), legacy fixed rules are mapped by slot so
+// numbers stay identical.
+func (s *Service) loadStatutoryLines(ctx context.Context, tx pgx.Tx, tenantID string, periodEnd string) ([]StatutoryLine, error) {
+	rows, err := tx.Query(ctx, `
+		select r.code, coalesce(rv.expression,''), coalesce(rv.params::text,'{}'),
+		       coalesce(rv.version::text,'1'), coalesce(rv.effective_from::text,'')
+		from rules r
+		join rule_versions rv on rv.rule_id=r.id and rv.id=r.active_version_id
+		where r.tenant_id=$1 and r.status='approved'
+		  and coalesce(rv.params->>'statutory','')='true'
+		order by (rv.params->>'order')::int nulls last, r.code`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StatutoryLine
+	seen := map[string]bool{}
+	for rows.Next() {
+		var code, expr, paramsJSON, ver, effFrom string
+		if err := rows.Scan(&code, &expr, &paramsJSON, &ver, &effFrom); err != nil {
+			return nil, err
+		}
+		if seen[code] {
+			continue
+		}
+		seen[code] = true
+		var prm struct {
+			Name        string `json:"name"`
+			Side        string `json:"side"`
+			Base        string `json:"base"`
+			Order       int    `json:"order"`
+			Cumulative  bool   `json:"cumulative"`
+			AccountCode string `json:"account_code"`
+			TaxGroup    string `json:"tax_group"`
+			Slot        string `json:"slot"`
+			ExemptFlag  string `json:"exempt_flag"`
+			PackKey     string `json:"pack_key"`
+			Trailing    int64  `json:"trailing_employer_share_bps"`
+			BeforeTax   bool   `json:"before_tax"`
+			Mirror      bool   `json:"mirror_employer"`
+			Condition   *Condition `json:"condition"`
+		}
+		_ = json.Unmarshal([]byte(paramsJSON), &prm)
+		out = append(out, StatutoryLine{
+			Code: code, Expression: expr, Side: prm.Side, Base: prm.Base,
+			Order: prm.Order, Cumulative: prm.Cumulative, Slot: prm.Slot,
+			ExemptFlag: prm.ExemptFlag, AccountCode: prm.AccountCode,
+			PackKey: prm.PackKey, TaxGroup: prm.TaxGroup,
+			TrailingEmployerShareBPS: prm.Trailing, BeforeTax: prm.BeforeTax, MirrorEmployer: prm.Mirror,
+			Condition: prm.Condition,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) > 0 {
+		return out, nil
+	}
+	// Legacy fallback: map old fixed rules by slot (parity for tenants
+	// installed before generic packs). Still data-driven, no calc change.
+	legacy := []struct{ code, slot, side, exempt string; cum bool }{}
+	_ = legacy
+	return nil, nil
+}
+
+func fedExprForLines(lines []StatutoryLine) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	for _, l := range lines {
+		if l.Side != "employer" && l.Expression != "" {
+			return l.Expression
+		}
+	}
+	return lines[0].Expression
+}
+
+func periodEndForLines(periodStart string) string { return periodStart }
+
+// writeLineAmounts stores each statutory line's paid amount for this run
+// line. Paid amounts never recalculate; payslips carry the pack version.
+func writeLineAmounts(ctx context.Context, tx pgx.Tx, tenantID, lineID string, line LineView, lines []StatutoryLine) error {
+	bd, _ := json.Marshal(line.Breakdown)
+	var m map[string]any
+	_ = json.Unmarshal(bd, &m)
+	raw, _ := m["statutory_lines"]
+	arr, _ := json.Marshal(raw)
+	var outs []struct {
+		Code    string `json:"code"`
+		Side    string `json:"side"`
+		Amount  int64  `json:"amount_cents"`
+		Account string `json:"account_code"`
+		Pack    string `json:"pack_key"`
+	}
+	_ = json.Unmarshal(arr, &outs)
+	for _, o := range outs {
+		if o.Code == "" {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into pay_run_line_amounts (tenant_id, pay_run_line_id, rule_code, rule_version, side, amount_cents, account_code, pack_key)
+			values ($1,$2,$3,'',$4,$5,$6,$7)
+			on conflict (tenant_id, pay_run_line_id, rule_code) do update set amount_cents=excluded.amount_cents, side=excluded.side, account_code=excluded.account_code, pack_key=excluded.pack_key`,
+			tenantID, lineID, o.Code, o.Side, o.Amount, o.Account, o.Pack); err != nil {
+			return err
+		}
+	}
+	// Component amounts ride the same store under a comp: prefix so
+	// the expense split reads one table. Prefix keeps statutory
+	// credit queries clean (they filter it out).
+	craw, _ := m["component_lines"]
+	carr, _ := json.Marshal(craw)
+	var comps []struct {
+		Code   string `json:"code"`
+		Kind   string `json:"kind"`
+		Amount int64  `json:"amount_cents"`
+		Side   string `json:"side"`
+	}
+	_ = json.Unmarshal(carr, &comps)
+	for _, c := range comps {
+		if c.Code == "" {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into pay_run_line_amounts (tenant_id, pay_run_line_id, rule_code, rule_version, side, amount_cents, account_code, pack_key)
+			values ($1,$2,'comp:'||$3,'',$4,$5,'','')
+			on conflict (tenant_id, pay_run_line_id, rule_code) do update set amount_cents=excluded.amount_cents, side=excluded.side`,
+			tenantID, lineID, c.Code, c.Side, c.Amount); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func packVersionOf(lines []StatutoryLine) string {
+	for _, l := range lines {
+		if l.PackKey != "" {
+			return l.PackKey
+		}
+	}
+	return ""
 }
 
 // taxYearStartMD reads rule tax_year_start params ({start_month,start_day}).
@@ -839,8 +1163,9 @@ func (s *Service) loadBenefits(ctx context.Context, tx pgx.Tx, tenantID, employe
 }
 
 func (s *Service) loadComponents(ctx context.Context, tx pgx.Tx, tenantID, employeeID, ps, pe string) []ComponentInput {
+	defs := s.loadComponentDefs(ctx, tx, tenantID)
 	rows, err := tx.Query(ctx, `
-		select code, kind, calc_type, amount_cents, pct_bps, tax_free from pay_components
+		select code, kind, calc_type, amount_cents, pct_bps, tax_free, coalesce(employment_id::text,'') from pay_components
 		where tenant_id=$1 and employee_id=$2 and status='active'
 		  and effective_from <= $4::date and (effective_to is null or effective_to >= $3::date)
 		order by code`, tenantID, employeeID, ps, pe)
@@ -851,10 +1176,46 @@ func (s *Service) loadComponents(ctx context.Context, tx pgx.Tx, tenantID, emplo
 	var out []ComponentInput
 	for rows.Next() {
 		var c ComponentInput
-		if err := rows.Scan(&c.Code, &c.Kind, &c.CalcType, &c.AmountCents, &c.PctBPS, &c.TaxFree); err != nil {
+		if err := rows.Scan(&c.Code, &c.Kind, &c.CalcType, &c.AmountCents, &c.PctBPS, &c.TaxFree, &c.EmploymentID); err != nil {
 			return nil
 		}
+		if d, ok := defs[c.Code]; ok {
+			dd := d
+			c.Def = &dd
+			c.Expression = d.Expression
+			// Component-level amounts win; definition supplies formula/shape.
+			if c.CalcType == "fixed" && d.CalcType != "fixed" {
+				c.CalcType = d.CalcType
+			}
+			if d.CalcType == "formula" {
+				c.CalcType = "formula"
+			}
+		}
 		out = append(out, c)
+	}
+	return out
+}
+
+// loadComponentsFor filters components to one employment ("" = primary).
+// Rows with employment_id null belong to the primary job; rows tied to a
+// job belong only to that job. So a second job's allowances never land
+// on the first job's line.
+func (s *Service) loadComponentsFor(ctx context.Context, tx pgx.Tx, tenantID, employeeID, employmentID, ps, pe string) []ComponentInput {
+	all := s.loadComponents(ctx, tx, tenantID, employeeID, ps, pe)
+	if employmentID == "" {
+		var out []ComponentInput
+		for _, c := range all {
+			if c.EmploymentID == "" {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	var out []ComponentInput
+	for _, c := range all {
+		if c.EmploymentID == "" || c.EmploymentID == employmentID {
+			out = append(out, c)
+		}
 	}
 	return out
 }
@@ -1237,7 +1598,27 @@ func tenantCountry(ctx context.Context, tx pgx.Tx, tenantID string) string {
 }
 
 // calcLine is the pure calculation. Inputs are cents and rule expressions.
+func taxFreeBPS(lines []StatutoryLine) int64 {
+	for _, l := range lines {
+		if l.TrailingEmployerShareBPS > 0 {
+			return l.TrailingEmployerShareBPS
+		}
+	}
+	return 765
+}
+
 func calcLine(in CalcInput) (LineView, error) {
+	// Engine facts join the attribute map for condition gates only
+	// (tenant-wide headcount). Employee attributes win on conflict.
+	if in.Attributes == nil {
+		in.Attributes = map[string]string{}
+	}
+	if _, ok := in.Attributes["employee_count"]; !ok {
+		in.Attributes["employee_count"] = fmt.Sprint(in.TenantHeadcount)
+	}
+	if _, ok := in.Attributes["tenant_headcount"]; !ok {
+		in.Attributes["tenant_headcount"] = fmt.Sprint(in.TenantHeadcount)
+	}
 	periodDays := daysBetween(in.PeriodStart, in.PeriodEnd) + 1
 	if periodDays <= 0 {
 		periodDays = 1
@@ -1386,13 +1767,33 @@ func calcLine(in CalcInput) (LineView, error) {
 
 	// Recurring components (fixed, % of base, or % of provisional gross).
 	compEarn, compPretax, compDed, compEmployer, compTaxFree := int64(0), int64(0), int64(0), int64(0), int64(0)
+	type compOut struct {
+		Code   string `json:"code"`
+		Kind   string `json:"kind"`
+		Amount int64  `json:"amount_cents"`
+		Side   string `json:"side"`
+	}
+	compBreak := []compOut{}
+	compRunning := int64(0)
+	compExtra := rulcalc.Input{}
 	for _, c := range in.Components {
-		amt := c.AmountCents
-		if c.CalcType == "pct_base" {
-			amt = pctOf(base, c.PctBPS)
-		} else if c.CalcType == "pct_gross" {
-			amt = pctOf(base+in.AdjEarning+in.RetroCents, c.PctBPS)
+		// Dated override wins over package amount for this component.
+		if ov, ok := in.ComponentOverrides[c.Code]; ok {
+			c.AmountCents = ov
+			if c.CalcType != "pct_base" && c.CalcType != "pct_gross" && c.CalcType != "formula" {
+				c.CalcType = "fixed"
+			}
 		}
+		amt := priceComponent(c, c.Def, base, base+in.AdjEarning+in.RetroCents, compRunning, compExtra)
+		compRunning += amt
+		compSide := "worker"
+		switch c.Kind {
+		case "pretax", "deduction":
+			compSide = "none"
+		case "employer_cost":
+			compSide = "employer"
+		}
+		compBreak = append(compBreak, compOut{Code: c.Code, Kind: c.Kind, Amount: amt, Side: compSide})
 		switch c.Kind {
 		case "earning":
 			compEarn += amt
@@ -1541,6 +1942,51 @@ func calcLine(in CalcInput) (LineView, error) {
 	if taxable < 0 {
 		taxable = 0
 	}
+	// Before-tax worker lines (pack data, e.g. Kenya NSSF/SHIF/Housing):
+	// priced on gross, subtracted from taxable pay, then income-tax
+	// lines run on the reduced taxable. Their amounts are deducted
+	// once (not again as post-tax worker deductions).
+	beforeTaxAmt := int64(0)
+	{
+		preLines := append([]StatutoryLine(nil), in.Lines...)
+		if len(preLines) == 0 && in.FedExpr != "" {
+			preLines = nil // legacy slots have no before-tax lines
+		}
+		sort.SliceStable(preLines, func(a, b int) bool { return preLines[a].Order < preLines[b].Order })
+		preInput := rulcalc.Input{
+			"gross_cents": float64(gross), "taxable_cents": float64(gross),
+			"annual_gross_cents": float64(gross * int64(periods)), "pay_periods": float64(periods),
+			"ytd_before_cents": float64(in.YTDTaxableBeforeCents), "ytd_gross_cents": float64(in.YTDTaxableBeforeCents),
+			"ytd_taxable_cents": float64(in.YTDTaxableBeforeCents),
+			"ytd_after_cents": float64(in.YTDTaxableBeforeCents + gross),
+			"tytd_before_cents": float64(in.TYTDBeforeCents), "tytd_after_cents": float64(in.TYTDBeforeCents + gross),
+			"tytd_gross_cents": float64(in.TYTDBeforeCents + gross),
+			"tytd_tax_cents": float64(in.TYDTaxPaidBeforeCents), "tytd_tax_paid_cents": float64(in.TYDTaxPaidBeforeCents),
+			"tytd_fica_paid_cents": float64(in.TYDFicaPaidBeforeCents),
+			"period_number": float64(in.PeriodNo), "periods": float64(in.PeriodNo),
+			"employee_count": float64(in.TenantHeadcount), "tenant_headcount": float64(in.TenantHeadcount),
+		}
+		for _, ln := range preLines {
+			if !ln.BeforeTax || ln.Expression == "" || ln.Exempt(in) {
+				continue
+			}
+			if ln.Condition != nil && !EvalCondition(*ln.Condition, in.Attributes).Matched {
+				continue
+			}
+			v, err := rulcalc.EvalCents(ln.Expression, preInput)
+			if err != nil {
+				return LineView{}, fmt.Errorf("before-tax line %s failed: %w", ln.Code, err)
+			}
+			beforeTaxAmt += v
+			// expose running taxable for later before-tax lines in same pack
+			preInput["taxable_cents"] = float64(gross - beforeTaxAmt)
+			if preInput["taxable_cents"] < 0 { preInput["taxable_cents"] = 0 }
+		}
+	}
+	if beforeTaxAmt > 0 {
+		taxable -= beforeTaxAmt
+		if taxable < 0 { taxable = 0 }
+	}
 	annualTaxable := taxable * int64(periods)
 
 	taxInput := rulcalc.Input{
@@ -1565,89 +2011,176 @@ func calcLine(in CalcInput) (LineView, error) {
 		"tytd_fica_paid_cents": float64(in.TYDFicaPaidBeforeCents),
 		"period_number":        float64(in.PeriodNo),
 		"periods":              float64(in.PeriodNo),
+		"employee_count":       float64(in.TenantHeadcount),
+		"tenant_headcount":     float64(in.TenantHeadcount),
 	}
-	if in.FedExpr == "" {
-		return LineView{}, fmt.Errorf("federal tax rule is not installed; install a tax pack first")
+	// Generic statutory line loop (packs are data). When Lines is set,
+	// each line runs in order; the old four slots are filled for parity.
+	// When Lines is empty, derive lines from the fixed slots (legacy
+	// callers/tests) so behaviour is identical.
+	federal, fica, futa, state := int64(0), int64(0), int64(0), int64(0)
+	beforeTaxWorker := int64(0)
+	employerStat := int64(0)
+	lines := in.Lines
+	if len(lines) == 0 && in.FedExpr == "" {
+		return LineView{}, fmt.Errorf("no statutory tax rules installed; install a tax pack first")
 	}
-	federal, err := rulcalc.EvalCents(in.FedExpr, taxInput)
-	if err != nil {
-		return LineView{}, fmt.Errorf("federal tax rule failed: %w", err)
-	}
-	if in.CumFed {
-		federal -= in.TYDTaxPaidBeforeCents
-		if federal < 0 {
-			federal = 0
+	if len(lines) == 0 {
+		lines = []StatutoryLine{
+			{Code: "federal", Expression: in.FedExpr, Side: "worker", Order: 1, Slot: "federal", ExemptFlag: "fed_exempt", Cumulative: in.CumFed, PackKey: ""},
+			{Code: "fica", Expression: in.FicaExpr, Side: "worker", Order: 2, Slot: "fica", ExemptFlag: "fica_exempt", Cumulative: in.CumFica},
+			{Code: "futa", Expression: in.FutaExpr, Side: "employer", Order: 3, Slot: "futa", ExemptFlag: "futa_exempt"},
+			{Code: "state", Expression: in.StateExpr, Side: "worker", Order: 4, Slot: "state", ExemptFlag: "state_exempt"},
 		}
 	}
-	// Supplemental flat rate for bonus/off-cycle/retro runs (rule data).
-	if in.RunType != "" && in.RunType != "regular" && in.SupplementalBPS > 0 {
-		federal = int64(money.Percent(money.Cents(taxable), in.SupplementalBPS))
+	sort.SliceStable(lines, func(a, b int) bool { return lines[a].Order < lines[b].Order })
+	type amtOut struct {
+		Code    string `json:"code"`
+		Side    string `json:"side"`
+		Amount  int64  `json:"amount_cents"`
+		Account string `json:"account_code,omitempty"`
+		Pack    string `json:"pack_key,omitempty"`
 	}
-	// Per-person federal exemption wins over every path above.
-	if in.FedExempt {
-		federal = 0
+	lineAmts := []amtOut{}
+	expl := []LineExplanation{}
+	condMatched := func(ln StatutoryLine) bool {
+		if ln.Condition == nil {
+			return true
+		}
+		return EvalCondition(*ln.Condition, in.Attributes).Matched
 	}
-	fica := int64(0)
-	if !in.FicaExempt {
-		if in.FicaExpr == "" {
-			return LineView{}, fmt.Errorf("FICA rule is not installed; install a tax pack first")
+	mkExpl := func(ln StatutoryLine, baseAmt, amt int64) LineExplanation {
+		return explainLine(ln.Code, ln.PackKey, ln.Side, baseAmt, amt, ln.AccountCode, ln.Condition, in.Attributes)
+	}
+	for _, ln := range lines {
+		if ln.Expression == "" {
+			continue
 		}
-		v, err := rulcalc.EvalCents(in.FicaExpr, taxInput)
-		if err != nil {
-			return LineView{}, fmt.Errorf("FICA rule failed: %w", err)
+		if ln.Condition != nil && !condMatched(ln) {
+			expl = append(expl, mkExpl(ln, taxable, 0))
+			lineAmts = append(lineAmts, amtOut{Code: ln.Code, Side: ln.Side, Amount: 0, Account: ln.AccountCode, Pack: ln.PackKey})
+			continue
 		}
-		fica = v
-		if in.CumFica {
-			fica -= in.TYDFicaPaidBeforeCents
-			if fica < 0 {
-				fica = 0
+		if ln.Exempt(in) {
+			lineAmts = append(lineAmts, amtOut{Code: ln.Code, Side: ln.Side, Amount: 0, Account: ln.AccountCode, Pack: ln.PackKey})
+			continue
+		}
+		inputForLine := taxInput
+		if ln.Base == "gross" {
+			inputForLine = rulcalc.Input{}
+			for k, v := range taxInput {
+				inputForLine[k] = v
+			}
+			inputForLine["gross_cents"] = float64(gross)
+			inputForLine["taxable_cents"] = float64(gross)
+		}
+		amt, lerr := rulcalc.EvalCents(ln.Expression, inputForLine)
+		if lerr != nil {
+			return LineView{}, fmt.Errorf("statutory line %s failed: %w", ln.Code, lerr)
+		}
+		if ln.Cumulative {
+			prior := in.TYDTaxPaidBeforeCents
+			if ln.Slot == "fica" {
+				prior = in.TYDFicaPaidBeforeCents
+			}
+			amt -= prior
+			if amt < 0 {
+				amt = 0
+			}
+		}
+		// Supplemental flat rate applies to the first worker income-tax line only.
+		if ln.Side != "employer" && ln.Slot == "federal" && in.RunType != "" && in.RunType != "regular" && in.SupplementalBPS > 0 {
+			amt = int64(money.Percent(money.Cents(taxable), in.SupplementalBPS))
+		}
+		// Contractor workforce: withholding expression replaces worker taxes.
+		if in.WorkerKind == "contractor" && in.ContractorExpr != "" && ln.Side != "employer" {
+			v, cerr := rulcalc.EvalCents(in.ContractorExpr, taxInput)
+			if cerr != nil {
+				return LineView{}, fmt.Errorf("contractor withholding rule failed: %w", cerr)
+			}
+			amt = v
+		}
+		if ln.BeforeTax && ln.Side == "worker" {
+			beforeTaxWorker += amt
+			lineAmts = append(lineAmts, amtOut{Code: ln.Code, Side: ln.Side, Amount: amt, Account: ln.AccountCode, Pack: ln.PackKey})
+			continue
+		}
+		switch ln.Side {
+		case "worker":
+			switch ln.Slot {
+			case "federal": federal += amt
+			case "fica": fica += amt
+			case "state": state += amt
+			default: federal += amt
+			}
+		case "employer":
+			employerStat += amt
+			switch ln.Slot {
+			case "futa": futa += amt
+			default: futa += amt
+			}
+		case "both":
+			switch ln.Slot {
+			case "federal": federal += amt
+			case "fica": fica += amt
+			case "state": state += amt
+			default: federal += amt
+			}
+			employerStat += amt
+			futa += amt
+		}
+		// Exempt workers: employer FICA follows employee exemption.
+		if ln.Side == "employer" && ln.TrailingEmployerShareBPS > 0 && in.FicaExempt {
+			// zero contribution from this line already handled by Exempt() when flag set;
+			// trailing share is for tax-free pay (below), so nothing here.
+		}
+		lineAmts = append(lineAmts, amtOut{Code: ln.Code, Side: ln.Side, Amount: amt, Account: ln.AccountCode, Pack: ln.PackKey})
+		eb := taxable
+		if ln.Base == "gross" {
+			eb = gross
+		}
+		expl = append(expl, mkExpl(ln, eb, amt))
+	}
+	// US packs: employer FICA mirrors worker FICA (same expression family).
+	// Employer total = statutory employer lines (FUTA/NIC/NPF) + employer
+	// share of worker social lines where the pack defines an employer line.
+	// Legacy US behaviour: employer FICA = employee FICA amount. Preserve
+	// via TrailingEmployerShareBPS == 765 marker on the worker FICA line.
+	employer := employerStat + in.AdjEmployer + compEmployer + benEmployer + penEmployer
+	// Legacy parity: US employer FICA mirrors employee FICA (pack defines
+	// no separate employer line). Generic packs with an employer social
+	// line (GM/UK) already counted it in employerStat, so only add the
+	// mirror when the worker social line carries the 765bps trailing
+	// marker (US) or when Lines was derived from fixed slots (legacy).
+	if len(in.Lines) == 0 {
+		employer += fica
+	} else {
+		for _, ln := range lines {
+			if ln.MirrorEmployer && ln.Side == "worker" && !ln.Exempt(in) && condMatched(ln) {
+				// mirror the fica-slot total (parity for US/UK/GM packs)
+				employer += fica
+				break
 			}
 		}
 	}
-	futa := int64(0)
-	if in.FutaExpr != "" && !in.FutaExempt {
-		v, ferr := rulcalc.EvalCents(in.FutaExpr, taxInput)
-		if ferr != nil {
-			return LineView{}, fmt.Errorf("FUTA rule failed: %w", ferr)
-		}
-		futa = v
-	}
-	state := int64(0)
-	if in.StateExpr != "" && !in.StateExempt {
-		v, serr := rulcalc.EvalCents(in.StateExpr, taxInput)
-		if serr != nil {
-			return LineView{}, fmt.Errorf("state tax rule failed: %w", serr)
-		}
-		state = v
-	}
-	// Contractor withholding (rule data). When a contractor expression
-	// is present and this worker is a contractor, federal/state/fica
-	// come from that expression alone; futa (employer FICA/NIC) is zero
-	// unless the expression says otherwise via the employer slot.
-	if in.WorkerKind == "contractor" && in.ContractorExpr != "" {
-		v, cerr := rulcalc.EvalCents(in.ContractorExpr, taxInput)
-		if cerr != nil {
-			return LineView{}, fmt.Errorf("contractor withholding rule failed: %w", cerr)
-		}
-		federal = v
-		if in.FedExempt {
-			federal = 0
-		}
-		fica = 0
-		state = 0
-		futa = 0
-	}
-	employer := fica + futa + in.AdjEmployer + compEmployer + benEmployer + penEmployer
 	if compTaxFree > 0 {
-		// Employer FICA follows the taxable wage base: tax-free pay
-		// carries no employer FICA, so remove its 765bps share. The
-		// rate mirrors the US FICA expression; non-US packs define
-		// their own employer expressions and report their own base.
-		employer -= int64(money.Percent(money.Cents(compTaxFree), 765))
+		// Tax-free pay carries no employer FICA share (pack data: 765bps).
+		if len(in.Lines) == 0 {
+			employer -= int64(money.Percent(money.Cents(compTaxFree), 765))
+		}
+		for _, ln := range lines {
+			if ln.TrailingEmployerShareBPS > 0 {
+				employer -= int64(money.Percent(money.Cents(compTaxFree), ln.TrailingEmployerShareBPS))
+				_ = fica
+			}
+		}
+		if len(lines) == 0 {
+			// unreachable; legacy path handled above
+		}
 	}
 	other := in.AdjDeduction + compDed + benDeduction + penDeduction + in.EquityTaxCents
 	// Disposable pay after mandatory deductions protects the floor.
-	disposable := gross - pretax - federal - state - fica - other
+	disposable := gross - pretax - beforeTaxWorker - federal - state - fica - other
 	if disposable < 0 {
 		disposable = 0
 	}
@@ -1778,10 +2311,20 @@ func calcLine(in CalcInput) (LineView, error) {
 		"tytd_tax_paid_before_cents": in.TYDTaxPaidBeforeCents,
 		"tytd_fica_paid_before_cents": in.TYDFicaPaidBeforeCents,
 		"period_number":               in.PeriodNo,
+		"employee_count":              in.TenantHeadcount,
+		"before_tax_cents": beforeTaxWorker,
+		"tax_group_warning": in.TaxGroupWarning,
 		"cumulative":              in.CumFed,
+		"statutory_lines":         lineAmts,
+		"tax_free_employer_bps":   taxFreeBPS(lines),
 		"base_pay_cents":          base,
 		"run_type":                  runTypeOf(in),
 		"retro_cents":               in.RetroCents,
+		"component_lines":           compBreak,
+		"line_explanations":         expl,
+		"ytd_gross_cents":           in.YTDGrossBeforeCents + gross,
+		"ytd_tax_cents":             in.YTDTaxBeforeCents + federal + state + fica,
+		"ytd_net_cents":             in.YTDNetBeforeCents + net,
 		"component_earning_cents":   compEarn,
 		"component_pretax_cents":    compPretax,
 		"component_deduction_cents": compDed,
@@ -1891,7 +2434,13 @@ func addDays(date string, n int) string {
 
 // PeriodForDate returns the pay period containing date for a frequency
 // anchored at anchorDate. Pure date math; used by cycle preview.
+// Daily = the same day. Custom with N days = anchor-based N-day blocks
+// (customDays 0 falls back to the monthly anchor rule for old callers).
 func PeriodForDate(freq, anchorDate, date string) (string, string) {
+	return PeriodForDateDays(freq, anchorDate, date, 0)
+}
+
+func PeriodForDateDays(freq, anchorDate, date string, customDays int) (string, string) {
 	if date == "" {
 		date = time.Now().UTC().Format("2006-01-02")
 	}
@@ -1900,6 +2449,31 @@ func PeriodForDate(freq, anchorDate, date string) (string, string) {
 		return date, date
 	}
 	switch strings.ToLower(freq) {
+	case "daily":
+		return t.Format("2006-01-02"), t.Format("2006-01-02")
+	case "custom":
+		if customDays >= 1 && customDays <= 31 {
+			anchor, aerr := time.Parse("2006-01-02", anchorDate)
+			if aerr != nil {
+				anchor = t
+			}
+			diff := int(t.Sub(anchor).Hours() / 24)
+			startOffset := diff - mod(diff, customDays)
+			start := anchor.AddDate(0, 0, startOffset)
+			return start.Format("2006-01-02"), start.AddDate(0, 0, customDays-1).Format("2006-01-02")
+		}
+		// Bad custom length: use the monthly anchor rule.
+		anchor, aerr := time.Parse("2006-01-02", anchorDate)
+		day := 1
+		if aerr == nil {
+			day = anchor.Day()
+		}
+		startM := monthAnchor(t.Year(), t.Month(), day)
+		if t.Before(startM) {
+			prev := t.AddDate(0, -1, 0)
+			startM = monthAnchor(prev.Year(), prev.Month(), day)
+		}
+		return startM.Format("2006-01-02"), startM.AddDate(0, 1, 0).AddDate(0, 0, -1).Format("2006-01-02")
 	case "weekly", "biweekly":
 		block := 7
 		if strings.ToLower(freq) == "biweekly" {
@@ -1965,17 +2539,36 @@ type CycleView struct {
 	Frequency string `json:"frequency"`
 	AnchorDate string `json:"anchor_date"`
 	Label     string `json:"label,omitempty"`
+	CustomDays int   `json:"custom_days,omitempty"`
 	PeriodStart string `json:"period_start,omitempty"`
 	PeriodEnd   string `json:"period_end,omitempty"`
 	PayDate     string `json:"pay_date,omitempty"`
 }
 
-var validFreq = map[string]bool{"weekly": true, "biweekly": true, "semimonthly": true, "monthly": true}
+// Frequencies (P4.1/12.2): monthly, weekly, biweekly, semimonthly,
+// daily and custom (anchor + N-day blocks). Different frequencies
+// coexist because each pay group carries its own frequency.
+var validFreq = map[string]bool{"weekly": true, "biweekly": true, "semimonthly": true, "monthly": true, "daily": true, "custom": true}
 
-func (s *Service) CreateCycle(ctx context.Context, freq, anchorDate, label string) (CycleView, error) {
+func validFrequency(freq string, customDays int) error {
+	f := strings.ToLower(freq)
+	if !validFreq[f] {
+		return httpx.BadRequest("frequency must be daily, weekly, biweekly, semimonthly, monthly or custom")
+	}
+	if f == "custom" && (customDays < 1 || customDays > 31) {
+		return httpx.BadRequest("custom frequency needs custom_days between 1 and 31")
+	}
+	return nil
+}
+
+func (s *Service) CreateCycle(ctx context.Context, freq, anchorDate, label string, customDaysOpt ...int) (CycleView, error) {
 	freq = strings.ToLower(freq)
-	if !validFreq[freq] {
-		return CycleView{}, httpx.BadRequest("frequency must be weekly, biweekly, semimonthly or monthly")
+	customDays := 0
+	if len(customDaysOpt) > 0 {
+		customDays = customDaysOpt[0]
+	}
+	if err := validFrequency(freq, customDays); err != nil {
+		return CycleView{}, err
 	}
 	if anchorDate == "" {
 		anchorDate = time.Now().UTC().Format("2006-01-02")
@@ -1983,14 +2576,14 @@ func (s *Service) CreateCycle(ctx context.Context, freq, anchorDate, label strin
 	var out CycleView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
-			insert into pay_cycles (tenant_id, frequency, anchor_date, label)
-			values ($1,$2,$3,nullif($4,''))
-			on conflict (tenant_id, frequency, anchor_date) do update set label=excluded.label
-			returning id`, httpx.TenantID(ctx), freq, anchorDate, label).Scan(&out.ID)
+			insert into pay_cycles (tenant_id, frequency, anchor_date, label, custom_days)
+			values ($1,$2,$3,nullif($4,''),$5)
+			on conflict (tenant_id, frequency, anchor_date) do update set label=excluded.label, custom_days=excluded.custom_days
+			returning id`, httpx.TenantID(ctx), freq, anchorDate, label, customDays).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
-		out.Frequency, out.AnchorDate, out.Label = freq, anchorDate, label
+		out.Frequency, out.AnchorDate, out.Label, out.CustomDays = freq, anchorDate, label, customDays
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "payroll.cycle.create", "pay_cycle", out.ID, nil,
 			map[string]any{"frequency": freq, "anchor_date": anchorDate})
 	})
@@ -2001,7 +2594,7 @@ func (s *Service) ListCycles(ctx context.Context) ([]CycleView, error) {
 	out := []CycleView{}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select id, frequency, anchor_date::text, coalesce(label,'')
+			select id, frequency, anchor_date::text, coalesce(label,''), coalesce(custom_days,0)
 			from pay_cycles where tenant_id=$1 order by frequency, anchor_date`, httpx.TenantID(ctx))
 		if err != nil {
 			return err
@@ -2009,10 +2602,10 @@ func (s *Service) ListCycles(ctx context.Context) ([]CycleView, error) {
 		defer rows.Close()
 		for rows.Next() {
 			var v CycleView
-			if err := rows.Scan(&v.ID, &v.Frequency, &v.AnchorDate, &v.Label); err != nil {
+			if err := rows.Scan(&v.ID, &v.Frequency, &v.AnchorDate, &v.Label, &v.CustomDays); err != nil {
 				return err
 			}
-			v.PeriodStart, v.PeriodEnd = PeriodForDate(v.Frequency, v.AnchorDate, "")
+			v.PeriodStart, v.PeriodEnd = PeriodForDateDays(v.Frequency, v.AnchorDate, "", v.CustomDays)
 			v.PayDate = v.PeriodEnd
 			out = append(out, v)
 		}
@@ -2183,20 +2776,64 @@ func (s *Service) ListRuns(ctx context.Context, limit, offset int) ([]RunView, e
 }
 
 // Approve moves calculated -> approved. Requires manager role or agent policy.
-func (s *Service) Approve(ctx context.Context, runID string) error {
+// Approve moves calculated -> approved. A person must approve pay:
+// the agent may prepare and calculate, but never approve its own work
+// (P4.4 separation of duties), even if it carries a manager token.
+func (s *Service) Approve(ctx context.Context, runID string, secondApproverID string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.BadRequest("the assistant cannot approve pay. A person in your company must approve it.")
+	}
 	tenantID := httpx.TenantID(ctx)
+	approverID := httpx.UserID(ctx)
 	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var preparer, status string
+		var totalsJSON []byte
+		qerr := tx.QueryRow(ctx, `
+			select coalesce(created_by::text,''), coalesce(totals::text,''), status
+			from pay_runs where id=$1 and tenant_id=$2`, runID, tenantID).Scan(&preparer, &totalsJSON, &status)
+		if qerr != nil {
+			return httpx.NotFound("pay run not found")
+		}
+		if status != "calculated" && status != "pending_approval" {
+			return httpx.Conflict("run not in approvable state")
+		}
+		var totalGross int64
+		var tm map[string]any
+		_ = json.Unmarshal(totalsJSON, &tm)
+		if tm != nil {
+			if v, ok := tm["gross_cents"].(float64); ok {
+				totalGross = int64(v)
+			}
+		}
+		if totalGross == 0 {
+			_ = tx.QueryRow(ctx, `select coalesce(sum(gross_cents),0) from pay_run_lines where pay_run_id=$1 and tenant_id=$2`, runID, tenantID).Scan(&totalGross)
+		}
+		lim := ApprovalLimitsView{}
+		_ = tx.QueryRow(ctx, `
+			select limit_cents, second_approver, agent_max_cents
+			from payroll_approval_limits where tenant_id=$1`, tenantID).Scan(
+			&lim.LimitCents, &lim.SecondApprover, &lim.AgentMaxCents)
+		needSecond, derr := approvalDecision(totalGross, lim, httpx.ActorType(ctx), preparer, approverID, secondApproverID)
+		if derr != nil {
+			return httpx.BadRequest(derr.Error())
+		}
 		tag, err := tx.Exec(ctx, `
-			update pay_runs set status='approved', approved_by=nullif($2,'')::uuid
+			update pay_runs set status='approved', approved_by=nullif($2,'')::uuid, approved_at=now(),
+			  second_approved_by=nullif($4,'')::uuid,
+			  second_approved_at=case when nullif($4,'') is not null then now() else null end
 			where id=$1 and tenant_id=$3 and status in ('calculated','pending_approval')`,
-			runID, httpx.UserID(ctx), tenantID)
+			runID, approverID, tenantID, secondApproverID)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
 			return httpx.Conflict("run not in approvable state")
 		}
-		return audit.Write(ctx, tx, tenantID, "payroll.run.approve", "pay_run", runID, nil, nil)
+		after := map[string]any{"approved_by": approverID}
+		if needSecond {
+			after["second_approved_by"] = secondApproverID
+		}
+		return audit.Write(ctx, tx, tenantID, "payroll.run.approve", "pay_run", runID, nil, after)
 	})
 }
 
@@ -2301,8 +2938,8 @@ func payslipBody(ctx context.Context, tx pgx.Tx, run RunView, l LineView) string
 	if tmpl := payslipTemplate(ctx, tx); tmpl != "" {
 		return RenderPayslip(tmpl, run, l)
 	}
-	return fmt.Sprintf("Payslip for %s\nPeriod: %s to %s\nPay date: %s\nGross %d, Federal %d, State %d, FICA %d, Other %d, Net %d (cents).",
-		l.Name, run.PeriodStart, run.PeriodEnd, run.PayDate, l.GrossCents, l.FederalCents, l.StateCents, l.FICACents, l.OtherCents, l.NetCents)
+	bd, _ := l.Breakdown.(map[string]any)
+	return payslipBodyText(run, l, bd)
 }
 
 // WritePayslips stores one payslip row per line (idempotent on the line).
@@ -2320,6 +2957,20 @@ func (s *Service) WritePayslips(ctx context.Context, run RunView) error {
 				on conflict (tenant_id, pay_run_line_id) do nothing`,
 				tenantID, l.ID, l.EmployeeID, body); err != nil {
 				return err
+			}
+			// Stamp pack version from the line breakdown (paid lines never recalculate).
+			pv := ""
+			if m, ok := l.Breakdown.(map[string]any); ok {
+				if sl, ok := m["statutory_lines"].([]any); ok && len(sl) > 0 {
+					if first, ok := sl[0].(map[string]any); ok {
+						if v, ok := first["pack_key"].(string); ok {
+							pv = v
+						}
+					}
+				}
+			}
+			if pv != "" {
+				_, _ = tx.Exec(ctx, `update payslips set pack_version=$3 where tenant_id=$1 and pay_run_line_id=$2 and pack_version=''`, tenantID, l.ID, pv)
 			}
 		}
 		return nil

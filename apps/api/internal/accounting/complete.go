@@ -168,6 +168,7 @@ type DocView struct {
 	Paid       int64          `json:"paid_cents"`
 	Credited   int64          `json:"credited_cents"`
 	Remaining  int64          `json:"remaining_cents"`
+	JournalID  string         `json:"journal_id,omitempty"`
 	Lines      []DocLineInput `json:"lines,omitempty"`
 }
 
@@ -213,7 +214,8 @@ func (s *Service) ListBills(ctx context.Context, status string) ([]DocView, erro
 			select b.id, b.number, b.vendor_name, b.status, b.issue_date::text, b.due_date::text, b.currency,
 			  coalesce((select sum(bl.quantity*bl.unit_cents)::bigint from bill_lines bl where bl.bill_id=b.id),0),
 			  coalesce((select sum(tax_cents) from bill_lines bl where bl.bill_id=b.id),0),
-			  coalesce((select sum(amount_cents) from payments p where p.bill_id=b.id and p.kind='bill_payment'),0)
+			  coalesce((select sum(amount_cents) from payments p where p.bill_id=b.id and p.kind='bill_payment'),0),
+			  coalesce(b.journal_id::text,'')
 			from bills b where b.tenant_id=$1 and ($2='' or b.status=$2) order by b.issue_date desc, b.number`,
 			tenantID, status)
 		if err != nil {
@@ -223,7 +225,7 @@ func (s *Service) ListBills(ctx context.Context, status string) ([]DocView, erro
 		for rows.Next() {
 			var d DocView
 			if err := rows.Scan(&d.ID, &d.Number, &d.Counterparty, &d.Status, &d.IssueDate, &d.DueDate, &d.Currency,
-				&d.Subtotal, &d.Tax, &d.Paid); err != nil {
+				&d.Subtotal, &d.Tax, &d.Paid, &d.JournalID); err != nil {
 				return err
 			}
 			d.Total = d.Subtotal + d.Tax
@@ -238,9 +240,48 @@ func (s *Service) ListBills(ctx context.Context, status string) ([]DocView, erro
 	return out, err
 }
 
+// GetBill returns one bill with its lines, for the review screen.
+func (s *Service) GetBill(ctx context.Context, billID string) (DocView, error) {
+	tenantID := httpx.TenantID(ctx)
+	var d DocView
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `
+			select b.id, b.number, b.vendor_name, b.status, b.issue_date::text, b.due_date::text, b.currency,
+			  coalesce((select sum(bl.quantity*bl.unit_cents)::bigint from bill_lines bl where bl.bill_id=b.id),0),
+			  coalesce((select sum(tax_cents) from bill_lines bl where bl.bill_id=b.id),0),
+			  coalesce((select sum(amount_cents) from payments p where p.bill_id=b.id and p.kind='bill_payment'),0),
+			  coalesce(b.journal_id::text,'')
+			from bills b where b.id=$1 and b.tenant_id=$2`, billID, tenantID).Scan(
+			&d.ID, &d.Number, &d.Counterparty, &d.Status, &d.IssueDate, &d.DueDate, &d.Currency,
+			&d.Subtotal, &d.Tax, &d.Paid, &d.JournalID)
+		if qerr != nil {
+			return httpx.NotFound("bill not found")
+		}
+		d.Total = d.Subtotal + d.Tax
+		d.Remaining = d.Total - d.Paid
+		rows, err := tx.Query(ctx, `select description, quantity::text, unit_cents, tax_cents, coalesce(account_code,''), coalesce(tax_code_code,'') from bill_lines where bill_id=$1 and tenant_id=$2 order by id`, billID, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var l DocLineInput
+			if err := rows.Scan(&l.Description, &l.Quantity, &l.UnitCents, &l.TaxCents, &l.AccountCode, &l.TaxCodeCode); err != nil {
+				return err
+			}
+			d.Lines = append(d.Lines, l)
+		}
+		return rows.Err()
+	})
+	return d, err
+}
+
 // VoidInvoice voids an unpaid, uncredited invoice. If it posted AR, the
 // journal is reversed first (compensating entry, never delete).
 func (s *Service) VoidInvoice(ctx context.Context, invoiceID string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	var journalID, status string
 	var paid, credited int64
@@ -277,6 +318,9 @@ func (s *Service) VoidInvoice(ctx context.Context, invoiceID string) error {
 // ---------- Invoice payment (tax included, mapping-driven) ----------
 
 func (s *Service) RecordInvoicePaymentV2(ctx context.Context, invoiceID string, amount int64, date, method, bankCode string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	if amount <= 0 {
 		return httpx.BadRequest("amount must be positive")
@@ -335,6 +379,9 @@ func (s *Service) RecordInvoicePaymentV2(ctx context.Context, invoiceID string, 
 // ---------- Bills: approve/post, pay ----------
 
 func (s *Service) ApproveBill(ctx context.Context, billID string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `update bills set status='approved' where id=$1 and tenant_id=$2 and status='draft'`, billID, tenantID)
@@ -356,6 +403,9 @@ func (s *Service) ApproveBill(ctx context.Context, billID string) error {
 // without a tax code keep the historic Dr tax_payable behaviour, so
 // proven factory journals are unchanged.
 func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	var number, issue, status string
 	var journalID string
@@ -500,6 +550,9 @@ func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
 }
 
 func (s *Service) RecordBillPayment(ctx context.Context, billID string, amount int64, date, method, bankCode string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	if amount <= 0 {
 		return httpx.BadRequest("amount must be positive")
@@ -619,6 +672,9 @@ func (s *Service) CreateCreditNote(ctx context.Context, in CreditNoteInput) (str
 // IssueCreditNote posts Dr revenue/tax payable, Cr AR. Credit reduces the
 // linked invoice remaining balance (Aging and payment checks read it).
 func (s *Service) IssueCreditNote(ctx context.Context, cnID string) (string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	var number, issue, status string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
@@ -1133,6 +1189,9 @@ func (s *Service) ListAssets(ctx context.Context) ([]AssetView, error) {
 // asset+month via unique index. Last month takes the rounding remainder so
 // total depreciation equals cost-salvage exactly.
 func (s *Service) PostDepreciation(ctx context.Context, assetID, periodMonth string) (int64, string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return 0, "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	if len(periodMonth) != 7 {
 		return 0, "", httpx.BadRequest("period_month must be YYYY-MM")
@@ -1416,6 +1475,9 @@ func (s *Service) ListRecurring(ctx context.Context) ([]map[string]any, error) {
 // RunDueRecurring posts every due template once and advances next_date.
 // Called by the worker tick and on demand. Idempotent by journal key.
 func (s *Service) RunDueRecurring(ctx context.Context, asOf string) (int, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return 0, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
 	tenantID := httpx.TenantID(ctx)
 	if asOf == "" {
 		asOf = time.Now().UTC().Format("2006-01-02")

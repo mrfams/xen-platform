@@ -1,0 +1,84 @@
+modules: finance:107 payroll:75 people:172 stock:15 setup:12
+total actions: 381
+skipped: 81
+  skip DELETE /v1/timesheet-lines/{id} - no module matched
+  skip GET /v1/arrangements - no module matched
+  skip GET /v1/attachments - setup/admin (generic)
+  skip GET /v1/audit-log - no module matched
+  skip GET /v1/auth/mfa/status - auth/me/internal
+  skip GET /v1/capabilities - setup/admin (generic)
+  skip GET /v1/changes - no module matched
+  skip GET /v1/classifications - no module matched
+  skip GET /v1/contract-types - no module matched
+  skip GET /v1/deferred-revenue - no module matched
+  skip GET /v1/doc-templates - no module matched
+  skip GET /v1/documents - setup/admin (generic)
+  skip GET /v1/health - auth/me/internal
+  skip GET /v1/hr-case-access-log - no module matched
+  skip GET /v1/hr-cases - no module matched
+  skip GET /v1/hr-cases/{id} - no module matched
+  skip GET /v1/hr-sensitive-reads - no module matched
+  skip GET /v1/imports/{batchID}/errors - setup/admin (generic)
+  skip GET /v1/interviews - no module matched
+  skip GET /v1/me - auth/me/internal
+  skip GET /v1/me/employee - auth/me/internal
+  skip GET /v1/me/payslip/{lineID}/pdf - auth/me/internal
+  skip GET /v1/me/profile - auth/me/internal
+  skip GET /v1/me/team - auth/me/internal
+  skip GET /v1/meta/objects - setup/admin (generic)
+  skip GET /v1/module-permissions - setup/admin (generic)
+  skip GET /v1/ops/alerts - setup/admin (generic)
+  skip GET /v1/ops/backups - setup/admin (generic)
+  skip GET /v1/outbox/pending - no module matched
+  skip GET /v1/permits - no module matched
+  skip GET /v1/rules - setup/admin (generic)
+  skip GET /v1/saved-reports - setup/admin (generic)
+  skip GET /v1/tenants - setup/admin (generic)
+  skip GET /v1/webhooks - setup/admin (generic)
+  skip GET /v1/webhooks/deliveries - setup/admin (generic)
+  skip PATCH /v1/me/employee - auth/me/internal
+  skip POST /v1/arrangements - no module matched
+  skip POST /v1/attachments - setup/admin (generic)
+  skip POST /v1/auth/forgot - auth/me/internal
+  skip POST /v1/auth/login - auth/me/internal
+  skip POST /v1/auth/logout - auth/me/internal
+  skip POST /v1/auth/mfa/confirm - auth/me/internal
+  skip POST /v1/auth/mfa/disable - auth/me/internal
+  skip POST /v1/auth/mfa/enroll - auth/me/internal
+  skip POST /v1/auth/mfa/verify - auth/me/internal
+  skip POST /v1/auth/oidc - auth/me/internal
+  skip POST /v1/auth/refresh - auth/me/internal
+  skip POST /v1/auth/reset - auth/me/internal
+  skip POST /v1/auth/revoke-all - auth/me/internal
+  skip POST /v1/auth/signup - auth/me/internal
+  skip POST /v1/changes - no module matched
+  skip POST /v1/changes/apply-due - no module matched
+  skip POST /v1/changes/{id}/decide - no module matched
+  skip POST /v1/classifications - no module matched
+  skip POST /v1/contract-amendments/{id}/decide - no module matched
+  skip POST /v1/contract-types - no module matched
+  skip POST /v1/deferred-revenue - no module matched
+  skip POST /v1/deferred-revenue/post-due - no module matched
+  skip POST /v1/doc-templates - no module matched
+  skip POST /v1/doc-templates/{code}/render - no module matched
+  skip POST /v1/foundation/defaults - no module matched
+  skip POST /v1/hr-cases - no module matched
+  skip POST /v1/hr-cases/{id}/close - no module matched
+  skip POST /v1/hr-cases/{id}/events - no module matched
+  skip POST /v1/imports/csv - setup/admin (generic)
+  skip POST /v1/meta/fields - setup/admin (generic)
+  skip POST /v1/module-permissions - setup/admin (generic)
+  skip POST /v1/ops/alerts/{id}/ack - setup/admin (generic)
+  skip POST /v1/ops/backups - setup/admin (generic)
+  skip POST /v1/packs/gm/install - setup/admin (generic)
+  skip POST /v1/packs/ke/install - setup/admin (generic)
+  skip POST /v1/packs/ng/install - setup/admin (generic)
+  skip POST /v1/packs/tz/install - setup/admin (generic)
+  skip POST /v1/packs/uk/install - setup/admin (generic)
+  skip POST /v1/packs/us/install - setup/admin (generic)
+  skip POST /v1/rules - setup/admin (generic)
+  skip POST /v1/rules/test - setup/admin (generic)
+  skip POST /v1/rules/{id}/approve - setup/admin (generic)
+  skip POST /v1/saved-reports - setup/admin (generic)
+  skip POST /v1/webhooks - setup/admin (generic)
+  skip POST /v1/webhooks/{event}/test - setup/admin (generic)
