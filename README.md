@@ -21,6 +21,19 @@ npm run dev:admin-api  # Xen Admin Go API on :8090
 npm run dev:admin      # Xen Admin Next.js on :3100
 ```
 
+## Android app
+
+Native Android app in `apps/android` (Kotlin + Jetpack Compose, Android 6.0+).
+See `docs/MOBILE-PLAN.md` for the plan and `docs/LAUNCH.md` for release notes.
+
+- Local build: `cd apps/android && ./gradlew assembleDebug` (needs JDK 17 and
+  the Android SDK with platform 35). APK: `app/build/outputs/apk/debug/app-debug.apk`.
+- Server address: set at build time with `-Pflow.apiBaseUrl=https://your-flow.example`,
+  or change it on the sign-in screen under the server button.
+- CI: `.github/workflows/android.yml` runs unit tests, builds the debug APK and
+  uploads it as an artifact. On a tag `android-v*` it also publishes a GitHub
+  Release with `flow-android.apk` for direct install on a phone.
+
 ## Xen Admin
 
 Xen Admin is the private internal app for company operations and Flow

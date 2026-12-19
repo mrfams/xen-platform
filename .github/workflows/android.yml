@@ -1,0 +1,107 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["android-v*"]
+    paths:
+      - "apps/android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "apps/android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Server URL baked into the APK"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --console=plain --no-daemon
+
+      - name: Build debug APK
+        env:
+          API_URL: ${{ github.event.inputs.api_base_url || vars.FLOW_API_URL || 'http://localhost:8080' }}
+        run: ./gradlew assembleDebug -Pflow.apiBaseUrl="$API_URL" --console=plain --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: flow-android-debug
+          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 60
+
+      - name: Prepare release signing
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/flow-release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret. The release APK will be debug-signed for testing only."
+          fi
+
+      - name: Build release APK (signed)
+        if: startsWith(github.ref, 'refs/tags/android-v') && steps.signing.outputs.signed == 'true'
+        env:
+          API_URL: ${{ vars.FLOW_API_URL || 'http://localhost:8080' }}
+          KEYSTORE_FILE: ${{ runner.temp }}/flow-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            -Pflow.apiBaseUrl="$API_URL" \
+            -Pflow.release.storeFile="$KEYSTORE_FILE" \
+            -Pflow.release.storePassword="$KEYSTORE_PASSWORD" \
+            -Pflow.release.keyAlias="$KEY_ALIAS" \
+            -Pflow.release.keyPassword="$KEY_PASSWORD" \
+            --console=plain --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/flow-android.apk"
+
+      - name: Use debug APK for release (no signing key yet)
+        if: startsWith(github.ref, 'refs/tags/android-v') && steps.signing.outputs.signed != 'true'
+        run: cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/flow-android.apk"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Flow Android ${{ github.ref_name }}
+          body: |
+            Flow for Android.
+
+            Minimum: Android 6.0 (API 23). Same phone reach as WhatsApp.
+
+            Install: download `flow-android.apk` on your phone and tap it.
+            Android asks you to allow installs from this app the first time.
+          files: ${{ runner.temp }}/flow-android.apk
+          draft: false
+          prerelease: false

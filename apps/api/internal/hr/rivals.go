@@ -877,11 +877,17 @@ func validStamp(st ClockStamp) (ClockStamp, error) {
 // "shift:HH:MM") is preserved by delegating the insert here with the
 // same late computation, then stamping the same row. One transaction.
 func (s *Service) ClockInStamped(ctx context.Context, employeeID, at, note string, st ClockStamp) (PunchView, error) {
+	return s.ClockInStampedRef(ctx, employeeID, at, note, "", st)
+}
+
+// ClockInStampedRef is ClockInStamped with an optional client reference so
+// mobile offline retries return the original punch.
+func (s *Service) ClockInStampedRef(ctx context.Context, employeeID, at, note, clientRef string, st ClockStamp) (PunchView, error) {
 	stamp, err := validStamp(st)
 	if err != nil {
 		return PunchView{}, err
 	}
-	v, err := s.ClockIn(ctx, employeeID, at, note)
+	v, err := s.clockIn(ctx, employeeID, at, note, clientRef)
 	if err != nil {
 		return PunchView{}, err
 	}

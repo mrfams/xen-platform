@@ -352,6 +352,54 @@ func (s *Service) SelfMe(ctx context.Context) (SelfView, error) {
 	return SelfView{Employee: emp, Documents: docs, Balances: bal}, nil
 }
 
+// SelfPayslipView is one payslip in the signed-in employee's own history.
+// Pay runs and payslips for other people are never included.
+type SelfPayslipView struct {
+	ID          string `json:"id"`
+	LineID      string `json:"line_id"`
+	PayRunID    string `json:"pay_run_id"`
+	Label       string `json:"label"`
+	PeriodStart string `json:"period_start"`
+	PeriodEnd   string `json:"period_end"`
+	PayDate     string `json:"pay_date"`
+	Status      string `json:"status"`
+	Body        string `json:"body"`
+	CreatedAt   string `json:"created_at"`
+}
+
+// SelfPayslips lists the signed-in employee's own payslips, newest first.
+func (s *Service) SelfPayslips(ctx context.Context) ([]SelfPayslipView, error) {
+	mine, err := s.MyEmployeeID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []SelfPayslipView{}
+	err = s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select p.id, p.pay_run_line_id, pr.id, coalesce(pr.label,''),
+			       pr.period_start::text, pr.period_end::text, pr.pay_date::text, pr.status,
+			       p.body, p.created_at::text
+			from payslips p
+			join pay_run_lines prl on prl.id = p.pay_run_line_id
+			join pay_runs pr on pr.id = prl.pay_run_id
+			where p.tenant_id=$1 and p.employee_id=$2 and pr.tenant_id=$1
+			order by pr.pay_date desc, p.created_at desc limit 100`, httpx.TenantID(ctx), mine)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v SelfPayslipView
+			if err := rows.Scan(&v.ID, &v.LineID, &v.PayRunID, &v.Label, &v.PeriodStart, &v.PeriodEnd, &v.PayDate, &v.Status, &v.Body, &v.CreatedAt); err != nil {
+				return err
+			}
+			out = append(out, v)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 // SelfPayslip returns a payslip PDF for own line only.
 func (s *Service) SelfPayslip(ctx context.Context, lineID string) ([]byte, error) {
 	if _, err := s.MyEmployeeID(ctx); err != nil {

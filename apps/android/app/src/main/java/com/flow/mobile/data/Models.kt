@@ -1,0 +1,316 @@
+package com.flow.mobile.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+
+@Serializable
+data class AuthOut(
+    val token: String = "",
+    val refresh: String = "",
+    val user_id: String = "",
+    val email: String = "",
+    val tenant_id: String = "",
+    val role: String = "",
+    val expires_at: String = "",
+    val mfa_required: Boolean = false,
+    val mfa_challenge: String = "",
+)
+
+@Serializable
+data class Org(
+    val id: String = "",
+    val name: String = "",
+    val slug: String = "",
+    val org_type: String = "",
+    val country: String = "",
+    val currency: String = "",
+    val timezone: String = "",
+    val location: String = "",
+    val legal_name: String = "",
+    val registration_number: String = "",
+    val tax_id: String = "",
+    val address: String = "",
+)
+
+@Serializable
+data class MeOut(
+    val user_id: String = "",
+    val tenant_id: String = "",
+    val role: String = "",
+    val role_rank: Int = 0,
+    val actor: String = "",
+    val permissions: List<String> = emptyList(),
+    val email: String = "",
+    val name: String = "",
+    val organization: Org? = null,
+)
+
+@Serializable
+data class OrgMembership(
+    val tenant_id: String = "",
+    val name: String = "",
+    val slug: String = "",
+    val org_type: String = "",
+    val country: String = "",
+    val currency: String = "",
+    val timezone: String = "",
+    val role: String = "",
+    val active: Boolean = false,
+)
+
+@Serializable
+data class Term(
+    val id: String = "",
+    val kind: String = "",
+    val amount_cents: Long = 0,
+    val hours_per_period: String = "",
+    val fte: String = "",
+    val pay_frequency: String = "",
+    val effective_from: String = "",
+    val effective_to: String = "",
+)
+
+@Serializable
+data class Employee(
+    val id: String = "",
+    val first_name: String = "",
+    val last_name: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val job_title: String = "",
+    val employee_number: String = "",
+    val status: String = "",
+    val start_date: String = "",
+    val end_date: String = "",
+    val bank_last4: String = "",
+    val emergency_contact: String = "",
+    val worker_type: String = "",
+    val terms: List<Term> = emptyList(),
+) {
+    val fullName: String get() = listOf(first_name, last_name).filter { it.isNotBlank() }.joinToString(" ")
+}
+
+@Serializable
+data class DocumentView(
+    val id: String = "",
+    val employee_id: String = "",
+    val doc_type: String = "",
+    val title: String = "",
+    val issuer: String = "",
+    val issue_date: String = "",
+    val expiry_date: String = "",
+    val reference: String = "",
+    val note: String = "",
+    val days_to_expiry: Int? = null,
+    val esign_status: String = "",
+)
+
+@Serializable
+data class LeaveBalance(
+    val employee_id: String = "",
+    val kind: String = "",
+    val year: Int = 0,
+    val entitled_hundredths: Long = 0,
+    val carryover_hundredths: Long = 0,
+    val adjustments_hundredths: Long = 0,
+    val used_hundredths: Long = 0,
+    val pending_hundredths: Long = 0,
+    val available_hundredths: Long = 0,
+)
+
+@Serializable
+data class SelfView(
+    val employee: Employee = Employee(),
+    val documents: List<DocumentView> = emptyList(),
+    val leave_balances: List<LeaveBalance> = emptyList(),
+)
+
+@Serializable
+data class Punch(
+    val id: String = "",
+    val employee_id: String = "",
+    val punch_in: String = "",
+    val punch_out: String = "",
+    val break_minutes: Long = 0,
+    val work_minutes: Long = 0,
+    val late_minutes: Long = 0,
+)
+
+@Serializable
+data class LeaveType(
+    val id: String = "",
+    val code: String = "",
+    val name: String = "",
+    val paid_bps: Long = 0,
+    val counts_worked: Boolean = false,
+    val default_ent_hundredths: Long = 0,
+)
+
+@Serializable
+data class LeaveRequest(
+    val id: String = "",
+    val employee_id: String = "",
+    val kind: String = "",
+    val start_date: String = "",
+    val end_date: String = "",
+    val status: String = "",
+)
+
+@Serializable
+data class IdOut(val id: String = "")
+
+@Serializable
+data class TimesheetLine(
+    val id: String = "",
+    val work_date: String = "",
+    val kind: String = "",
+    val hours_hundredths: Int = 0,
+    val source: String = "",
+    val note: String = "",
+)
+
+@Serializable
+data class Timesheet(
+    val id: String = "",
+    val employee_id: String = "",
+    val employee_name: String = "",
+    val period_start: String = "",
+    val period_end: String = "",
+    val status: String = "",
+    val regular_hundredths: Int = 0,
+    val overtime_hundredths: Int = 0,
+    val other_hundredths: Int = 0,
+    val absence_days: Int = 0,
+    val worked_minutes: Int = 0,
+    val rejected_reason: String = "",
+    val pay_run_id: String = "",
+    val lines: List<TimesheetLine> = emptyList(),
+)
+
+@Serializable
+data class SelfPayslip(
+    val id: String = "",
+    val line_id: String = "",
+    val pay_run_id: String = "",
+    val label: String = "",
+    val period_start: String = "",
+    val period_end: String = "",
+    val pay_date: String = "",
+    val status: String = "",
+    val body: String = "",
+    val created_at: String = "",
+)
+
+@Serializable
+data class Bill(
+    val id: String = "",
+    val number: String = "",
+    val counterparty: String = "",
+    val status: String = "",
+    val issue_date: String = "",
+    val due_date: String = "",
+    val currency: String = "",
+    val subtotal_cents: Long = 0,
+    val tax_cents: Long = 0,
+    val total_cents: Long = 0,
+    val paid_cents: Long = 0,
+    val remaining_cents: Long = 0,
+    val journal_id: String = "",
+)
+
+@Serializable
+data class OpsAlert(
+    val id: String = "",
+    val kind: String = "",
+    val message: String = "",
+    val ref_id: String = "",
+    val acknowledged: Boolean = false,
+    val created_at: String = "",
+)
+
+@Serializable
+data class AgentChat(
+    val id: String = "",
+    val title: String = "",
+    val mode: String = "ask",
+    val plan: Boolean = false,
+    val model: String = "",
+    val created_at: String = "",
+    val updated_at: String = "",
+)
+
+@Serializable
+data class AgentPending(
+    val type: String = "",
+    val tool_call_id: String = "",
+    val name: String = "",
+    val args: JsonObject? = null,
+    val description: String = "",
+)
+
+@Serializable
+data class AgentFile(
+    val id: String = "",
+    val name: String = "",
+    val mime: String = "",
+    val size: Long = 0,
+    val created_at: String = "",
+)
+
+@Serializable
+data class AgentMessage(
+    val id: String = "",
+    val role: String = "",
+    val body: String = "",
+    val created_at: String = "",
+)
+
+@Serializable
+data class AgentChatDetail(
+    val chat: AgentChat = AgentChat(),
+    val messages: List<AgentMessage> = emptyList(),
+    val pending: AgentPending? = null,
+    val files: List<AgentFile> = emptyList(),
+)
+
+@Serializable
+data class ChatsOut(val chats: List<AgentChat> = emptyList())
+
+@Serializable
+data class PendingOut(val pending: AgentPending? = null)
+
+@Serializable
+data class AgentConfig(
+    val defaultModel: String = "",
+    val anyReady: Boolean = false,
+    val judgeReady: Boolean = false,
+)
+
+@Serializable
+data class TeamMember(
+    val id: String = "",
+    val name: String = "",
+    val job_title: String = "",
+    val status: String = "",
+)
+
+@Serializable
+data class BankChangeOut(val id: String = "")
+
+@Serializable
+data class ErrorBody(
+    val error: String? = null,
+    val code: String = "",
+    val message: String = "",
+)
+
+class ApiException(
+    val status: Int,
+    val code: String = "",
+    override val message: String,
+) : Exception(message) {
+    val isAuth: Boolean get() = status == 401
+    val isForbidden: Boolean get() = status == 403
+    val isNotFound: Boolean get() = status == 404
+    val isNetwork: Boolean get() = status == 0
+}

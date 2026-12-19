@@ -791,6 +791,11 @@ func (s *Server) hr(mux *http.ServeMux) {
 		if err != nil { httpx.WriteError(w, err); return }
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("GET /v1/me/payslips", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.SelfPayslips(r.Context())
+		if err != nil { httpx.WriteError(w, err); return }
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("PATCH /v1/me/employee", func(w http.ResponseWriter, r *http.Request) {
 		var fields map[string]any
 		if err := httpx.DecodeJSON(r, &fields); err != nil { httpx.WriteError(w, err); return }
@@ -1191,9 +1196,9 @@ func (s *Server) hr(mux *http.ServeMux) {
 
 	// Phase 3: clock punches.
 	mux.HandleFunc("POST /v1/clock/in", func(w http.ResponseWriter, r *http.Request) {
-		var in struct { EmployeeID string `json:"employee_id"`; At string `json:"at"`; Note string `json:"note"`; Method string `json:"method"`; PlaceName string `json:"place_name"`; Lat *float64 `json:"lat"`; Lng *float64 `json:"lng"` }
+		var in struct { EmployeeID string `json:"employee_id"`; At string `json:"at"`; Note string `json:"note"`; ClientRef string `json:"client_ref"`; Method string `json:"method"`; PlaceName string `json:"place_name"`; Lat *float64 `json:"lat"`; Lng *float64 `json:"lng"` }
 		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
-		out, err := s.HR.ClockInStamped(r.Context(), in.EmployeeID, in.At, in.Note, hr.ClockStamp{Method: in.Method, PlaceName: in.PlaceName, Lat: in.Lat, Lng: in.Lng})
+		out, err := s.HR.ClockInStampedRef(r.Context(), in.EmployeeID, in.At, in.Note, in.ClientRef, hr.ClockStamp{Method: in.Method, PlaceName: in.PlaceName, Lat: in.Lat, Lng: in.Lng})
 		if err != nil { httpx.WriteError(w, err); return }
 		httpx.WriteJSON(w, 201, out)
 	})

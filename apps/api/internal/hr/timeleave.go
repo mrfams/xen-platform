@@ -98,6 +98,17 @@ func parseLocalTime(s string) (time.Time, error) {
 }
 
 func (s *Service) ClockIn(ctx context.Context, employeeID, at, note string) (PunchView, error) {
+	return s.clockIn(ctx, employeeID, at, note, "")
+}
+
+// clockIn inserts one punch. A non-empty clientRef makes the call safe to
+// retry: the unique index returns the original punch instead of a second
+// one, so an offline sync never double-punches.
+func (s *Service) clockIn(ctx context.Context, employeeID, at, note, clientRef string) (PunchView, error) {
+	clientRef = strings.TrimSpace(clientRef)
+	if len(clientRef) > 100 {
+		return PunchView{}, httpx.BadRequest("client_ref is too long")
+	}
 	when, err := parseLocalTime(at)
 	if err != nil {
 		return PunchView{}, err
@@ -126,14 +137,20 @@ func (s *Service) ClockIn(ctx context.Context, employeeID, at, note string) (Pun
 				}
 			}
 		}
+		var inserted bool
 		qerr := tx.QueryRow(ctx, `
-			insert into clock_punches (tenant_id, employee_id, punch_in, late_minutes, note)
-			values ($1,$2,$3::timestamptz,$4,nullif($5,''))
-			returning id, employee_id::text, punch_in::text, coalesce(punch_out::text,''), break_minutes, work_minutes, late_minutes`,
-			httpx.TenantID(ctx), employeeID, when.Format(time.RFC3339), late, note).
-			Scan(&v.ID, &v.EmployeeID, &v.PunchIn, &v.PunchOut, &v.BreakMin, &v.WorkMin, &v.LateMin)
+			insert into clock_punches (tenant_id, employee_id, punch_in, late_minutes, note, client_ref)
+			values ($1,$2,$3::timestamptz,$4,nullif($5,''),nullif($6,''))
+			on conflict (tenant_id, employee_id, client_ref) where client_ref is not null
+			  do update set client_ref = excluded.client_ref
+			returning id, employee_id::text, punch_in::text, coalesce(punch_out::text,''), break_minutes, work_minutes, late_minutes, xmax = 0`,
+			httpx.TenantID(ctx), employeeID, when.Format(time.RFC3339), late, note, clientRef).
+			Scan(&v.ID, &v.EmployeeID, &v.PunchIn, &v.PunchOut, &v.BreakMin, &v.WorkMin, &v.LateMin, &inserted)
 		if qerr != nil {
 			return qerr
+		}
+		if !inserted {
+			return nil
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "clock.in", "employee", employeeID, nil, map[string]any{"punch_id": v.ID, "late_minutes": late})
 	})
