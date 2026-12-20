@@ -53,7 +53,7 @@ class ApiClient(
     /**
      * Where the agent service lives. The default API address has its own agent
      * address. A server reached on port 8080 uses 8199. Any other server shares
-     * its site and forwards /v1/agent/*.
+     * its site and forwards agent paths.
      */
     val agentBase: String
         get() {
