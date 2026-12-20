@@ -28,8 +28,12 @@ See `docs/MOBILE-PLAN.md` for the plan and `docs/LAUNCH.md` for release notes.
 
 - Local build: `cd apps/android && ./gradlew assembleDebug` (needs JDK 17 and
   the Android SDK with platform 35). APK: `app/build/outputs/apk/debug/app-debug.apk`.
-- Server address: set at build time with `-Pflow.apiBaseUrl=https://your-flow.example`,
-  or change it on the sign-in screen under the server button.
+- Backend: the app uses the Vercel services by default
+  (`https://xen-flow-api.vercel.app` for the API and
+  `https://xen-flow-agent.vercel.app` for the agent).
+- Server address: set at build time with
+  `-Pflow.apiBaseUrl=... -Pflow.agentBaseUrl=...`, or change the API address on
+  the sign-in screen under the server button.
 - CI: `.github/workflows/android.yml` runs unit tests, builds the debug APK and
   uploads it as an artifact. On a tag `android-v*` it also publishes a GitHub
   Release with `flow-android.apk` for direct install on a phone.

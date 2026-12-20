@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { HumanMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
 import { initCheckpointer } from "./checkpointer.js";
@@ -573,7 +575,12 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
 });
 
 const port = config.port;
-app.listen(port, async () => {
-  console.log(`[flow-agent] listening on ${port}, model=${config.model}, judge=${judgeSpec()} ready=${judgeReady()}, storage=${storageBackend()}, api=${config.apiUrl}`);
-  await initCheckpointer();
-});
+export const ready = initCheckpointer();
+const isMain = process.argv[1] ? resolve(process.argv[1]) === fileURLToPath(import.meta.url) : false;
+if (isMain) {
+  app.listen(port, async () => {
+    console.log(`[flow-agent] listening on ${port}, model=${config.model}, judge=${judgeSpec()} ready=${judgeReady()}, storage=${storageBackend()}, api=${config.apiUrl}`);
+    await ready;
+  });
+}
+export default app;

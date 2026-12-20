@@ -1,5 +1,6 @@
 package com.flow.mobile.data
 
+import com.flow.mobile.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,13 +50,22 @@ class ApiClient(
 
     val apiBase: String get() = session.serverUrl
 
-    /** The agent service sits on 8199 when the API is reached directly on 8080, and shares the site otherwise. */
+    /**
+     * Where the agent service lives. The default API address has its own agent
+     * address. A server reached on port 8080 uses 8199. Any other server shares
+     * its site and forwards /v1/agent/*.
+     */
     val agentBase: String
         get() {
-            val base = session.serverUrl
+            val base = session.serverUrl.trimEnd('/')
             val url = base.toHttpUrlOrNull() ?: return base
             if (url.port == 8080) {
                 return url.newBuilder().port(8199).build().toString().trimEnd('/')
+            }
+            if (base.equals(BuildConfig.API_BASE_URL.trimEnd('/'), ignoreCase = true) &&
+                BuildConfig.AGENT_BASE_URL.isNotBlank()
+            ) {
+                return BuildConfig.AGENT_BASE_URL.trimEnd('/')
             }
             return base
         }

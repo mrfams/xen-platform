@@ -134,14 +134,22 @@ cd apps/android
 
 The debug APK is at `apps/android/app/build/outputs/apk/debug/app-debug.apk`.
 
-Set the server address at build time:
+Set the server addresses at build time:
 
 ```bash
-./gradlew assembleDebug -Pflow.apiBaseUrl=https://flow.your-domain.com
+./gradlew assembleDebug \
+  -Pflow.apiBaseUrl=https://flow.your-domain.com \
+  -Pflow.agentBaseUrl=https://agent.your-domain.com
 ```
 
-The default is `http://localhost:8080`. That works on a USB test phone
-when you forward the ports (no firewall change, no admin rights):
+The default is the Vercel deployment:
+
+- API: `https://xen-flow-api.vercel.app`
+- Agent: `https://xen-flow-agent.vercel.app`
+
+For a local test, override both with `http://localhost:8080` and
+`http://localhost:8199`. The local API works on a USB test phone when you
+forward the ports (no firewall change, no admin rights):
 
 ```bash
 adb reverse tcp:8080 tcp:8080
@@ -172,8 +180,12 @@ Add these GitHub repository secrets for signed tag builds:
   (`base64 -w0 flow-release.jks`).
 - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
-And one repository variable: `FLOW_API_URL` — the public HTTPS URL of the
-Flow web/API server (for example `https://flow.example.com`).
+And two repository variables:
+
+- `FLOW_API_URL` — the public HTTPS URL of the Go API
+  (default `https://xen-flow-api.vercel.app`).
+- `FLOW_AGENT_URL` — the public HTTPS URL of the agent service
+  (default `https://xen-flow-agent.vercel.app`).
 
 ### Install on a phone
 
