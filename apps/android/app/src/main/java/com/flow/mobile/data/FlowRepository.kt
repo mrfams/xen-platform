@@ -32,6 +32,31 @@ class FlowRepository(
         return out
     }
 
+    suspend fun signup(
+        companyName: String,
+        name: String,
+        email: String,
+        password: String,
+        orgType: String,
+        country: String,
+        currency: String,
+        timezone: String,
+    ): AuthOut {
+        val body = buildJsonObject {
+            put("company_name", companyName.trim())
+            put("name", name.trim())
+            put("email", email.trim())
+            put("password", password)
+            put("org_type", orgType.trim())
+            put("country", country.trim().uppercase())
+            put("currency", currency.trim().uppercase())
+            put("timezone", timezone.trim())
+        }.toString()
+        val out = api.post("/v1/auth/signup", body, AuthOut.serializer(), authenticated = false)
+        onSignedIn(out)
+        return out
+    }
+
     suspend fun verifyMfa(challenge: String, code: String): AuthOut {
         val body = buildJsonObject {
             put("challenge", challenge)

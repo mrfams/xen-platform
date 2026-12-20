@@ -61,7 +61,7 @@ import com.flow.mobile.ui.theme.FlowLime
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(app: AppContainer) {
+fun LoginScreen(app: AppContainer, onCreateAccount: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var email by rememberSaveable { mutableStateOf("") }
@@ -269,7 +269,24 @@ fun LoginScreen(app: AppContainer) {
                 loading = loading,
             )
 
-            Spacer(Modifier.height(30.dp))
+            if (mfaChallenge.isBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "New to Flow?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onCreateAccount, enabled = !loading) {
+                        Text("Create an account", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

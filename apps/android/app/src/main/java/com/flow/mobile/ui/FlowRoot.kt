@@ -8,6 +8,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -15,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.SessionState
 import com.flow.mobile.ui.auth.LoginScreen
+import com.flow.mobile.ui.auth.SignupScreen
 import com.flow.mobile.ui.chat.ChatConversationScreen
 import com.flow.mobile.ui.chat.ChatListScreen
 import com.flow.mobile.ui.main.MainShell
@@ -27,7 +31,12 @@ fun FlowRoot(app: AppContainer) {
     val state by app.sessionState.collectAsState()
     Crossfade(targetState = state is SessionState.SignedIn, animationSpec = tween(260), label = "session") { signedIn ->
         if (!signedIn) {
-            LoginScreen(app)
+            var showSignup by rememberSaveable { mutableStateOf(false) }
+            if (showSignup) {
+                SignupScreen(app, onBack = { showSignup = false })
+            } else {
+                LoginScreen(app, onCreateAccount = { showSignup = true })
+            }
         } else {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                 SignedInNav(app)
