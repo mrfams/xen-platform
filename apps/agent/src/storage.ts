@@ -8,13 +8,8 @@ import { config, r2Configured } from "./config.js";
 function localDir(): string {
   if (process.env.FLOW_LOCAL_FILES_DIR) return resolve(process.env.FLOW_LOCAL_FILES_DIR);
   const here = dirname(fileURLToPath(import.meta.url));
-  // dist/storage.js lives in apps/agent/dist ; src is run from dist after build.
-  // apps/agent/data/files = two levels up from dist, then data/files.
-  const fromDist = resolve(here, "..", "..", "data", "files");
-  const fromSrc = resolve(here, "..", "data", "files");
-  const cwdGuess = resolve(process.cwd(), "data", "files");
-  for (const c of [fromDist, fromSrc, cwdGuess]) if (existsSync(c)) return c;
-  return fromDist;
+  // apps/agent/data/files resolves one level up from both src/ and dist/.
+  return resolve(here, "..", "data", "files");
 }
 
 let s3: S3Client | null = null;

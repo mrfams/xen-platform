@@ -578,9 +578,11 @@ const port = config.port;
 export const ready = initCheckpointer();
 const isMain = process.argv[1] ? resolve(process.argv[1]) === fileURLToPath(import.meta.url) : false;
 if (isMain) {
-  app.listen(port, async () => {
-    console.log(`[flow-agent] listening on ${port}, model=${config.model}, judge=${judgeSpec()} ready=${judgeReady()}, storage=${storageBackend()}, api=${config.apiUrl}`);
+  (async () => {
     await ready;
-  });
+    app.listen(port, () => {
+      console.log(`[flow-agent] listening on ${port}, model=${config.model}, judge=${judgeSpec()} ready=${judgeReady()}, storage=${storageBackend()}, api=${config.apiUrl}`);
+    });
+  })();
 }
 export default app;

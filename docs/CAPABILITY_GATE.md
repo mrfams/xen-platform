@@ -89,24 +89,21 @@ to `tools/` only when every case passes:
 | `xenadmin.TestAdminSchemaEvidence` | Every Xen Admin table exists in the `xen_admin` schema. Needs `FLOW_TEST_DATABASE_URL`. | `admin-table-gate-evidence.json` |
 | `tools/screen-check.mjs` | Every web page route responds over real HTTP (2xx/3xx). | `screen-gate-evidence.json` |
 
-## Current result (2026-12-24)
+## Current result (2026-12-25)
 
 Structure coverage: all nine categories at 100%: 518 routes, 27 permissions,
-631 tables, 6 packs, 31 pack lines, 96 pack accounts, 44 pay elements,
+414 tables, 6 packs, 31 pack lines, 96 pack accounts, 44 pay elements,
 11 config settings, 38 screens. This is structure coverage, not proof.
 
-Real use coverage from the passing launch audit (35 checks):
+Real use coverage from the passing launch audit (42 checks):
 
 | Item | Covered | Total | Missing |
 |---|---|---|---|
-| used_route | 292 | 518 | 226 |
-| used_table | 151 | 631 | 480 |
+| used_route | 518 | 518 | 0 |
+| used_table | 414 | 414 | 0 |
 
-`launchReady` is false. Missing routes are grouped by source file in
-`tools/launch-readiness.json` (largest: `httpapi.go` 86, `hr_development_routes.go`
-23, `hr_intelligence_routes.go` 21, `hr_rivals_routes.go` 19,
-`hr_reads_routes.go` 16, `phase6_routes.go` 11). A large part of the
-missing tables are not referenced by any non-test Go source file at all.
+`launchReady` is true. All routes and all migration tables are read or written
+by a passing launch-audit check.
 
 Earlier the gate found one real launch blocker: 300+ tenant tables created by
 capability migrations had `tenant_id` but no row-level security. Migration

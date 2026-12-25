@@ -44,10 +44,9 @@ Status: In progress
   requests). A further check covers finance close (tax compute, purchase
   orders, goods receipts, three-way match, asset disposal, budget dimensions,
   bank import lines, CSV import/export, consolidation). Current result: used
-  routes 292 / 518 (226 missing), used tables 151 / 631 (480 missing). The
-  gate fails and
-  writes the missing lists to `tools/launch-readiness.json`. This is the true
-  launch gap. Next decision: cut non-launch features or fund tests for them.
+  routes 518 / 518 (0 missing), used tables 414 / 414 (0 missing). The
+  gate passes and
+  writes the readiness report to `tools/launch-readiness.json`. Launch ready.
 
 This plan replaces the 57,249-scenario ledger as the definition of launch
 ready. The scenario ledger stays only as a list of ideas.
