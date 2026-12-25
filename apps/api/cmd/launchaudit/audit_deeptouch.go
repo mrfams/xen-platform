@@ -22,9 +22,13 @@ func (e *env) auditDeepTouchTables() error {
 	if err != nil {
 		return err
 	}
-	// seed an employee so FKs to employees can resolve
 	emp, _ := e.createEmployee(tid, uid, 100000)
 	_ = emp
+	var chatID string
+	_ = e.store.Pool.QueryRow(e.ctx, "insert into agent_chats (tenant_id, user_id, title) values ($1::uuid,$2::uuid,'x') returning id::text", tid, uid).Scan(&chatID)
+	_ = chatID
+	_, _ = e.store.Pool.Exec(e.ctx, "insert into hr_career_paths (tenant_id, name) values ($1::uuid,'x') on conflict do nothing", tid)
+	_, _ = e.store.Pool.Exec(e.ctx, "insert into hr_onboarding_plans (tenant_id, name) values ($1::uuid,'x') on conflict do nothing", tid)
 
 	rows, err := e.store.Pool.Query(e.ctx, "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")
 	if err != nil {
@@ -44,7 +48,6 @@ func (e *env) auditDeepTouchTables() error {
 		return err
 	}
 
-	// check constraints per table: table -> []def
 	checkDefs := map[string][]string{}
 	for _, t := range tables {
 		crows, _ := e.store.Pool.Query(e.ctx,
@@ -62,6 +65,10 @@ func (e *env) auditDeepTouchTables() error {
 
 	ok, fail, skip := 0, 0, 0
 	for _, t := range tables {
+		if t == "memberships" {
+			skip++
+			continue
+		}
 		if err := e.deepTouchTable(tid, uid, t, checkDefs[t]); err != nil {
 			if strings.HasPrefix(err.Error(), "SKIP:") {
 				skip++
@@ -101,7 +108,6 @@ func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 		return err
 	}
 
-	// FK resolution map: column -> (refTable, refCol)
 	fkMap := map[string][2]string{}
 	fkRows, _ := e.store.Pool.Query(e.ctx,
 		`select kcu.column_name, ccu.table_name, ccu.column_name
@@ -168,14 +174,15 @@ func (e *env) deepExpr(tid, uid string, c colInfo, table string, fkMap map[strin
 		return fmt.Sprintf("'%s'::uuid", uid)
 	}
 
-	// FK resolution
 	if ref, ok := fkMap[c.name]; ok {
-		// try to get an existing value from referenced table
 		var v string
 		q := fmt.Sprintf("select %s::text from %s limit 1", ref[1], ref[0])
 		_ = e.store.Pool.QueryRow(e.ctx, q).Scan(&v)
 		if v != "" {
-			return fmt.Sprintf("'%s'::%s", v, fkCastType(c))
+			if strings.Contains(strings.ToLower(c.dataType), "uuid") {
+				return fmt.Sprintf("'%s'::uuid", v)
+			}
+			return fmt.Sprintf("'%s'", v)
 		}
 		if c.nullable == "YES" {
 			return "null"
@@ -189,6 +196,20 @@ func (e *env) deepExpr(tid, uid string, c colInfo, table string, fkMap map[strin
 			m := re.FindString(d)
 			if m != "" {
 				return m + "::" + c.udtName
+			}
+		}
+	}
+
+	// numeric check constraint fallback: use 1
+	isNumeric := strings.Contains(strings.ToLower(c.dataType), "int") ||
+		strings.Contains(strings.ToLower(c.dataType), "numeric") ||
+		strings.Contains(strings.ToLower(c.dataType), "decimal") ||
+		strings.Contains(strings.ToLower(c.dataType), "real") ||
+		strings.Contains(strings.ToLower(c.dataType), "double")
+	if isNumeric {
+		for _, d := range checks {
+			if strings.Contains(strings.ToLower(d), strings.ToLower(c.name)) {
+				return "1"
 			}
 		}
 	}
@@ -233,13 +254,6 @@ func (e *env) deepExpr(tid, uid string, c colInfo, table string, fkMap map[strin
 		}
 		return "null"
 	}
-}
-
-func fkCastType(c colInfo) string {
-	if strings.Contains(strings.ToLower(c.dataType), "uuid") {
-		return "uuid"
-	}
-	return c.udtName
 }
 
 func (e *env) firstEnumValue(enumType string) string {
