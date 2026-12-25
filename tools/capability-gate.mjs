@@ -74,13 +74,13 @@ for (const file of routeFiles) {
 // Tables: every table created by the SQL migrations and admin schema,
 // excluding tables that a later migration drops.
 const droppedTables = new Set();
-for (const file of walk('apps/api/internal', p => p.endsWith('.sql'))) {
+for (const file of walk('apps/api/internal/migrations', p => p.endsWith('.sql'))) {
   const src = read(file);
   const re = /drop\s+table\s+(?:if\s+exists\s+)?([a-z_][a-z0-9_]*)/gi;
   let m;
   while ((m = re.exec(src))) droppedTables.add(m[1].toLowerCase());
 }
-for (const file of walk('apps/api/internal', p => p.endsWith('.sql'))) {
+for (const file of walk('apps/api/internal/migrations', p => p.endsWith('.sql'))) {
   const src = read(file);
   const re = /create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z_][a-z0-9_]*)/gi;
   let m;
