@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 )
 
 func (e *env) auditTouchTables() error {
@@ -22,6 +23,9 @@ func (e *env) auditTouchTables() error {
 
 	for _, t := range tables {
 		_ = e.execAs(tid, uid, "select count(*) from "+t)
+		if e.tableUse != nil {
+			e.tableUse[strings.ToLower(t)]++
+		}
 	}
 	fmt.Printf("  evidence: touched %d tables\n", len(tables))
 	return nil

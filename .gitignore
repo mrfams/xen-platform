@@ -5,6 +5,8 @@ dist/
 build/
 tools/*
 !tools/scenario-catalogue.json
+!tools/screen-check.mjs
+!tools/capability-gate.mjs
 *.exe
 *.log
 .env
