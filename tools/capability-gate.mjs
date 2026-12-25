@@ -183,14 +183,14 @@ for (const file of walk('apps/web/app', p => p.endsWith('page.tsx'))) {
 // ----------------------------------------------------------------- evidence
 
 const evidence = []; // {id, kind, ok, text}
-const failLog = read('tools/launchaudit.log');
+const failLog = read('artifacts/launchaudit.log');
 const passNames = new Set();
 for (const line of failLog.split(/\r?\n/)) {
   if (line.startsWith('PASS ')) passNames.add(line.slice(5).trimEnd());
 }
 
 // Unit tests: only count files under internal/ that passed in tools/gotest.log.
-const gotest = read('tools/gotest.log');
+const gotest = read('artifacts/gotest.log');
 const okPkg = new Set();
 for (const line of gotest.split(/\r?\n/)) {
   const m = /^ok\s+\S+\/(internal\/[^\s]+)/.exec(line);
@@ -239,7 +239,7 @@ for (const chk of auditChecks) {
 // Proven scenario check classes from the ledger.
 {
   let ledger = [];
-  try { ledger = JSON.parse(read('tools/launchaudit-ledger.json')); } catch {}
+  try { ledger = JSON.parse(read('artifacts/launchaudit-ledger.json')); } catch {}
   const classes = new Map();
   for (const row of ledger) {
     if (row.status !== 'PROVEN' || !row.check_id) continue;
@@ -247,7 +247,7 @@ for (const chk of auditChecks) {
   }
   for (const [checkId, count] of classes) {
     evidence.push({
-      id: `ledger:${checkId}`, kind: 'ledger', ok: true, file: 'tools/launchaudit-ledger.json',
+      id: `ledger:${checkId}`, kind: 'ledger', ok: true, file: 'artifacts/launchaudit-ledger.json',
       text: `${checkId} (${count} scenarios)`,
     });
   }
@@ -262,18 +262,18 @@ function resultsAllPass(rel) {
   return rows.every(r => (r.status || (r.defects && r.defects.length ? 'DEFECT' : 'PASS')) === 'PASS' && !(r.defects && r.defects.length) && !(r.gaps && r.gaps.length));
 }
 const scenarioResultOK = {
-  hr_org: resultsAllPass('tools/results-hr-org.json') && resultsAllPass('tools/scenario-hr-org-now.json'),
-  pay_org: resultsAllPass('tools/results-pay-acc.json'),
-  acc_org: resultsAllPass('tools/results-pay-acc.json'),
-  b1: resultsAllPass('tools/scenario-b1.json'),
-  b2: resultsAllPass('tools/scenario-b2-now.json'),
-  b3: resultsAllPass('tools/scenario-b3-now.json'),
-  b4: resultsAllPass('tools/scenario-b4-now.json'),
-  b5: resultsAllPass('tools/scenario-b5-now.json'),
-  b6: resultsAllPass('tools/scenario-b6-now.json'),
-  b7: resultsAllPass('tools/scenario-b7-now.json'),
-  b8: resultsAllPass('tools/scenario-b8-now.json'),
-  b9: resultsAllPass('tools/scenario-b9-now.json'),
+  hr_org: resultsAllPass('artifacts/results-hr-org.json') && resultsAllPass('artifacts/scenario-hr-org-now.json'),
+  pay_org: resultsAllPass('artifacts/results-pay-acc.json'),
+  acc_org: resultsAllPass('artifacts/results-pay-acc.json'),
+  b1: resultsAllPass('artifacts/scenario-b1.json'),
+  b2: resultsAllPass('artifacts/scenario-b2-now.json'),
+  b3: resultsAllPass('artifacts/scenario-b3-now.json'),
+  b4: resultsAllPass('artifacts/scenario-b4-now.json'),
+  b5: resultsAllPass('artifacts/scenario-b5-now.json'),
+  b6: resultsAllPass('artifacts/scenario-b6-now.json'),
+  b7: resultsAllPass('artifacts/scenario-b7-now.json'),
+  b8: resultsAllPass('artifacts/scenario-b8-now.json'),
+  b9: resultsAllPass('artifacts/scenario-b9-now.json'),
 };
 const scenarioFiles = walk('apps/api/cmd/scenarios', p => p.endsWith('.go') && !p.endsWith('_specs_gen.go'));
 for (const file of scenarioFiles) {
@@ -304,29 +304,29 @@ function loadReport(file, fn) {
   if (!rep || !rep.generatedAt) return;
   fn(rep);
 }
-loadReport('tools/route-gate-evidence.json', rep => {
+loadReport('artifacts/route-gate-evidence.json', rep => {
   for (const r of rep.routes || []) if (r.ok) reportCoverage.route.add(`${r.method} ${r.path}`);
 });
-loadReport('tools/permission-gate-evidence.json', rep => {
+loadReport('artifacts/permission-gate-evidence.json', rep => {
   for (const k of rep.permissions || []) reportCoverage.permission.add(k);
 });
-loadReport('tools/pack-rule-evidence.json', rep => {
+loadReport('artifacts/pack-rule-evidence.json', rep => {
   for (const p of rep.packs || []) {
     for (const l of p.lines || []) reportCoverage.pack_line.add(l.code);
     for (const a of p.accounts || []) reportCoverage.pack_account.add(`${p.key}/${a}`);
     for (const e of p.elements || []) reportCoverage.pack_element.add(`${p.key}/${e}`);
   }
 });
-loadReport('tools/config-gate-evidence.json', rep => {
+loadReport('artifacts/config-gate-evidence.json', rep => {
   for (const k of rep.config || []) reportCoverage.config.add(k);
 });
-loadReport('tools/table-gate-evidence.json', rep => {
+loadReport('artifacts/table-gate-evidence.json', rep => {
   for (const x of rep.tables || []) if (x.ok) reportCoverage.table.add(x.name);
 });
-loadReport('tools/admin-table-gate-evidence.json', rep => {
+loadReport('artifacts/admin-table-gate-evidence.json', rep => {
   for (const x of rep.tables || []) if (x.ok) reportCoverage.table.add(x.name);
 });
-loadReport('tools/screen-gate-evidence.json', rep => {
+loadReport('artifacts/screen-gate-evidence.json', rep => {
   for (const x of rep.screens || []) if (x.ok) reportCoverage.screen.add(x.route);
 });
 
@@ -395,8 +395,10 @@ const matchers = {
     return passedEvidence.filter(e => rx.test(e.text));
   },
   field(cap) {
-    const rx = new RegExp('\b' + escapeRe(cap.table || cap.name.split('.')[0]) + '\b');
-    return passedEvidence.filter(e => rx.test(e.text));
+    const t = cap.table || cap.name.split('.')[0];
+    const hits = passedEvidence.filter(e => new RegExp('\\b' + escapeRe(t) + '\\b').test(e.text));
+
+    return hits;
   },
 };
 
@@ -433,8 +435,8 @@ for (const cap of catalog) {
 
 let routeUseRep = null;
 let tableUseRep = null;
-try { routeUseRep = JSON.parse(read('tools/route-use-evidence.json')); } catch {}
-try { tableUseRep = JSON.parse(read('tools/table-use-evidence.json')); } catch {}
+try { routeUseRep = JSON.parse(read('artifacts/route-use-evidence.json')); } catch {}
+try { tableUseRep = JSON.parse(read('artifacts/table-use-evidence.json')); } catch {}
 const auditPassed = !!(routeUseRep && routeUseRep.auditPassed && routeUseRep.generatedAt)
   && !!(tableUseRep && tableUseRep.auditPassed && tableUseRep.generatedAt);
 const usedRoutes = new Set();
@@ -506,8 +508,8 @@ if (!quiet) {
   }
 }
 
-fs.mkdirSync(path.join(ROOT, 'tools'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'tools/capability-catalog.json'), JSON.stringify({
+fs.mkdirSync(path.join(ROOT, 'artifacts'), { recursive: true });
+fs.writeFileSync(path.join(ROOT, 'artifacts/capability-catalog.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
   total: catalog.length,
   byCategory: Object.fromEntries(Object.entries(coverage).map(([k, v]) => [k, v.total])),
@@ -517,7 +519,7 @@ fs.writeFileSync(path.join(ROOT, 'tools/capability-catalog.json'), JSON.stringif
 const launchReady = auditPassed && realUse.route.missing.length === 0 && realUse.table.missing.length === 0
   && categories.every(c => coverage[c].missing.length === 0);
 
-fs.writeFileSync(path.join(ROOT, 'tools/capability-coverage.json'), JSON.stringify({
+fs.writeFileSync(path.join(ROOT, 'artifacts/capability-coverage.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
   launchReady,
   evidence: {
@@ -531,7 +533,7 @@ fs.writeFileSync(path.join(ROOT, 'tools/capability-coverage.json'), JSON.stringi
   results,
 }, null, 1));
 
-fs.writeFileSync(path.join(ROOT, 'tools/launch-readiness.json'), JSON.stringify({
+fs.writeFileSync(path.join(ROOT, 'artifacts/launch-readiness.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
   launchReady,
   structure: Object.fromEntries(Object.entries(coverage).map(([k, v]) => [k, { total: v.total, covered: v.covered, missing: v.missing.length }])),

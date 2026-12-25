@@ -1,5 +1,5 @@
 -- Drop dead tables (no non-test Go source references).
--- Logged in docs/DEAD_CODE_LOG.md.
+-- Logged in docs/engineering/DEAD_CODE_LOG.md.
 drop table if exists opening_balance_migrations cascade;
 drop table if exists overtime_excess_reviews cascade;
 drop table if exists overtime_limits cascade;

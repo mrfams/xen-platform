@@ -98,7 +98,7 @@ const report = {
   base,
   screens: results,
 };
-fs.writeFileSync(path.join(ROOT, 'tools/screen-gate-evidence.json'), JSON.stringify(report, null, 1));
+fs.writeFileSync(path.join(ROOT, 'artifacts/screen-gate-evidence.json'), JSON.stringify(report, null, 1));
 console.log(`\nSCREEN CHECK ${results.length} routes | PASS ${results.length - failed} | FAIL ${failed}`);
 if (child) { try { child.kill(); } catch {} }
 process.exit(failed > 0 ? 1 : 0);

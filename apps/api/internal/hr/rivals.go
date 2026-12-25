@@ -11,7 +11,7 @@ import (
 )
 
 // Rival parity additions (migration 0037), built after the competitor
-// research in docs/COMPETITOR-RESEARCH.md. Same rules as the rest of
+// research in docs/research/COMPETITOR-RESEARCH.md. Same rules as the rest of
 // HR: permissions live here, not only in routes; the agent inherits
 // the caller's role for reads but can never decide a swap, mark a
 // referral paid, or approve anything; history is never overwritten

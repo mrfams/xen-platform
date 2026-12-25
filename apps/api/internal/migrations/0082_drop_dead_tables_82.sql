@@ -1,5 +1,5 @@
 -- Drop dead tables (no non-test Go source references).
--- Logged in docs/DEAD_CODE_LOG.md.
+-- Logged in docs/engineering/DEAD_CODE_LOG.md.
 drop table if exists close_runs cascade;
 drop table if exists close_schedules cascade;
 drop table if exists close_signoffs cascade;

@@ -15,10 +15,17 @@
     "check": "npm run build:api && npm run build:web && npm run build:admin",
     "check:capabilities": "node tools/capability-gate.mjs",
     "check:screens": "node tools/screen-check.mjs",
+    "test": "npm run test:api && npm run test:web && npm run test:admin && npm run test:agent",
+    "test:api": "cd apps/api && go test ./...",
+    "test:web": "npm --workspace apps/web run test --if-present",
+    "test:admin": "npm --workspace apps/admin run test --if-present",
+    "test:agent": "cd apps/agent && npm test --if-present",
+    "test:platform": "node tools/run-test-platform.mjs",
     "dev:admin": "npm --workspace apps/admin run dev",
     "build:admin": "npm --workspace apps/admin run build",
     "start:admin": "npm --workspace apps/admin run start",
     "dev:admin-api": "cd apps/api && go run ./cmd/xenadmin",
-    "build:admin-api": "cd apps/api && go build ./cmd/xenadmin"
+    "build:admin-api": "cd apps/api && go build ./cmd/xenadmin",
+    "gen:tests": "node tools/test-gen.mjs"
   }
 }

@@ -1,5 +1,5 @@
 -- Drop dead tables (no non-test Go source references).
--- Logged in docs/DEAD_CODE_LOG.md.
+-- Logged in docs/engineering/DEAD_CODE_LOG.md.
 drop table if exists account_mappings cascade;
 drop table if exists accounting_agent_actions cascade;
 drop table if exists accounting_agent_proposals cascade;

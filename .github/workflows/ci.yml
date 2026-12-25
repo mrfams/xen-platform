@@ -34,16 +34,16 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          mkdir -p tools
-          cd apps/api && go test ./... -count=1 2>&1 | tee ../../tools/gotest.log
+          mkdir -p artifacts
+          cd apps/api && go test ./... -count=1 2>&1 | tee ../../artifacts/gotest.log
       - name: Migrate
         run: cd apps/api && go run ./cmd/migrate
       - name: Launch audit (writes tools/launchaudit.log and ledger)
         shell: bash
         run: |
           set -o pipefail
-          mkdir -p tools
-          cd apps/api && go run ./cmd/launchaudit 2>&1 | tee ../../tools/launchaudit.log
+          mkdir -p artifacts
+          cd apps/api && go run ./cmd/launchaudit 2>&1 | tee ../../artifacts/launchaudit.log
       - name: Build web
         run: npm run build:web
       - name: Build agent service
@@ -54,3 +54,12 @@ jobs:
         run: node tools/screen-check.mjs
       - name: Capability gate (fails if any capability has no passing test)
         run: node tools/capability-gate.mjs
+      - name: Test platform (all 8 steps)
+        run: node tools/run-test-platform.mjs
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flow-artifacts
+          path: artifacts/
+          if-no-files-found: ignore

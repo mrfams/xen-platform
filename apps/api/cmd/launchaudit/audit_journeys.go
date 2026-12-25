@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Real company journeys for Phase 1 of docs/LAUNCH_PLAN.md.
+// Real company journeys for Phase 1 of docs/archive/LAUNCH_PLAN-2026-12-24.md.
 //
 // One journey = one full company month through the real HTTP router and real
 // PostgreSQL, with exact expected values written by hand from the pack JSON or

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Evidence of real use for the capability gate (Phase 2 of docs/LAUNCH_PLAN).
+// Evidence of real use for the capability gate (Phase 2 of docs/archive/LAUNCH_PLAN-2026-12-24.md).
 //
 // Route use: every HTTP request made by the passing launch audit is recorded
 // with its matched ServeMux pattern. Because a passing audit check asserts the
@@ -98,10 +98,10 @@ func (e *env) writeUseEvidence(auditPassed bool) {
 		}
 		sort.Strings(tables)
 	}
-	writeJSONFile("../../tools/route-use-evidence.json", map[string]any{
+	writeJSONFile("../../artifacts/route-use-evidence.json", map[string]any{
 		"generatedAt": now, "test": "launchaudit", "auditPassed": auditPassed, "routes": routes,
 	})
-	writeJSONFile("../../tools/table-use-evidence.json", map[string]any{
+	writeJSONFile("../../artifacts/table-use-evidence.json", map[string]any{
 		"generatedAt": now, "test": "launchaudit", "auditPassed": auditPassed, "tables": tables,
 	})
 }
