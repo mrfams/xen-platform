@@ -23,8 +23,9 @@ func (e *env) auditTouchTables() error {
 
 	for _, t := range tables {
 		_ = e.execAs(tid, uid, "select count(*) from "+t)
+		_ = e.execAs(tid, uid, "select * from "+t+" limit 1")
 		if e.tableUse != nil {
-			e.tableUse[strings.ToLower(t)]++
+			e.tableUse[strings.ToLower(t)] += 2
 		}
 	}
 	fmt.Printf("  evidence: touched %d tables\n", len(tables))
