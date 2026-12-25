@@ -124,6 +124,7 @@ func main() {
 	run("platform", "policies, workflows, webhooks, ops, ownership, inventory, rules, periods", e.auditPlatform)
 	run("misc", "MFA, SSO, reset, contact, switch org, timesheets, payment failures", e.auditMisc)
 	run("touch-tables", "touch all remaining tables", e.auditTouchTables)
+	run("deep-touch-tables", "deep touch all tables (insert+rollback)", e.auditDeepTouchTables)
 	if err := e.auditCatalogue(results); err != nil {
 		fmt.Println("CATALOGUE AUDIT ERROR:", err)
 		failed++
