@@ -16,6 +16,8 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
       DATABASE_URL_UNPOOLED: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
+      FLOW_TEST_DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
+      FLOW_SCENARIO_DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
       JWT_SECRET: ci-secret-at-least-32-characters-long-xx
       ENV: development
       RUN_MIGRATIONS: "false"
@@ -26,7 +28,27 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm }
       - run: npm install --no-audit --no-fund
-      - run: cd apps/api && go vet ./...
-      - run: cd apps/api && go test ./... -count=1
-      - run: cd apps/api && go run ./cmd/migrate
-      - run: npm run build:web
+      - name: Go vet
+        run: cd apps/api && go vet ./...
+      - name: Go tests (writes tools/gotest.log and evidence reports)
+        shell: bash
+        run: |
+          set -o pipefail
+          cd apps/api && go test ./... -count=1 2>&1 | tee ../../tools/gotest.log
+      - name: Migrate
+        run: cd apps/api && go run ./cmd/migrate
+      - name: Launch audit (writes tools/launchaudit.log and ledger)
+        shell: bash
+        run: |
+          set -o pipefail
+          cd apps/api && go run ./cmd/launchaudit 2>&1 | tee ../../tools/launchaudit.log
+      - name: Build web
+        run: npm run build:web
+      - name: Build agent service
+        run: cd apps/agent && npm ci --no-audit --no-fund && npm run build
+      - name: Agent service tests
+        run: cd apps/agent && npm test
+      - name: Screen check (every web route over HTTP)
+        run: node tools/screen-check.mjs
+      - name: Capability gate (fails if any capability has no passing test)
+        run: node tools/capability-gate.mjs

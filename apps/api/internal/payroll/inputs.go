@@ -76,9 +76,26 @@ func (s *Service) CreatePayrollInput(ctx context.Context, in PayrollInputInput) 
 	if in.PeriodStart == "" || in.PeriodEnd == "" {
 		return PayrollInputView{}, httpx.BadRequest("period_start and period_end required")
 	}
+	if (src == "shifts" || src == "commission" || src == "overtime") && in.AmountCents <= 0 {
+		return PayrollInputView{}, httpx.BadRequest("amount_cents must be positive for " + src + " inputs")
+	}
 	status := "pending"
 	if in.AutoApprove && (src == "attendance" || src == "shifts" || src == "overtime" || src == "leave") {
 		status = "approved"
+	}
+	if src == "commission" {
+		var dup int
+		if err := s.tenant(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `select count(*) from payroll_inputs
+				where tenant_id=$1 and employee_id=$2 and source='commission' and kind=$3 and code=$4
+				  and amount_cents=$5 and period_start=$6::date and period_end=$7::date and status<>'rejected'`,
+				httpx.TenantID(ctx), in.EmployeeID, kind, in.Code, in.AmountCents, in.PeriodStart, in.PeriodEnd).Scan(&dup)
+		}); err != nil {
+			return PayrollInputView{}, err
+		}
+		if dup > 0 {
+			return PayrollInputView{}, httpx.Conflict("this commission was already imported for the same employee and period")
+		}
 	}
 	var out PayrollInputView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
@@ -88,8 +105,8 @@ func (s *Service) CreatePayrollInput(ctx context.Context, in PayrollInputInput) 
 		}
 		if err := tx.QueryRow(ctx, `
 			insert into payroll_inputs (tenant_id, employee_id, employment_id, source, kind, code, amount_cents, quantity_hundredths, period_start, period_end, status, note, created_by, approved_by, approved_at)
-			values ($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9::date,$10::date,$11,$12,$13,
-			        case when $11='approved' then $13 end,
+			values ($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9::date,$10::date,$11,$12,$13::uuid,
+			        case when $11='approved' then $13::uuid end,
 			        case when $11='approved' then now() end)
 			returning id::text, status`, httpx.TenantID(ctx), in.EmployeeID, in.EmploymentID, src, kind, in.Code,
 			in.AmountCents, in.QuantityHundredths, in.PeriodStart, in.PeriodEnd, status, in.Note, uid).Scan(&out.ID, &out.Status); err != nil {
@@ -131,8 +148,10 @@ func (s *Service) ListPayrollInputs(ctx context.Context, employeeID, ps, pe stri
 		rows, err := tx.Query(ctx, `
 			select id::text, employee_id::text, coalesce(employment_id::text,''), source, kind, code, amount_cents, quantity_hundredths,
 			       period_start::text, period_end::text, status, note, coalesce(consumed_run_id::text,'')
-			from payroll_inputs where tenant_id=$1 and ($2='' or employee_id=$3::uuid)
-			  and ($4='' or period_start <= $5::date) and ($6='' or period_end >= $7::date)
+			from payroll_inputs where tenant_id=$1
+			  and (nullif($2,'') is null or employee_id=nullif($3,'')::uuid)
+			  and (nullif($4,'') is null or period_start <= nullif($5,'')::date)
+			  and (nullif($6,'') is null or period_end >= nullif($7,'')::date)
 			order by created_at desc limit 500`,
 			httpx.TenantID(ctx), employeeID, employeeID, ps, pe, ps, pe)
 		if err != nil {

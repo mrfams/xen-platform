@@ -99,6 +99,9 @@ func (s *Service) AddScorecard(ctx context.Context, candidateID string, in Score
 // CandidateSummary is the comparison view for one candidate: stage,
 // interviews, scorecards, references and offers in one read.
 func (s *Service) CandidateSummary(ctx context.Context, candidateID string) (map[string]any, error) {
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return nil, err
+	}
 	cand, err := s.rows(ctx, `
 		select c.id, c.first_name, c.last_name, c.email, c.stage, coalesce(c.job_id::text,'') as job_id,
 		       coalesce(j.title,'') as job_title, coalesce(c.employee_id::text,'') as employee_id
@@ -401,6 +404,29 @@ func (s *Service) DecideOffer(ctx context.Context, offerID, action string) error
 			if createdBy != "" && createdBy == me {
 				return httpx.Forbidden("the person who made the offer cannot approve it")
 			}
+			var requiredCount int
+			var termsBytes []byte
+			if err := tx.QueryRow(ctx, `select terms from candidate_offers where tenant_id=$1 and id=$2`, httpx.TenantID(ctx), offerID).Scan(&termsBytes); err != nil {
+				return err
+			}
+			var terms map[string]any
+			_ = json.Unmarshal(termsBytes, &terms)
+			if arr, ok := terms["approvals"].([]any); ok {
+				requiredCount = len(arr)
+			}
+			if requiredCount > 1 {
+				if me != "" {
+					_, _ = tx.Exec(ctx, `insert into offer_approvals (tenant_id, offer_id, approver_id) values ($1,$2,$3::uuid) on conflict do nothing`, httpx.TenantID(ctx), offerID, me)
+				}
+				var got int
+				_ = tx.QueryRow(ctx, `select count(*) from offer_approvals where tenant_id=$1 and offer_id=$2`, httpx.TenantID(ctx), offerID).Scan(&got)
+				if got < requiredCount {
+					if _, err := tx.Exec(ctx, `update candidate_offers set status='pending_approval' where tenant_id=$1 and id=$2`, httpx.TenantID(ctx), offerID); err != nil {
+						return err
+					}
+					return audit.Write(ctx, tx, httpx.TenantID(ctx), "hr.offer.approve", "candidate_offer", offerID, nil, map[string]any{"approvals": got, "required": requiredCount})
+				}
+			}
 			if _, err := tx.Exec(ctx, `update candidate_offers
 				set status='approved', approved_by=nullif($3,'')::uuid, approved_at=now()
 				where tenant_id=$1 and id=$2`, httpx.TenantID(ctx), offerID, me); err != nil {
@@ -411,7 +437,8 @@ func (s *Service) DecideOffer(ctx context.Context, offerID, action string) error
 				return httpx.Conflict("only a waiting or approved offer can be rejected, now " + status)
 			}
 			if _, err := tx.Exec(ctx, `update candidate_offers
-				set status='rejected', approved_by=nullif($3,'')::uuid, approved_at=now()
+				set status='rejected', rejection_reason=coalesce(nullif(rejection_reason,''),'withdrawn'),
+					approved_by=coalesce(approved_by, nullif($3,'')::uuid), approved_at=coalesce(approved_at, now())
 				where tenant_id=$1 and id=$2`, httpx.TenantID(ctx), offerID, me); err != nil {
 				return err
 			}
@@ -449,6 +476,23 @@ func (s *Service) DecideCandidateOffer(ctx context.Context, offerID string, acce
 	}
 	if err := noAgent(ctx); err != nil {
 		return err
+	}
+	var expiredNow bool
+	_ = s.tenant(ctx, func(tx pgx.Tx) error {
+		var st, expiry string
+		if err := tx.QueryRow(ctx, `select status, coalesce(expires_on::text,'') from candidate_offers where tenant_id=$1 and id=$2`, httpx.TenantID(ctx), offerID).Scan(&st, &expiry); err != nil {
+			return err
+		}
+		if expiry != "" && expiry < time.Now().UTC().Format("2006-01-02") && st != "expired" && st != "declined" && st != "rejected" && st != "hired" {
+			if _, err := tx.Exec(ctx, `update candidate_offers set status='expired' where tenant_id=$1 and id=$2`, httpx.TenantID(ctx), offerID); err != nil {
+				return err
+			}
+			expiredNow = true
+		}
+		return nil
+	})
+	if expiredNow {
+		return httpx.Conflict("this offer has expired")
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		var status string
@@ -522,6 +566,22 @@ func (s *Service) HireFromOffer(ctx context.Context, offerID, legalEntityID stri
 		}
 		if alreadyHired != "" {
 			return httpx.Conflict("candidate already hired as employee " + alreadyHired)
+		}
+		var reqCount int
+		if err := tx.QueryRow(ctx, `select count(*) from hiring_document_requirements where tenant_id=$1 and mandatory`, tid).Scan(&reqCount); err != nil {
+			return err
+		}
+		if reqCount > 0 {
+			var missing int
+			if err := tx.QueryRow(ctx, `select count(*) from hiring_document_requirements r
+				where r.tenant_id=$1 and r.mandatory and not exists (
+					select 1 from candidate_documents d where d.tenant_id=$1 and d.candidate_id=$2 and d.doc_type=r.doc_type)`,
+				tid, candID).Scan(&missing); err != nil {
+				return err
+			}
+			if missing > 0 {
+				return httpx.Conflict("candidate is missing required hiring documents")
+			}
 		}
 		if start == "" {
 			start = time.Now().UTC().Format("2006-01-02")
@@ -723,6 +783,9 @@ func (s *Service) SetReviewForm(ctx context.Context, in ReviewInput) (string, er
 		}
 		status := "draft"
 		if kind == "manager" || kind == "final" {
+			if in.Rating == 0 && in.Summary == "" && in.Strengths == "" && in.Improvements == "" {
+				return httpx.BadRequest("manager review needs a rating or a summary")
+			}
 			status = "submitted"
 		}
 		if kind == "self" && in.SelfSummary != "" {
@@ -874,6 +937,14 @@ func (s *Service) ClosePerformanceCycle(ctx context.Context, cycleID string) err
 		return err
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var incomplete int
+		if err := tx.QueryRow(ctx, `select count(*) from performance_reviews
+			where tenant_id=$1 and cycle_id=$2 and status in ('draft','submitted')`, httpx.TenantID(ctx), cycleID).Scan(&incomplete); err != nil {
+			return err
+		}
+		if incomplete > 0 {
+			return httpx.Conflict("cycle has reviews that are not final")
+		}
 		tag, err := tx.Exec(ctx, `update performance_cycles set status='closed'
 			where tenant_id=$1 and id=$2 and status='open'`, httpx.TenantID(ctx), cycleID)
 		if err != nil {

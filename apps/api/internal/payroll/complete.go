@@ -231,6 +231,13 @@ func (s *Service) CreateGarnishment(ctx context.Context, in GarnishmentInput) (G
 	}
 	var out GarnishmentView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var dup int
+		if err := tx.QueryRow(ctx, `select count(*) from garnishments where tenant_id=$1 and employee_id=$2 and code=$3 and status='active'`, httpx.TenantID(ctx), in.EmployeeID, in.Code).Scan(&dup); err != nil {
+			return err
+		}
+		if dup > 0 {
+			return httpx.Conflict("garnishment code already exists for this employee")
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into garnishments (tenant_id, employee_id, code, creditor, priority, calc_type, amount_cents, pct_bps, per_period_cap_cents, total_cap_cents, effective_from, effective_to, note)
 			values ($1,$2,$3,nullif($4,''),$5,$6,$7,$8,$9,$10,$11::date,nullif($12,'')::date,nullif($13,''))
@@ -699,35 +706,82 @@ func (s *Service) TaxExport(ctx context.Context, year int) ([]TaxExportRow, erro
 	if year < 2000 || year > 2100 {
 		return nil, httpx.BadRequest("year required")
 	}
+	type agg struct {
+		row  TaxExportRow
+		name string
+	}
+	byEmp := map[string]*agg{}
+	order := []string{}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			select prl.employee_id, e.first_name||' '||e.last_name,
-			       coalesce(sum(prl.gross_cents),0), coalesce(sum(prl.gross_cents-prl.pretax_cents),0),
-			       coalesce(sum(prl.federal_tax_cents),0), coalesce(sum(prl.state_tax_cents),0),
-			       coalesce(sum(prl.fica_cents),0), coalesce(sum(prl.garnishment_cents),0),
-			       coalesce(sum(prl.employer_cost_cents),0), coalesce(sum(prl.net_cents),0)
+			       pr.period_start::text, pr.period_end::text,
+			       prl.gross_cents, prl.gross_cents-prl.pretax_cents,
+			       prl.federal_tax_cents, prl.state_tax_cents,
+			       prl.fica_cents, prl.garnishment_cents,
+			       prl.employer_cost_cents, prl.net_cents
 			from pay_run_lines prl
 			join pay_runs pr on pr.id=prl.pay_run_id
 			join employees e on e.id=prl.employee_id
 			where prl.tenant_id=$1 and pr.tenant_id=$1
-			  and extract(year from pr.period_start)=$2
+			  and pr.period_start <= make_date($2,12,31) and pr.period_end >= make_date($2,1,1)
 			  and pr.status in ('calculated','pending_approval','approved','posted','paid')
 			  and pr.reversal_of is null and not exists (select 1 from pay_runs x where x.reversal_of=pr.id and x.tenant_id=pr.tenant_id)
-			group by prl.employee_id, e.first_name, e.last_name
 			order by e.last_name, e.first_name`, httpx.TenantID(ctx), year)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var r TaxExportRow
-			if err := rows.Scan(&r.EmployeeID, &r.Name, &r.GrossCents, &r.TaxableCents, &r.FederalCents, &r.StateCents, &r.FICACents, &r.GarnishmentCents, &r.EmployerCents, &r.NetCents); err != nil {
+			var empID, name, ps, pe string
+			var gross, taxable, fed, state, fica, garn, employer, net int64
+			if err := rows.Scan(&empID, &name, &ps, &pe, &gross, &taxable, &fed, &state, &fica, &garn, &employer, &net); err != nil {
 				return err
 			}
-			out = append(out, r)
+			var num, den int64 = 1, 1
+			if st, err1 := time.Parse("2006-01-02", ps); err1 == nil {
+				if en, err2 := time.Parse("2006-01-02", pe); err2 == nil {
+					totalDays := int64(en.Sub(st).Hours()/24) + 1
+					ys := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
+					ye := time.Date(year, 12, 31, 0, 0, 0, 0, time.UTC)
+					if st.After(ys) {
+						ys = st
+					}
+					if en.Before(ye) {
+						ye = en
+					}
+					if totalDays > 0 && !ye.Before(ys) {
+						den = totalDays
+						num = int64(ye.Sub(ys).Hours()/24) + 1
+					}
+				}
+			}
+			scale := func(v int64) int64 {
+				if num == den {
+					return v
+				}
+				return v * num / den
+			}
+			a, ok := byEmp[empID]
+			if !ok {
+				a = &agg{row: TaxExportRow{EmployeeID: empID, Name: name}}
+				byEmp[empID] = a
+				order = append(order, empID)
+			}
+			a.row.GrossCents += scale(gross)
+			a.row.TaxableCents += scale(taxable)
+			a.row.FederalCents += scale(fed)
+			a.row.StateCents += scale(state)
+			a.row.FICACents += scale(fica)
+			a.row.GarnishmentCents += scale(garn)
+			a.row.EmployerCents += scale(employer)
+			a.row.NetCents += scale(net)
 		}
 		return rows.Err()
 	})
+	for _, id := range order {
+		out = append(out, byEmp[id].row)
+	}
 	return out, err
 }
 

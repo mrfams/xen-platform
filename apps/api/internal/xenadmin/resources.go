@@ -315,7 +315,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 		if k == "q" || k == "limit" || k == "offset" || k == "sort" || strings.HasPrefix(k, "$") || len(vals) == 0 || vals[0] == "" {
 			continue
 		}
-		allowed := k == def.PK || k == "created_at" || k == "status" || k == "tenant_id" || k == "assignee_id" || k == "department_id" || k == "team_id" || k == "staff_id" || k == "project_id" || k == "stage" || k == "kind" || k == "category" || k == "priority" || k == "severity" || k == "environment" || k == "module" || k == "audience" || k == "channel" || k == "agent_key" || k == "subscription_id" || k == "invoice_id" || k == "payment_id" || k == "role_key" || k == "team_id" || k == "date"
+		allowed := k == def.PK || k == "created_at" || k == "status" || k == "tenant_id" || k == "assignee_id" || k == "department_id" || k == "team_id" || k == "staff_id" || k == "project_id" || k == "stage" || k == "kind" || k == "category" || k == "priority" || k == "severity" || k == "environment" || k == "module" || k == "audience" || k == "channel" || k == "agent_key" || k == "subscription_id" || k == "invoice_id" || k == "payment_id" || k == "role_key" || k == "date"
 		if fieldFor(def, k) != nil {
 			allowed = true
 		}

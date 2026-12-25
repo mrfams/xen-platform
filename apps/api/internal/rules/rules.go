@@ -183,6 +183,55 @@ func (s *Service) ActiveExpression(ctx context.Context, tx pgx.Tx, code string) 
 // global+country, global (no country). When country is empty it behaves
 // exactly like the legacy lookup (tenant first, any country tag).
 func (s *Service) ActiveExpressionFor(ctx context.Context, tx pgx.Tx, code, country string) (string, json.RawMessage, string, error) {
+	return s.ActiveExpressionOn(ctx, tx, code, country, "")
+}
+
+// ActiveExpressionOn returns the approved version of a rule that applies on
+// date (YYYY-MM-DD). An empty date means the current active version. The
+// lookup excludes versions that start after the date or expired before it, so
+// a pay run for an older period uses the rule text that applied then.
+func (s *Service) ActiveExpressionOn(ctx context.Context, tx pgx.Tx, code, country, on string) (string, json.RawMessage, string, error) {
+	if on == "" {
+		return s.activeExpressionCurrent(ctx, tx, code, country)
+	}
+	tenantID := httpx.TenantID(ctx)
+	var expr string
+	var params []byte
+	var verID string
+	if country == "" {
+		row := tx.QueryRow(ctx, `
+			select rv.id::text, rv.expression, rv.params from rules r
+			join rule_versions rv on rv.rule_id = r.id
+			where r.code=$1 and r.status='approved' and (r.tenant_id=$2 or r.tenant_id is null)
+			  and (rv.effective_from is null or rv.effective_from <= $3::date)
+			  and (rv.effective_to is null or rv.effective_to >= $3::date)
+			order by (r.tenant_id is null) asc, rv.effective_from desc nulls last, rv.version desc, rv.created_at desc limit 1`, code, tenantID, on)
+		if err := row.Scan(&verID, &expr, &params); err != nil {
+			return "", nil, "", fmt.Errorf("rule %s not found", code)
+		}
+		return expr, params, verID, nil
+	}
+	row := tx.QueryRow(ctx, `
+		select rv.id::text, rv.expression, rv.params from rules r
+		join rule_versions rv on rv.rule_id = r.id
+		where r.code=$1 and r.status='approved' and (r.tenant_id=$2 or r.tenant_id is null)
+		  and (r.country is null or r.country='' or r.country=$3)
+		  and (rv.effective_from is null or rv.effective_from <= $4::date)
+		  and (rv.effective_to is null or rv.effective_to >= $4::date)
+		order by case
+		  when r.tenant_id=$2 and r.country=$3 then 0
+		  when r.tenant_id=$2 then 1
+		  when r.country=$3 then 2
+		  else 3 end asc, rv.effective_from desc nulls last, rv.version desc, rv.created_at desc limit 1`, code, tenantID, country, on)
+	if err := row.Scan(&verID, &expr, &params); err != nil {
+		return "", nil, "", fmt.Errorf("rule %s not found", code)
+	}
+	return expr, params, verID, nil
+}
+
+// activeExpressionCurrent keeps the legacy lookup by active_version_id for
+// callers that do not have a period date (current settings, exports).
+func (s *Service) activeExpressionCurrent(ctx context.Context, tx pgx.Tx, code, country string) (string, json.RawMessage, string, error) {
 	tenantID := httpx.TenantID(ctx)
 	var expr string
 	var params []byte

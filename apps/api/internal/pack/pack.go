@@ -3,7 +3,6 @@ package pack
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -79,58 +78,32 @@ func acctMappingParams() map[string]any {
 // net-pay and garnishment floors (0 = no floor set here), and the bank-file
 // scheme (ACH for US, BACS for UK). Missing rules are safe in the engine
 // (0 / fallback), so these are seeds a tenant can edit, not code constants.
-func completeBatchRules(ctx context.Context, tx pgx.Tx, tenantID, country, effFrom, source, scheme string, suppBPS int64) error {
-	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "supplemental_tax_bps", "supplemental_tax", "0", map[string]any{"bps": suppBPS}, []map[string]any{}); err != nil {
+func completeBatchRules(ctx context.Context, tx pgx.Tx, tenantID, country, effFrom, source, scheme string, suppBPS int64, packVersionID string) error {
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "supplemental_tax_bps", "supplemental_tax", "0", map[string]any{"bps": suppBPS}, []map[string]any{}, packVersionID); err != nil {
 		return err
 	}
-	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "net_pay_floor", "net_pay_guard", "0", map[string]any{"amount_cents": 0}, []map[string]any{}); err != nil {
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "net_pay_floor", "net_pay_guard", "0", map[string]any{"amount_cents": 0}, []map[string]any{}, packVersionID); err != nil {
 		return err
 	}
-	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "garnishment_floor", "net_pay_guard", "0", map[string]any{"amount_cents": 0}, []map[string]any{}); err != nil {
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "garnishment_floor", "net_pay_guard", "0", map[string]any{"amount_cents": 0}, []map[string]any{}, packVersionID); err != nil {
 		return err
 	}
-	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "payment_file_format", "bank_file", "0", map[string]any{"scheme": scheme}, []map[string]any{}); err != nil {
+	if err := installRuleFor(ctx, tx, tenantID, country, effFrom, source, "payment_file_format", "bank_file", "0", map[string]any{"scheme": scheme}, []map[string]any{}, packVersionID); err != nil {
 		return err
 	}
 	return nil
 }
 
 func installRule(ctx context.Context, tx pgx.Tx, tenantID, code, module, expr string, params any, tests []map[string]any) error {
-	return installRuleFor(ctx, tx, tenantID, "US", "2024-01-01", "IRS 2024", code, module, expr, params, tests)
+	return installRuleFor(ctx, tx, tenantID, "US", "2024-01-01", "IRS 2024", code, module, expr, params, tests, "")
 }
 
 // installRuleFor is installRule with the country, effective date and source
 // as data, so other packs (UK) reuse it without code changes.
-func installRuleFor(ctx context.Context, tx pgx.Tx, tenantID, country, effFrom, source, code, module, expr string, params any, tests []map[string]any) error {
+func installRuleFor(ctx context.Context, tx pgx.Tx, tenantID, country, effFrom, source, code, module, expr string, params any, tests []map[string]any, packVersionID string) error {
 	paramsJSON, _ := json.Marshal(params)
 	testsJSON, _ := json.Marshal(tests)
-	var ruleID string
-	err := tx.QueryRow(ctx, `
-		select id from rules
-		where coalesce(tenant_id::text,'')=coalesce($2::text,'') and code=$1 and scope='country'
-		  and coalesce(country,'')=$3 and coalesce(region,'')=''`, code, tenantID, country).Scan(&ruleID)
-	if err == pgx.ErrNoRows {
-		err = tx.QueryRow(ctx, `
-			insert into rules (code, scope, tenant_id, country, module, status)
-			values ($1,'country',$2,$3,$4,'approved')
-			returning id`, code, tenantID, country, module).Scan(&ruleID)
-	}
-	if err != nil {
-		return fmt.Errorf("rule %s: %w", code, err)
-	}
-	if _, err := tx.Exec(ctx, `update rules set status='approved', module=$2 where id=$1`, ruleID, module); err != nil {
-		return fmt.Errorf("rule %s: %w", code, err)
-	}
-	var versionID string
-	err = tx.QueryRow(ctx, `
-		insert into rule_versions (tenant_id, rule_id, version, expression, params, test_cases, effective_from, source)
-		values ($1,$2,1,$3,$4,$5,$6::date,$7)
-		on conflict (rule_id, version) do update set expression=excluded.expression, params=excluded.params, test_cases=excluded.test_cases
-		returning id`, tenantID, ruleID, expr, paramsJSON, testsJSON, effFrom, source).Scan(&versionID)
-	if err != nil {
-		return fmt.Errorf("rule version %s: %w", code, err)
-	}
-	_, err = tx.Exec(ctx, `update rules set active_version_id=$2 where id=$1`, ruleID, versionID)
+	_, err := upsertCountryRuleVersion(ctx, tx, tenantID, country, effFrom, source, code, module, expr, paramsJSON, testsJSON, packVersionID)
 	return err
 }
 
@@ -142,6 +115,7 @@ Period: {{period_start}} to {{period_end}}
 Pay date: {{pay_date}}
 ---
 Gross: {{gross}}
+Before-tax deductions: {{pretax}}
 Federal tax: {{federal_tax}}
 State tax: {{state_tax}}
 Social Security: {{social_security}}

@@ -3,10 +3,12 @@ package accounting
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"flow/api/internal/audit"
 	"flow/api/internal/db"
@@ -109,6 +111,14 @@ func (s *Service) ListPeriods(ctx context.Context) ([]PeriodView, error) {
 
 func (s *Service) CreatePeriod(ctx context.Context, label, start, end string) error {
 	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var overlap int
+		if err := tx.QueryRow(ctx, `select count(*) from periods where tenant_id=$1 and start_date <= $3::date and end_date >= $2::date`,
+			httpx.TenantID(ctx), start, end).Scan(&overlap); err != nil {
+			return err
+		}
+		if overlap > 0 {
+			return httpx.Conflict("period dates overlap an existing period")
+		}
 		_, err := tx.Exec(ctx, `
 			insert into periods (tenant_id, label, start_date, end_date) values ($1,$2,$3,$4)`,
 			httpx.TenantID(ctx), label, start, end)
@@ -122,6 +132,9 @@ func (s *Service) CreatePeriod(ctx context.Context, label, start, end string) er
 func (s *Service) ClosePeriod(ctx context.Context, id string) error {
 	if httpx.ActorType(ctx) == "agent" {
 		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return err
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
@@ -167,7 +180,12 @@ func periodLocked(ctx context.Context, tx pgx.Tx, tenantID, date string) (bool, 
 		where tenant_id=$1 and start_date <= $2::date and end_date >= $2::date
 		order by start_date desc limit 1`, tenantID, date).Scan(&periodID, &status)
 	if err != nil {
-		return false, "", nil // no period covering date: allowed, recorded as null
+		var any int
+		_ = tx.QueryRow(ctx, `select count(*) from periods where tenant_id=$1`, tenantID).Scan(&any)
+		if any > 0 {
+			return false, "", httpx.Conflict("no accounting period covers the posting date")
+		}
+		return false, "", nil // no periods exist: legacy posting allowed
 	}
 	if status == "locked" || status == "closed" {
 		return true, periodID, nil
@@ -197,47 +215,62 @@ func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourc
 	}
 	tenantID := httpx.TenantID(ctx)
 	var journalID, number string
-	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		locked, periodID, err := periodLocked(ctx, tx, tenantID, date)
-		if err != nil {
-			return err
-		}
-		if locked {
-			return httpx.Conflict("period is locked for this date")
-		}
-		// Next number (per tenant, monotonic via count + retry on conflict).
-		qerr := tx.QueryRow(ctx, `
+	var err error
+	retryNumber := errors.New("journal number collision")
+	for attempt := 0; attempt < 25; attempt++ {
+		journalID, number = "", ""
+		err = s.tenant(ctx, func(tx pgx.Tx) error {
+			locked, periodID, err := periodLocked(ctx, tx, tenantID, date)
+			if err != nil {
+				return err
+			}
+			if locked {
+				return httpx.Conflict("period is locked for this date")
+			}
+			// Next number (per tenant, monotonic via count + retry on conflict).
+			qerr := tx.QueryRow(ctx, `
 			select 'J-' || lpad((count(*)+1)::text, 6, '0') from journals where tenant_id=$1`, tenantID).Scan(&number)
-		if qerr != nil {
-			return qerr
-		}
-		qerr = tx.QueryRow(ctx, `
+			if qerr != nil {
+				return qerr
+			}
+			qerr = tx.QueryRow(ctx, `
 			insert into journals (tenant_id, number, period_id, journal_date, memo, status, source_type, source_id, idempotency_key, created_by)
 			values ($1,$2,nullif($3,'')::uuid,$4,nullif($5,''),'posted',nullif($6,''),nullif($7,''),nullif($8,''),nullif($9,'')::uuid)
 			returning id`,
-			tenantID, number, periodID, date, memo, sourceType, sourceID, idem, httpx.UserID(ctx)).Scan(&journalID)
-		if qerr != nil {
-			if strings.Contains(qerr.Error(), "duplicate key") {
-				return httpx.Conflict("idempotency key already posted")
-			}
-			return qerr
-		}
-		for _, l := range lines {
-			var accountID string
-			qerr := tx.QueryRow(ctx, `select id from accounts where tenant_id=$1 and code=$2 and active=true`, tenantID, l.AccountCode).Scan(&accountID)
+				tenantID, number, periodID, date, memo, sourceType, sourceID, idem, httpx.UserID(ctx)).Scan(&journalID)
 			if qerr != nil {
-				return httpx.Unprocessable("account not found: " + l.AccountCode)
+				var pgErr *pgconn.PgError
+				if errors.As(qerr, &pgErr) && pgErr.Code == "23505" {
+					if pgErr.ConstraintName == "journals_tenant_id_number_key" || strings.Contains(pgErr.ConstraintName, "number") {
+						return retryNumber
+					}
+					return httpx.Conflict("idempotency key already posted")
+				}
+				if strings.Contains(qerr.Error(), "duplicate key") {
+					return httpx.Conflict("idempotency key already posted")
+				}
+				return qerr
 			}
-			if _, err := tx.Exec(ctx, `
+			for _, l := range lines {
+				var accountID string
+				qerr := tx.QueryRow(ctx, `select id from accounts where tenant_id=$1 and code=$2 and active=true`, tenantID, l.AccountCode).Scan(&accountID)
+				if qerr != nil {
+					return httpx.Unprocessable("account not found: " + l.AccountCode)
+				}
+				if _, err := tx.Exec(ctx, `
 				insert into journal_lines (tenant_id, journal_id, account_id, debit_cents, credit_cents, memo, entity_code, cost_center_code, project_code, department_code)
 				values ($1,$2,$3,$4,$5,nullif($6,''),$7,$8,$9,$10)`,
-				tenantID, journalID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode, l.DepartmentCode); err != nil {
-				return err
+					tenantID, journalID, accountID, l.DebitCents, l.CreditCents, l.Memo, l.EntityCode, l.CostCenterCode, l.ProjectCode, l.DepartmentCode); err != nil {
+					return err
+				}
 			}
+			return audit.Write(ctx, tx, tenantID, "journal.post", "journal", journalID, nil,
+				map[string]any{"number": number, "total_debit_cents": td})
+		})
+		if !errors.Is(err, retryNumber) {
+			break
 		}
-		return audit.Write(ctx, tx, tenantID, "journal.post", "journal", journalID, nil,
-			map[string]any{"number": number, "total_debit_cents": td})
-	})
+	}
 	return journalID, number, err
 }
 
@@ -418,6 +451,14 @@ func (s *Service) CreateInvoiceParty(ctx context.Context, number, customer, emai
 	if send && httpx.ActorType(ctx) == "agent" {
 		return "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
 	}
+	for _, l := range lines {
+		if l.UnitCents < 0 {
+			return "", httpx.BadRequest("line unit_cents must not be negative")
+		}
+		if l.TaxCents < 0 {
+			return "", httpx.BadRequest("line tax_cents must not be negative")
+		}
+	}
 	tenantID := httpx.TenantID(ctx)
 	status := "draft"
 	if send {
@@ -425,10 +466,24 @@ func (s *Service) CreateInvoiceParty(ctx context.Context, number, customer, emai
 	}
 	var invID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if send && partyID != "" {
+			var limit int64
+			var hold bool
+			if err := tx.QueryRow(ctx, `select credit_limit_cents, credit_hold from parties where id=$1 and tenant_id=$2`, partyID, tenantID).Scan(&limit, &hold); err == nil {
+				_, _, total := docTotal(lines)
+				if hold {
+					return httpx.Forbidden("customer is on credit hold")
+				}
+				if limit > 0 && total > limit {
+					return httpx.Conflict("invoice exceeds customer credit limit")
+				}
+			}
+		}
+		invCur := orgCurrency(ctx, tx)
 		qerr := tx.QueryRow(ctx, `
-			insert into invoices (tenant_id, number, customer_name, customer_email, party_id, issue_date, due_date, memo, status)
-			values ($1,$2,$3,nullif($4,''),nullif($5,'')::uuid,$6,$7,nullif($8,''),$9) returning id`,
-			tenantID, number, customer, email, partyID, issue, due, memo, status).Scan(&invID)
+			insert into invoices (tenant_id, number, customer_name, customer_email, party_id, issue_date, due_date, memo, status, currency)
+			values ($1,$2,$3,nullif($4,''),nullif($5,'')::uuid,$6,$7,nullif($8,''),$9,$10) returning id`,
+			tenantID, number, customer, email, partyID, issue, due, memo, status, invCur).Scan(&invID)
 		if qerr != nil {
 			return httpx.Conflict("invoice number exists")
 		}
@@ -497,6 +552,16 @@ func nz(a, b string) string {
 	return a
 }
 
+// orgCurrency returns the tenant's configured currency, or USD when unset.
+func orgCurrency(ctx context.Context, tx pgx.Tx) string {
+	var c string
+	_ = tx.QueryRow(ctx, `select coalesce(nullif(currency,''),'USD') from tenants where id=$1`, httpx.TenantID(ctx)).Scan(&c)
+	if c == "" {
+		return "USD"
+	}
+	return c
+}
+
 // CreateBill creates a draft bill. Approve+post is a separate step.
 func (s *Service) CreateBill(ctx context.Context, number, vendor, issue, due, memo string, lines []DocLineInput) (string, error) {
 	return s.CreateBillPO(ctx, number, vendor, "", issue, due, memo, lines)
@@ -509,10 +574,11 @@ func (s *Service) CreateBillPO(ctx context.Context, number, vendor, purchaseOrde
 	tenantID := httpx.TenantID(ctx)
 	var billID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		cur := orgCurrency(ctx, tx)
 		qerr := tx.QueryRow(ctx, `
-			insert into bills (tenant_id, number, vendor_name, issue_date, due_date, memo, created_by, purchase_order_id)
-			values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,'')::uuid,nullif($8,'')::uuid) returning id`,
-			tenantID, number, vendor, issue, due, memo, httpx.UserID(ctx), purchaseOrderID).Scan(&billID)
+			insert into bills (tenant_id, number, vendor_name, issue_date, due_date, memo, created_by, purchase_order_id, currency)
+			values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,'')::uuid,nullif($8,'')::uuid,$9) returning id`,
+			tenantID, number, vendor, issue, due, memo, httpx.UserID(ctx), purchaseOrderID, cur).Scan(&billID)
 		if qerr != nil {
 			return httpx.Conflict("bill number exists")
 		}

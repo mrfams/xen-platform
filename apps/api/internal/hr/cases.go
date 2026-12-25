@@ -2,6 +2,7 @@ package hr
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -48,8 +49,12 @@ func (s *Service) requireCaseAccess(ctx context.Context, write bool) error {
 	if err != nil {
 		return err
 	}
+	logDenied := func() {
+		_ = s.tenant(ctx, func(tx pgx.Tx) error { return s.logCaseAccess(ctx, tx, "", "denied") })
+	}
 	if found {
 		if !allowed {
+			logDenied()
 			return httpx.Forbidden("you do not have access to HR cases")
 		}
 		return nil
@@ -58,6 +63,7 @@ func (s *Service) requireCaseAccess(ctx context.Context, write bool) error {
 	if role == "owner" || role == "admin" {
 		return nil
 	}
+	logDenied()
 	return httpx.Forbidden("you do not have access to HR cases")
 }
 
@@ -68,16 +74,22 @@ func (s *Service) logCaseAccess(ctx context.Context, tx pgx.Tx, caseID, action s
 	}
 	uid := httpx.UserID(ctx)
 	_, err := tx.Exec(ctx, `insert into hr_case_access_log (tenant_id, case_id, user_id, action, role)
-		values ($1,$2,nullif($3,'')::uuid,$4,$5)`, httpx.TenantID(ctx), cid, uid, action, httpx.Role(ctx))
+		values ($1,$2,case when $2::uuid is not null and exists(select 1 from hr_cases where id=$2 and (anonymous or withheld_identity)) then null else nullif($3,'')::uuid end,$4,$5)`,
+		httpx.TenantID(ctx), cid, uid, action, httpx.Role(ctx))
 	return err
 }
 
 type CaseInput struct {
 	Kind       string `json:"kind"`
 	Title      string `json:"title"`
-	Detail     string `json:"detail"`
-	EmployeeID string `json:"employee_id"`
-	DueOn      string `json:"due_on"`
+	Detail           string `json:"detail"`
+	EmployeeID       string `json:"employee_id"`
+	DueOn            string `json:"due_on"`
+	Anonymous        bool   `json:"anonymous"`
+	WithheldIdentity bool   `json:"withheld_identity"`
+	ReporterID       string `json:"reporter_id"`
+	SubmissionKey    string `json:"submission_key"`
+	Priority         string `json:"priority"`
 }
 
 type CaseEventInput struct {
@@ -90,6 +102,7 @@ func (s *Service) CreateCase(ctx context.Context, in CaseInput) (string, error) 
 	if err := s.requireCaseAccess(ctx, true); err != nil {
 		return "", err
 	}
+	in.Title = strings.TrimSpace(in.Title)
 	if in.Title == "" {
 		return "", httpx.BadRequest("title required")
 	}
@@ -105,17 +118,53 @@ func (s *Service) CreateCase(ctx context.Context, in CaseInput) (string, error) 
 	if !validDate(in.DueOn) {
 		return "", httpx.BadRequest("due_on must be YYYY-MM-DD")
 	}
+	priority := strings.TrimSpace(in.Priority)
+	if priority == "" {
+		priority = "normal"
+	}
+	switch priority {
+	case "low", "normal", "high", "urgent":
+	default:
+		return "", httpx.BadRequest("priority must be low, normal, high or urgent")
+	}
+	fp := caseFingerprint(kind, in.Title, in.Detail, in.EmployeeID)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `insert into hr_cases (tenant_id, kind, title, detail, employee_id, due_on, opened_by)
-			values ($1,$2,$3,$4,nullif($5,'')::uuid,nullif($6,'')::date,nullif($7,'')::uuid) returning id::text`,
-			httpx.TenantID(ctx), kind, in.Title, in.Detail, in.EmployeeID, in.DueOn, httpx.UserID(ctx)).Scan(&id); err != nil {
+		tid := httpx.TenantID(ctx)
+		// Duplicate protection: a repeated submission key or an identical
+		// open submission returns the existing case instead of a second row.
+		if in.SubmissionKey != "" {
+			if err := tx.QueryRow(ctx, `select id::text from hr_cases where tenant_id=$1 and submission_key=$2`, tid, in.SubmissionKey).Scan(&id); err == nil && id != "" {
+				return nil
+			}
+		}
+		if in.Detail != "" {
+			if err := tx.QueryRow(ctx, `select id::text from hr_cases where tenant_id=$1 and fingerprint=$2 and status <> 'closed' and merged_into is null order by opened_at limit 1`, tid, fp).Scan(&id); err == nil && id != "" {
+				return nil
+			}
+		}
+		anon := in.Anonymous || in.WithheldIdentity
+		var openedBy, reporter any
+		if !anon {
+			if httpx.UserID(ctx) != "" {
+				openedBy = httpx.UserID(ctx)
+			}
+			if in.ReporterID != "" {
+				reporter = in.ReporterID
+			}
+		}
+		if err := tx.QueryRow(ctx, `insert into hr_cases (tenant_id, kind, title, detail, employee_id, due_on, opened_by, anonymous, withheld_identity, reporter_id, submission_key, fingerprint, priority)
+			values ($1,$2,$3,$4,nullif($5,'')::uuid,nullif($6,'')::date,$7,$8,$9,$10,$11,$12,$13) returning id::text`,
+			tid, kind, in.Title, in.Detail, in.EmployeeID, in.DueOn, openedBy, in.Anonymous, in.WithheldIdentity, reporter, in.SubmissionKey, fp, priority).Scan(&id); err != nil {
+			if strings.Contains(err.Error(), "duplicate key") && in.SubmissionKey != "" {
+				return tx.QueryRow(ctx, `select id::text from hr_cases where tenant_id=$1 and submission_key=$2`, tid, in.SubmissionKey).Scan(&id)
+			}
 			return err
 		}
 		if err := s.logCaseAccess(ctx, tx, id, "create"); err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, httpx.TenantID(ctx), "hr.case.create", "hr_case", id, nil,
+		return audit.Write(ctx, tx, tid, "hr.case.create", "hr_case", id, nil,
 			map[string]any{"kind": kind, "title": in.Title})
 	})
 	return id, err
@@ -165,9 +214,29 @@ func (s *Service) ListCases(ctx context.Context, employeeID, status string) ([]m
 }
 
 // GetCase reads one case with its events. The read is logged.
+func (s *Service) caseManagerConflict(ctx context.Context, id string) bool {
+	if httpx.Role(ctx) != "manager" {
+		return false
+	}
+	conflict := false
+	_ = s.tenant(ctx, func(tx pgx.Tx) error {
+		var kind string
+		if err := tx.QueryRow(ctx, `select kind from hr_cases where tenant_id=$1 and id=$2::uuid`, httpx.TenantID(ctx), id).Scan(&kind); err == nil && kind == "grievance" {
+			conflict = true
+		}
+		return nil
+	})
+	return conflict
+}
+
 func (s *Service) GetCase(ctx context.Context, id string) (map[string]any, error) {
 	if err := s.requireCaseAccess(ctx, false); err != nil {
+		_ = s.tenant(ctx, func(tx pgx.Tx) error { return s.logCaseAccess(ctx, tx, id, "denied") })
 		return nil, err
+	}
+	if s.caseManagerConflict(ctx, id) {
+		_ = s.tenant(ctx, func(tx pgx.Tx) error { return s.logCaseAccess(ctx, tx, id, "denied") })
+		return nil, httpx.Forbidden("manager has a conflict of interest on this grievance")
 	}
 	var out map[string]any
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
@@ -187,7 +256,8 @@ func (s *Service) GetCase(ctx context.Context, id string) (map[string]any, error
 			       coalesce(c.employee_id::text,'') as employee_id,
 			       coalesce(e.first_name || ' ' || e.last_name,'') as employee_name,
 			       coalesce(c.due_on::text,'') as due_on, c.opened_at::text,
-			       coalesce(c.closed_at::text,'') as closed_at, coalesce(c.opened_by::text,'') as opened_by
+			       coalesce(c.closed_at::text,'') as closed_at,
+			       case when c.anonymous or c.withheld_identity then '' else coalesce(c.opened_by::text,'') end as opened_by
 			from hr_cases c
 			left join employees e on e.id=c.employee_id and e.tenant_id=c.tenant_id
 			where c.tenant_id=$1 and c.id=$2`, httpx.TenantID(ctx), id)
@@ -285,6 +355,10 @@ func (s *Service) AddCaseEvent(ctx context.Context, caseID string, in CaseEventI
 func (s *Service) CloseCase(ctx context.Context, caseID, outcome, note string) error {
 	if err := s.requireCaseAccess(ctx, true); err != nil {
 		return err
+	}
+	if s.caseManagerConflict(ctx, caseID) {
+		_ = s.tenant(ctx, func(tx pgx.Tx) error { return s.logCaseAccess(ctx, tx, caseID, "denied") })
+		return httpx.Forbidden("manager has a conflict of interest on this grievance")
 	}
 	switch outcome {
 	case "upheld", "not_upheld", "resolved", "withdrawn":

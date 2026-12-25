@@ -122,7 +122,7 @@ func (s *Service) VoidPaymentBatch(ctx context.Context, runID, batchID, reason s
 			return httpx.Conflict(err.Error())
 		}
 		tag, err := tx.Exec(ctx, `
-			update payroll_payment_batches set status='void', void_reason=$4
+			update payroll_payment_batches set status='void', void_reason=$3
 			where id=$1 and tenant_id=$2 and status in ('generated','approved')`, batchID, tenantID, reason)
 		if err != nil {
 			return err

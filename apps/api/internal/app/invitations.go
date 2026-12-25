@@ -365,6 +365,9 @@ func (s *Service) PreviewInvitation(ctx context.Context, token string) (Invitati
 		if lerr != nil {
 			return lerr
 		}
+		if status != "pending" {
+			return httpx.Conflict("this invitation is no longer active")
+		}
 		out = InvitationPreview{OrgName: orgName, OrgType: orgType, Email: email, Kind: kind,
 			RoleKey: role, RoleLabel: roleLabel, Status: status, ExpiresAt: expires}
 		if email != "" {

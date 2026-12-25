@@ -86,7 +86,7 @@ func (s *Service) CreateTaxCode(ctx context.Context, in TaxCode) (string, error)
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
 			insert into tax_codes (tenant_id, code, name, rate_bps, compound_bps, compound_on_tax, reverse_charge, output_account_code, input_account_code)
-			values ($1,$2,$3,$4,$5,$6,$7,nullif($8,''),nullif($9,'')) returning id`,
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
 			tid, in.Code, in.Name, in.RateBPS, in.CompoundBPS, in.CompoundOnTax, in.ReverseCharge, in.OutputAccount, in.InputAccount).Scan(&id)
 		if qerr != nil {
 			return httpx.Conflict("tax code exists")
@@ -435,12 +435,12 @@ func (s *Service) CreatePO(ctx context.Context, in POInput) (string, error) {
 	if in.IssueDate == "" {
 		in.IssueDate = todayStr()
 	}
-	if in.Currency == "" {
-		in.Currency = "USD"
-	}
 	tid := httpx.TenantID(ctx)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.Currency == "" {
+			in.Currency = orgCurrency(ctx, tx)
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into purchase_orders (tenant_id, number, vendor_name, party_id, issue_date, status, currency, created_by)
 			values ($1,$2,$3,nullif($4,'')::uuid,$5,'ordered',$6,nullif($7,'')::uuid) returning id`,
@@ -698,6 +698,11 @@ func (s *Service) ApproveExpense(ctx context.Context, claimID string) error {
 		}
 		if createdBy != nil && *createdBy == uid && uid != "" {
 			return httpx.Forbidden("maker-checker: creator cannot approve own expense")
+		}
+		var missingReceipt int
+		_ = tx.QueryRow(ctx, `select count(*) from expense_lines where tenant_id=$1 and claim_id=$2 and coalesce(receipt_ref,'')=''`, tid, claimID).Scan(&missingReceipt)
+		if missingReceipt > 0 {
+			return httpx.BadRequest("expense claim needs a receipt/document reference for every line")
 		}
 		if _, err := tx.Exec(ctx, `update expense_claims set status='approved', approved_by=nullif($2,'')::uuid where id=$1 and tenant_id=$3`, claimID, uid, tid); err != nil {
 			return err
@@ -1647,12 +1652,12 @@ func (s *Service) CreateBankAccount(ctx context.Context, in BankAccountInput) (s
 	if in.Code == "" {
 		return "", httpx.BadRequest("code required")
 	}
-	if in.Currency == "" {
-		in.Currency = "USD"
-	}
 	tid := httpx.TenantID(ctx)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.Currency == "" {
+			in.Currency = orgCurrency(ctx, tx)
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into bank_accounts (tenant_id, code, name, entity_code, currency, account_code, opening_cents)
 			values ($1,$2,$3,$4,$5,nullif($6,''),$7)
@@ -2250,7 +2255,7 @@ func (s *Service) YearEndClose(ctx context.Context, calendarID, fiscalYearLabel,
 	}
 	// Lock the year-end fiscal period.
 	_ = s.tenant(ctx, func(tx pgx.Tx) error {
-		_, _ = tx.Exec(ctx, `update fiscal_periods set status='locked' where tenant_id=$1 and calendar_id=$2 and is_year_end and end_date <= $4::date`, tid, calendarID, fiscalYearLabel, closeDate)
+		_, _ = tx.Exec(ctx, `update fiscal_periods set status='locked' where tenant_id=$1 and calendar_id=$2 and end_date <= $3::date`, tid, calendarID, closeDate)
 		_, err := tx.Exec(ctx, `update periods set status='locked' where tenant_id=$1 and calendar_id=$2 and end_date <= $3::date`, tid, calendarID, closeDate)
 		return err
 	})
@@ -2279,7 +2284,10 @@ func (s *Service) ConsolidatedTB(ctx context.Context, asOf, baseCurrency string,
 		asOf = todayStr()
 	}
 	if baseCurrency == "" {
-		baseCurrency = "USD"
+		_ = s.tenant(ctx, func(tx pgx.Tx) error {
+			baseCurrency = orgCurrency(ctx, tx)
+			return nil
+		})
 	}
 	// Entity currency per entity_code from request or legal_entities.
 	currencyOf := func(ent string) string {
@@ -2680,10 +2688,13 @@ func (s *Service) CreateICLoan(ctx context.Context, in ICLoanInput) (string, map
 	if in.StartDate == "" {
 		in.StartDate = todayStr()
 	}
-	if in.Currency == "" {
-		in.Currency = "USD"
-	}
 	tid := httpx.TenantID(ctx)
+	if in.Currency == "" {
+		_ = s.tenant(ctx, func(tx pgx.Tx) error {
+			in.Currency = orgCurrency(ctx, tx)
+			return nil
+		})
+	}
 	m := s.mapping(ctx)
 	icAcct := in.ICAccount
 	if icAcct == "" {
@@ -2797,8 +2808,19 @@ func (s *Service) DecideBankChange(ctx context.Context, reqID string, approve bo
 		newStatus := "rejected"
 		if approve {
 			newStatus = "approved"
-			// Apply to employee bank record (masked facts live on employees via payroll bank fields if present).
-			_, _ = tx.Exec(ctx, `update employees set bank_holder=$2 where id=$1 and tenant_id=$3`, empID, holder, tid)
+			tag, err := tx.Exec(ctx, `
+				update employee_bank set account_holder=$3, routing_last4=$4, account_last4=$5
+				where tenant_id=$1 and employee_id=$2 and is_default and active`, tid, empID, holder, routing, acct)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() == 0 {
+				if _, err := tx.Exec(ctx, `
+					insert into employee_bank (tenant_id, employee_id, account_holder, routing_last4, account_last4, is_default, active)
+					values ($1,$2,$3,$4,$5,true,true)`, tid, empID, holder, routing, acct); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := tx.Exec(ctx, `update bank_change_requests set status=$2, decided_by=nullif($3,'')::uuid where id=$1 and tenant_id=$4`, reqID, newStatus, uid, tid); err != nil {
 			return err
@@ -2832,4 +2854,15 @@ func (s *Service) ListBankChanges(ctx context.Context) ([]map[string]any, error)
 		out = []map[string]any{}
 	}
 	return out, err
+}
+
+// PeriodLocked reports whether the tenant has a locked fiscal period that
+// covers the given date.
+func (s *Service) PeriodLocked(ctx context.Context, date string) (bool, error) {
+	tid := httpx.TenantID(ctx)
+	var locked bool
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select exists(select 1 from fiscal_periods where tenant_id=$1 and status='locked' and $2::date between start_date and end_date)`, tid, date).Scan(&locked)
+	})
+	return locked, err
 }

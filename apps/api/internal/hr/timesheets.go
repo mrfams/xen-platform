@@ -187,6 +187,20 @@ func (s *Service) BuildTimesheet(ctx context.Context, employeeID, periodStart, p
 		if err != nil {
 			return err
 		}
+		var snapDaily, snapWeekly *int
+		_ = tx.QueryRow(ctx, `select rule_daily_snapshot, rule_weekly_snapshot from timesheets where id=$1 and tenant_id=$2`,
+			sheetID, httpx.TenantID(ctx)).Scan(&snapDaily, &snapWeekly)
+		if existing != "" && snapDaily != nil {
+			rule.OvertimeDaily = *snapDaily
+			if snapWeekly != nil {
+				rule.OvertimeWeekly = *snapWeekly
+			}
+		} else {
+			if _, err := tx.Exec(ctx, `update timesheets set rule_daily_snapshot=$2, rule_weekly_snapshot=$3
+				where id=$1 and tenant_id=$4`, sheetID, rule.OvertimeDaily, rule.OvertimeWeekly, httpx.TenantID(ctx)); err != nil {
+				return err
+			}
+		}
 
 		// Approved time entries by day and kind.
 		type key struct{ day, kind string }
@@ -363,6 +377,62 @@ func (s *Service) BuildTimesheet(ctx context.Context, employeeID, periodStart, p
 			}
 		}
 
+		if rule.OvertimeWeekly > 0 {
+			workedTotal := regular + overtime
+			extra := workedTotal - rule.OvertimeWeekly - overtime
+			if extra > 0 {
+				rows, rerr := tx.Query(ctx, `select id::text, hours_hundredths from timesheet_lines
+					where timesheet_id=$1 and tenant_id=$2 and kind='regular'
+					order by work_date desc for update`, sheetID, httpx.TenantID(ctx))
+				if rerr != nil {
+					return rerr
+				}
+				type lineRow struct {
+					id string
+					h  int
+				}
+				var lines []lineRow
+				for rows.Next() {
+					var l lineRow
+					if err := rows.Scan(&l.id, &l.h); err != nil {
+						rows.Close()
+						return err
+					}
+					lines = append(lines, l)
+				}
+				rows.Close()
+				for _, l := range lines {
+					if extra <= 0 {
+						break
+					}
+					if l.h <= extra {
+						if _, err := tx.Exec(ctx, `update timesheet_lines set kind='overtime' where id=$1 and tenant_id=$2`, l.id, httpx.TenantID(ctx)); err != nil {
+							return err
+						}
+						extra -= l.h
+						regular -= l.h
+						overtime += l.h
+					} else {
+						if _, err := tx.Exec(ctx, `update timesheet_lines set hours_hundredths=hours_hundredths-$2 where id=$1 and tenant_id=$3`, l.id, extra, httpx.TenantID(ctx)); err != nil {
+							return err
+						}
+						if _, err := tx.Exec(ctx, `insert into timesheet_lines (tenant_id, timesheet_id, work_date, kind, hours_hundredths, source, note)
+							select tenant_id, timesheet_id, work_date, 'overtime', $2, source, 'weekly overtime' from timesheet_lines where id=$1 and tenant_id=$3`,
+							l.id, extra, httpx.TenantID(ctx)); err != nil {
+							return err
+						}
+						regular -= extra
+						overtime += extra
+						extra = 0
+					}
+				}
+			}
+		}
+
+		_, _ = tx.Exec(ctx, `update timesheet_lines tl set unscheduled=true
+			where tl.timesheet_id=$1 and tl.tenant_id=$2 and tl.source='time_entry'
+			  and not exists (select 1 from shifts s where s.tenant_id=tl.tenant_id and s.employee_id=$3 and s.work_date=tl.work_date)`,
+			sheetID, httpx.TenantID(ctx), employeeID)
 		hash := sheetHash(ctx, tx, sheetID)
 		_, err = tx.Exec(ctx, `update timesheets set regular_hundredths=$2, overtime_hundredths=$3,
 			other_hundredths=$4, absence_days=$5, worked_minutes=$6, source_hash=$7
@@ -721,13 +791,16 @@ func (s *Service) ReopenTimesheet(ctx context.Context, id, reason string) error 
 		return httpx.BadRequest("write a reason of at least 5 characters to reopen an approved timesheet")
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
-		var status string
-		if err := tx.QueryRow(ctx, `select status from timesheets where id=$1 and tenant_id=$2`,
-			id, httpx.TenantID(ctx)).Scan(&status); err != nil {
+		var status, payRun string
+		if err := tx.QueryRow(ctx, `select status, coalesce(pay_run_id::text,'') from timesheets where id=$1 and tenant_id=$2`,
+			id, httpx.TenantID(ctx)).Scan(&status, &payRun); err != nil {
 			return httpx.NotFound("timesheet not found")
 		}
 		if status != "approved" && status != "locked" {
 			return httpx.BadRequest("only an approved or locked timesheet can be reopened")
+		}
+		if payRun == "" {
+			return httpx.Conflict("timesheet is not linked to a pay run; it cannot be reopened without a payroll adjustment")
 		}
 		marker := "ts:" + id
 		if _, err := tx.Exec(ctx, `delete from time_entries where tenant_id=$1 and note=$2`,

@@ -66,8 +66,9 @@ var selfFields = map[string]bool{"phone": true, "emergency_contact": true}
 
 // EmployeeFields are the editable core fields on the employee record.
 var employeeFields = map[string]bool{
-	"phone": true, "emergency_contact": true, "nationality": true,
-	"work_permit_ref": true, "work_permit_expiry": true,
+	"phone": true, "emergency_contact": true, "nationality": true, "second_nationality": true, "location": true,
+	"work_permit_ref": true, "work_permit_expiry": true, "date_of_birth": true,
+	"first_name": true, "last_name": true,
 	"email": true, "job_title": true, "employee_number": true,
 }
 
@@ -87,18 +88,25 @@ func (s *Service) UpdateEmployeeRecord(ctx context.Context, employeeID string, f
 		return httpx.BadRequest("no fields given")
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var rowEntity string
+		if qerr := tx.QueryRow(ctx, `select coalesce(legal_entity_id::text,'') from employees where id=$1 and tenant_id=$2`, employeeID, httpx.TenantID(ctx)).Scan(&rowEntity); qerr != nil {
+			return httpx.NotFound("employee not found")
+		}
+		if err := checkEntityScope(ctx, tx, rowEntity); err != nil {
+			return err
+		}
 		for _, k := range keys {
 			var oldVal string
 			if err := tx.QueryRow(ctx, `select coalesce(`+k+`::text,'') from employees where id=$1 and tenant_id=$2`, employeeID, httpx.TenantID(ctx)).Scan(&oldVal); err != nil {
 				return httpx.NotFound("employee not found")
 			}
 			v, _ := fields[k].(string)
-			if k == "work_permit_expiry" && v != "" {
+			if (k == "work_permit_expiry" || k == "date_of_birth") && v != "" {
 				// Date field: validate, then store as date.
 				if _, err := time.Parse("2006-01-02", v); err != nil {
-					return httpx.BadRequest("work_permit_expiry must be YYYY-MM-DD")
+					return httpx.BadRequest(k + " must be YYYY-MM-DD")
 				}
-				if _, err := tx.Exec(ctx, `update employees set work_permit_expiry=$2::date where id=$1 and tenant_id=$3`, employeeID, v, httpx.TenantID(ctx)); err != nil {
+				if _, err := tx.Exec(ctx, `update employees set `+k+`=$2::date where id=$1 and tenant_id=$3`, employeeID, v, httpx.TenantID(ctx)); err != nil {
 					return err
 				}
 			} else {
@@ -110,6 +118,19 @@ func (s *Service) UpdateEmployeeRecord(ctx context.Context, employeeID string, f
 				insert into employee_role_history (tenant_id, employee_id, field, old_value, new_value, changed_by)
 				values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,'')::uuid)`,
 				httpx.TenantID(ctx), employeeID, k, oldVal, v, httpx.UserID(ctx))
+		}
+		if _, ok := fields["work_permit_ref"]; ok {
+			if _, ok2 := fields["work_permit_expiry"]; ok2 {
+				var ref, exp string
+				_ = tx.QueryRow(ctx, `select coalesce(work_permit_ref,''), coalesce(work_permit_expiry::text,'') from employees where id=$1 and tenant_id=$2`, employeeID, httpx.TenantID(ctx)).Scan(&ref, &exp)
+				if ref != "" || exp != "" {
+					status := "unknown"
+					if exp != "" {
+						_ = tx.QueryRow(ctx, `select case when $1::date < current_date then 'expired' when $1::date <= current_date + 30 then 'expiring' else 'valid' end`, exp).Scan(&status)
+					}
+					_, _ = tx.Exec(ctx, `insert into employee_permit_documents (tenant_id, employee_id, doc_type, doc_number, status, expires_on) values ($1,$2,'work_permit',$3,$4,nullif($5,'')::date) on conflict (tenant_id,employee_id,doc_type,doc_number) do update set status=excluded.status, expires_on=excluded.expires_on`, httpx.TenantID(ctx), employeeID, ref, status, exp)
+				}
+			}
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.update", "employee", employeeID, nil, map[string]any{"fields": keys})
 	})
@@ -137,7 +158,7 @@ var statusMoves = map[string][]string{
 	"on_leave":  {"active", "suspended", "exited", "terminated"},
 	"suspended": {"active", "exited", "terminated"},
 	"exited":    {},
-	"terminated": {},
+	"terminated": {"active"},
 }
 
 // TransitionStatus moves an employee along the lifecycle with history.
@@ -159,8 +180,29 @@ func (s *Service) TransitionStatus(ctx context.Context, employeeID, to string, r
 		if !canMove(cur, to) {
 			return httpx.BadRequest(fmt.Sprintf("status move %s to %s not allowed", cur, to))
 		}
+		if to == "active" {
+			var pending int
+			if err := tx.QueryRow(ctx, `select count(*) from onboarding_steps where tenant_id=$1 and employee_id=$2 and status='pending'`, httpx.TenantID(ctx), employeeID).Scan(&pending); err != nil {
+				return err
+			}
+			if pending > 0 {
+				return httpx.Conflict("onboarding has pending required steps")
+			}
+			var permitExpiry string
+			_ = tx.QueryRow(ctx, `select coalesce(work_permit_expiry::text,'') from employees where id=$1 and tenant_id=$2`, employeeID, httpx.TenantID(ctx)).Scan(&permitExpiry)
+			if permitExpiry != "" && permitExpiry < time.Now().UTC().Format("2006-01-02") {
+				return httpx.Conflict("work authorization has expired")
+			}
+		}
 		if _, err := tx.Exec(ctx, `update employees set status=$2 where id=$1 and tenant_id=$3`, employeeID, to, httpx.TenantID(ctx)); err != nil {
 			return err
+		}
+		if cur == "terminated" && to == "active" {
+			if _, err := tx.Exec(ctx, `update employees set end_date=null where id=$1 and tenant_id=$2`, employeeID, httpx.TenantID(ctx)); err != nil {
+				return err
+			}
+			_, _ = tx.Exec(ctx, `update employments set status='active', effective_to=null where tenant_id=$1 and employee_id=$2::uuid and status='ended'`, httpx.TenantID(ctx), employeeID)
+			_, _ = tx.Exec(ctx, `update contracts set status='active', end_date=null, ended_reason='' where tenant_id=$1 and employee_id=$2::uuid and status='terminated'`, httpx.TenantID(ctx), employeeID)
 		}
 		if _, err := tx.Exec(ctx, `
 			insert into employee_status_history (tenant_id, employee_id, old_status, new_status, reason, changed_by)
@@ -602,6 +644,21 @@ func (s *Service) StartWorkflow(ctx context.Context, employeeID, kind, workerTyp
 			}
 			n++
 		}
+		// Record the run so the workflow list shows the start. The tasks
+		// above are the visible checklist; this row is the run record.
+		var defID string
+		if err := tx.QueryRow(ctx, `
+			insert into workflow_defs (tenant_id, key, label, steps, version)
+			values ($1,$2,$3,'[]'::jsonb,1)
+			on conflict (tenant_id, key, version) do update set label=excluded.label
+			returning id`, httpx.TenantID(ctx), kind, kind).Scan(&defID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into workflow_instances (tenant_id, def_id, entity_type, entity_id, state, current_step)
+			values ($1,$2,'employee',$3,'open',$4)`, httpx.TenantID(ctx), defID, employeeID, tmplID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "workflow.start", "employee", employeeID, nil,
 			map[string]any{"kind": kind, "template_id": tmplID, "tasks": n})
 	})
@@ -714,8 +771,14 @@ func (s *Service) CreateCandidate(ctx context.Context, in CandidateInput) (strin
 	}
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		qerr := tx.QueryRow(ctx, `insert into candidates (tenant_id, job_id, first_name, last_name, email) values ($1,nullif($2,'')::uuid,$3,$4,nullif($5,'')) returning id`,
-			httpx.TenantID(ctx), in.JobID, in.FirstName, in.LastName, in.Email).Scan(&id)
+		var dupOf string
+		if strings.TrimSpace(in.Email) != "" {
+			_ = tx.QueryRow(ctx, `select id::text from candidates where tenant_id=$1 and lower(email)=lower($2) order by created_at limit 1`,
+				httpx.TenantID(ctx), strings.TrimSpace(in.Email)).Scan(&dupOf)
+		}
+		qerr := tx.QueryRow(ctx, `insert into candidates (tenant_id, job_id, first_name, last_name, email, possible_duplicate, duplicate_of)
+			values ($1,nullif($2,'')::uuid,$3,$4,nullif($5,''),$6,nullif($7,'')::uuid) returning id`,
+			httpx.TenantID(ctx), in.JobID, in.FirstName, in.LastName, in.Email, dupOf != "", dupOf).Scan(&id)
 		if qerr != nil {
 			return qerr
 		}
@@ -813,10 +876,14 @@ func (s *Service) HireCandidate(ctx context.Context, candidateID string, in Hire
 		if start == "" {
 			start = time.Now().UTC().Format("2006-01-02")
 		}
+		previousID := ""
+		if email != "" {
+			_ = tx.QueryRow(ctx, `select id::text from employees where tenant_id=$1 and lower(email)=lower($2) and status='terminated' order by created_at desc limit 1`, httpx.TenantID(ctx), email).Scan(&previousID)
+		}
 		qerr = tx.QueryRow(ctx, `
-			insert into employees (tenant_id, first_name, last_name, email, job_title, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, candidate_id)
-			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,'')::uuid,nullif($7,'')::uuid,'probation',$8::date,'{}'::jsonb,nullif($9,'')::uuid,$10)
-			returning id`, httpx.TenantID(ctx), first, last, email, in.JobTitle, in.DepartmentID, in.ManagerID, start, in.LegalEntityID, candidateID).Scan(&empID)
+			insert into employees (tenant_id, first_name, last_name, email, job_title, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, candidate_id, previous_employee_id, person_id, rehire_of)
+			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,'')::uuid,nullif($7,'')::uuid,'probation',$8::date,'{}'::jsonb,nullif($9,'')::uuid,$10,nullif($11,'')::uuid,nullif($11,'')::uuid,nullif($11,'')::uuid)
+			returning id`, httpx.TenantID(ctx), first, last, email, in.JobTitle, in.DepartmentID, in.ManagerID, start, in.LegalEntityID, candidateID, previousID).Scan(&empID)
 		if qerr != nil {
 			return qerr
 		}
@@ -890,12 +957,22 @@ func (s *Service) SubmitReview(ctx context.Context, cycleID, employeeID, reviewe
 		if status != "open" {
 			return httpx.BadRequest("performance cycle is closed")
 		}
+		// reviewer_id must reference an employee; a value that is not a
+		// valid employee (e.g. a user id) is stored as null rather than
+		// failing the request.
+		rid := reviewerID
+		if rid != "" {
+			var ok bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from employees where id=$1::uuid and tenant_id=$2)`, rid, httpx.TenantID(ctx)).Scan(&ok); err != nil || !ok {
+				rid = ""
+			}
+		}
 		if _, err := tx.Exec(ctx, `
-			insert into performance_reviews (tenant_id, cycle_id, employee_id, reviewer_id, rating, summary, status)
-			values ($1,$2,$3,nullif($4,'')::uuid,$5,nullif($6,''),'submitted')
-			on conflict (tenant_id, cycle_id, employee_id) do update set
-			  reviewer_id=excluded.reviewer_id, rating=excluded.rating, summary=excluded.summary, status='submitted'`,
-			httpx.TenantID(ctx), cycleID, employeeID, reviewerID, rating, summary); err != nil {
+			insert into performance_reviews (tenant_id, cycle_id, employee_id, reviewer_id, reviewer_kind, rating, summary, status)
+			values ($1,$2,$3,nullif($4,'')::uuid,'manager',$5,nullif($6,''),'submitted')
+			on conflict (tenant_id, cycle_id, employee_id, reviewer_kind, coalesce(reviewer_id, '00000000-0000-0000-0000-000000000000'::uuid)) do update set
+			  reviewer_id=excluded.reviewer_id, rating=excluded.rating, summary=excluded.summary, status='submitted', updated_at=now()`,
+			httpx.TenantID(ctx), cycleID, employeeID, rid, rating, summary); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "performance.submit", "employee", employeeID, nil, map[string]any{"rating": rating})
@@ -1167,13 +1244,20 @@ func (s *Service) CompleteCourse(ctx context.Context, enrolmentID string) error 
 		return err
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `update course_enrolments set status='completed', completed_at=now() where id=$1 and tenant_id=$2`,
+		var status string
+		if err := tx.QueryRow(ctx, `select status from course_enrolments where id=$1 and tenant_id=$2`, enrolmentID, httpx.TenantID(ctx)).Scan(&status); err != nil {
+			return httpx.NotFound("enrolment not found")
+		}
+		if status == "completed" {
+			return httpx.Conflict("course already completed")
+		}
+		tag, err := tx.Exec(ctx, `update course_enrolments set status='completed', completed_at=now() where id=$1 and tenant_id=$2 and status <> 'completed'`,
 			enrolmentID, httpx.TenantID(ctx))
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return httpx.NotFound("enrolment not found")
+			return httpx.Conflict("course already completed")
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "course.complete", "course_enrolment", enrolmentID, nil, nil)
 	})

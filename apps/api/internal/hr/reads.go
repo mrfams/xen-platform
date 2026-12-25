@@ -2,6 +2,7 @@ package hr
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -31,13 +32,23 @@ func (s *Service) rows(ctx context.Context, sql string, args ...any) ([]map[stri
 			}
 			m := make(map[string]any, len(fds))
 			for i, fd := range fds {
-				m[string(fd.Name)] = vals[i]
+				m[string(fd.Name)] = jsonSafeValue(vals[i])
 			}
 			out = append(out, m)
 		}
 		return rows.Err()
 	})
 	return out, err
+}
+
+// jsonSafeValue turns database values that JSON cannot show correctly into
+// plain values. A UUID from pgx arrives as [16]byte and would encode as a
+// list of numbers, so show the normal UUID text instead.
+func jsonSafeValue(v any) any {
+	if b, ok := v.([16]byte); ok {
+		return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	}
+	return v
 }
 
 // ---------- employments ----------
@@ -231,6 +242,9 @@ func (s *Service) ListJobs(ctx context.Context, status string) ([]map[string]any
 }
 
 func (s *Service) ListCandidates(ctx context.Context, jobID, stage string) ([]map[string]any, error) {
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return nil, err
+	}
 	return s.rows(ctx, `
 		select c.id, c.job_id, coalesce(j.title,'') as job_title, c.first_name, c.last_name, c.email,
 		       c.stage, coalesce(c.employee_id::text,'') as employee_id, c.created_at::text,

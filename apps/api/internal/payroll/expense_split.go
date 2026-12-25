@@ -19,6 +19,7 @@ import (
 type ExpenseBucket struct {
 	AccountKey  string `json:"account_key"` // wages_expense etc. (mapping key)
 	Label       string `json:"label"`
+	AccountCode string `json:"account_code,omitempty"`
 	AmountCents int64  `json:"amount_cents"`
 }
 
@@ -60,6 +61,9 @@ func splitGrossByExpense(gross int64, compAmounts []StatutoryAmount) []ExpenseBu
 			continue
 		}
 		k := classifyExpenseBucket(a.Code)
+		if a.AccountCode != "" {
+			k = "acct:" + a.AccountCode
+		}
 		buckets[k] += a.AmountCents
 		coded += a.AmountCents
 	}
@@ -73,6 +77,12 @@ func splitGrossByExpense(gross int64, compAmounts []StatutoryAmount) []ExpenseBu
 		v := buckets[k]
 		if v != 0 {
 			out = append(out, ExpenseBucket{AccountKey: k, Label: k, AmountCents: v})
+		}
+	}
+	for k, v := range buckets {
+		if strings.HasPrefix(k, "acct:") && v != 0 {
+			code := strings.TrimPrefix(k, "acct:")
+			out = append(out, ExpenseBucket{AccountKey: k, Label: code, AccountCode: code, AmountCents: v})
 		}
 	}
 	return out
@@ -132,7 +142,7 @@ func (s *Service) ComponentAmountsByLineForRun(ctx context.Context, runID string
 	out := map[string][]StatutoryAmount{}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select a.pay_run_line_id::text, a.rule_code, a.side, a.amount_cents
+			select a.pay_run_line_id::text, a.rule_code, a.side, a.amount_cents, coalesce(a.account_code,'')
 			from pay_run_line_amounts a
 			join pay_run_lines prl on prl.id=a.pay_run_line_id
 			where a.tenant_id=$1 and prl.pay_run_id=$2 and a.rule_code like 'comp:%'`, tenantID, runID)
@@ -143,7 +153,7 @@ func (s *Service) ComponentAmountsByLineForRun(ctx context.Context, runID string
 		for rows.Next() {
 			var lineID string
 			var a StatutoryAmount
-			if err := rows.Scan(&lineID, &a.Code, &a.Side, &a.AmountCents); err != nil {
+			if err := rows.Scan(&lineID, &a.Code, &a.Side, &a.AmountCents, &a.AccountCode); err != nil {
 				return err
 			}
 			out[lineID] = append(out[lineID], a)

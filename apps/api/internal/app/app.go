@@ -694,7 +694,7 @@ func (s *Service) ListAPIKeys(ctx context.Context) ([]map[string]any, error) {
 	var rows []map[string]any
 	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
 		r, err := tx.Query(ctx, `
-			select id::text, name, scopes, created_at, last_used_at, revoked_at is not null
+			select id::text, name, scopes, created_at::text, coalesce(last_used_at::text,''), revoked_at is not null
 			from api_keys where tenant_id = $1 order by created_at desc`, httpx.TenantID(ctx))
 		if err != nil {
 			return err
@@ -704,7 +704,7 @@ func (s *Service) ListAPIKeys(ctx context.Context) ([]map[string]any, error) {
 			var id, name string
 			var scopes []string
 			var createdAt string
-			var lastUsed *string
+			var lastUsed string
 			var revoked bool
 			if err := r.Scan(&id, &name, &scopes, &createdAt, &lastUsed, &revoked); err != nil {
 				return err
@@ -713,8 +713,8 @@ func (s *Service) ListAPIKeys(ctx context.Context) ([]map[string]any, error) {
 				scopes = []string{}
 			}
 			m := map[string]any{"id": id, "name": name, "scopes": scopes, "created_at": createdAt, "revoked": revoked}
-			if lastUsed != nil {
-				m["last_used_at"] = *lastUsed
+			if lastUsed != "" {
+				m["last_used_at"] = lastUsed
 			}
 			rows = append(rows, m)
 		}

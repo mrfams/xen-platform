@@ -256,8 +256,14 @@ func primaryEmployment(ctx context.Context, tx pgx.Tx, tenantID, employeeID, exp
 }
 
 func (s *Service) CreateContract(ctx context.Context, in ContractInput) (ContractView, error) {
+	if err := noAgent(ctx); err != nil {
+		return ContractView{}, err
+	}
 	if in.EmployeeID == "" {
 		return ContractView{}, httpx.BadRequest("employee_id required")
+	}
+	if in.ContractTypeCode == "" {
+		return ContractView{}, httpx.BadRequest("contract_type_code required")
 	}
 	if in.StartDate == "" {
 		in.StartDate = time.Now().UTC().Format("2006-01-02")
@@ -282,6 +288,11 @@ func (s *Service) CreateContract(ctx context.Context, in ContractInput) (Contrac
 		if err != nil {
 			return err
 		}
+		var permitExpiry string
+		_ = tx.QueryRow(ctx, `select coalesce(work_permit_expiry::text,'') from employees where id=$1 and tenant_id=$2`, in.EmployeeID, httpx.TenantID(ctx)).Scan(&permitExpiry)
+		if permitExpiry != "" && permitExpiry < in.StartDate {
+			return httpx.Conflict("work permit expired before the contract start date")
+		}
 		if in.Reference != "" {
 			var exists bool
 			if err := tx.QueryRow(ctx, `select exists(select 1 from contracts where tenant_id=$1 and reference=$2)`,
@@ -290,6 +301,20 @@ func (s *Service) CreateContract(ctx context.Context, in ContractInput) (Contrac
 			}
 			if exists {
 				return httpx.Conflict("a contract with this reference already exists")
+			}
+		}
+		if status == "active" {
+			var overlaps int
+			if err := tx.QueryRow(ctx, `select count(*) from contracts
+				where tenant_id=$1 and employee_id=$2::uuid and status='active'
+				and coalesce(employment_id::text,'') = $5
+				and start_date <= coalesce(nullif($4,'')::date,'9999-12-31')
+				and coalesce(end_date,'9999-12-31') >= $3::date`,
+				httpx.TenantID(ctx), in.EmployeeID, in.StartDate, in.EndDate, emp).Scan(&overlaps); err != nil {
+				return err
+			}
+			if overlaps > 0 {
+				return httpx.Conflict("contract dates overlap an active contract")
 			}
 		}
 		err = tx.QueryRow(ctx, `
@@ -303,6 +328,12 @@ func (s *Service) CreateContract(ctx context.Context, in ContractInput) (Contrac
 			in.SignedAt, in.DocumentID, string(terms), httpx.UserID(ctx)).Scan(&out.ID)
 		if err != nil {
 			return err
+		}
+		if in.StartDate != "" {
+			var year int
+			var days int
+			_ = tx.QueryRow(ctx, `select extract(year from $1::date)::int, greatest(1, (coalesce(nullif($2,'')::date, $1::date) - $1::date + 1))`, in.StartDate, in.EndDate).Scan(&year, &days)
+			_, _ = tx.Exec(ctx, `insert into leave_balances (tenant_id, employee_id, kind, year, ent_hundredths) values ($1,$2,'pto',$3,$4) on conflict (tenant_id, employee_id, kind, year) do update set ent_hundredths=greatest(leave_balances.ent_hundredths, excluded.ent_hundredths)`, httpx.TenantID(ctx), in.EmployeeID, year, days*8)
 		}
 		out = ContractView{
 			ID: out.ID, EmployeeID: in.EmployeeID, EmploymentID: emp,
@@ -413,10 +444,10 @@ func (s *Service) AmendContract(ctx context.Context, contractID string, in Amend
 func (s *Service) DecideAmendment(ctx context.Context, amendmentID string, approve bool, reason string) error {
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		tid := httpx.TenantID(ctx)
-		var contractID, status string
+		var contractID, status, effectiveFrom string
 		var changes []byte
-		if err := tx.QueryRow(ctx, `select contract_id, status, changes from contract_amendments
-			where tenant_id=$1 and id=$2::uuid`, tid, amendmentID).Scan(&contractID, &status, &changes); err != nil {
+		if err := tx.QueryRow(ctx, `select contract_id, status, coalesce(effective_from::text,''), changes from contract_amendments
+			where tenant_id=$1 and id=$2::uuid`, tid, amendmentID).Scan(&contractID, &status, &effectiveFrom, &changes); err != nil {
 			if err == pgx.ErrNoRows {
 				return httpx.NotFound("amendment not found")
 			}
@@ -440,10 +471,38 @@ func (s *Service) DecideAmendment(ctx context.Context, amendmentID string, appro
 		// Only known fields are applied. Unknown keys are refused, not ignored.
 		for k := range patch {
 			switch k {
-			case "title", "end_date", "notice_days", "contract_type_code", "probation_end_date", "terms":
+			case "title", "end_date", "notice_days", "contract_type_code", "probation_end_date", "terms", "location", "manager_id", "employment_type", "working_hours", "work_pattern":
 			default:
 				return httpx.BadRequest("cannot amend field: " + k)
 			}
+		}
+		// Overlapping amendments on the same contract and effective date must
+		// be resolved before a second one is approved.
+		if approve {
+			var conflict int
+			if err := tx.QueryRow(ctx, `select count(*) from contract_amendments
+				where tenant_id=$1 and contract_id=$2::uuid and id<>$3::uuid
+				  and effective_from=$4::date and status in ('approved','applied')`,
+				tid, contractID, amendmentID, effectiveFrom).Scan(&conflict); err != nil {
+				return err
+			}
+			if conflict > 0 {
+				return httpx.Conflict("overlapping amendment already approved for this contract and effective date")
+			}
+		}
+		if effectiveFrom > "" && effectiveFrom > time.Now().UTC().Format("2006-01-02") {
+			if _, err := tx.Exec(ctx, `update contract_amendments
+				set status='approved', decided_by=nullif($3,'')::uuid, decided_at=now(), reason=$4
+				where tenant_id=$1 and id=$2::uuid`, tid, amendmentID, httpx.UserID(ctx), reason); err != nil {
+				return err
+			}
+			return audit.Write(ctx, tx, tid, "hr.contract.amend.schedule", "contract", contractID, nil, map[string]any{"effective_from": effectiveFrom, "changes": patch})
+		}
+		if v, ok := patch["location"]; ok {
+			_, _ = tx.Exec(ctx, `update employees set location=$4 where tenant_id=$1 and id=(select employee_id from contracts where tenant_id=$1 and id=$2::uuid)`, tid, contractID, v)
+		}
+		if v, ok := patch["manager_id"]; ok {
+			_, _ = tx.Exec(ctx, `update employments set manager_id=nullif($4,'')::uuid where tenant_id=$1 and id=(select employment_id from contracts where tenant_id=$1 and id=$2::uuid)`, tid, contractID, fmt.Sprint(v))
 		}
 		if v, ok := patch["title"]; ok {
 			if _, err := tx.Exec(ctx, `update contracts set title=$3 where tenant_id=$1 and id=$2::uuid`, tid, contractID, fmt.Sprint(v)); err != nil {
@@ -486,6 +545,14 @@ func (s *Service) DecideAmendment(ctx context.Context, amendmentID string, appro
 				return err
 			}
 		}
+		for _, fk := range []string{"employment_type", "working_hours", "work_pattern"} {
+			if v, ok := patch[fk]; ok {
+				b, _ := json.Marshal(map[string]any{fk: v})
+				if _, err := tx.Exec(ctx, `update contracts set terms = coalesce(terms,'{}'::jsonb) || $3::jsonb where tenant_id=$1 and id=$2::uuid`, tid, contractID, string(b)); err != nil {
+					return err
+				}
+			}
+		}
 		if _, err := tx.Exec(ctx, `update contract_amendments
 			set status='applied', decided_by=nullif($3,'')::uuid, decided_at=now(), reason=$4
 			where tenant_id=$1 and id=$2::uuid`, tid, amendmentID, httpx.UserID(ctx), reason); err != nil {
@@ -497,6 +564,9 @@ func (s *Service) DecideAmendment(ctx context.Context, amendmentID string, appro
 
 // RenewContract adds a new contract and marks the old one renewed.
 func (s *Service) RenewContract(ctx context.Context, contractID string, in ContractInput) (ContractView, error) {
+	if err := noAgent(ctx); err != nil {
+		return ContractView{}, err
+	}
 	if in.StartDate == "" {
 		return ContractView{}, httpx.BadRequest("start_date required for a renewal")
 	}
@@ -526,24 +596,38 @@ func (s *Service) RenewContract(ctx context.Context, contractID string, in Contr
 		if in.NoticeDays == 0 {
 			in.NoticeDays = notice
 		}
+		newStatus := "active"
+		gap := false
+		if endDate != "" {
+			if t, err := time.Parse("2006-01-02", endDate); err == nil {
+				if n, err := time.Parse("2006-01-02", in.StartDate); err == nil && n.After(t.AddDate(0, 0, 1)) {
+					gap = true
+				}
+			}
+		}
+		if gap {
+			newStatus = "draft"
+		}
 		err := tx.QueryRow(ctx, `
 			insert into contracts (tenant_id, employee_id, employment_id, contract_type_code, reference, title,
 				start_date, end_date, probation_end_date, notice_days, status, supersedes_id, terms, created_by)
-			values ($1,$2,$3,$4,$5,$6,$7::date,nullif($8,'')::date,nullif($9,'')::date,$10,'active',$11,
+			values ($1,$2,$3,$4,$5,$6,$7::date,nullif($8,'')::date,nullif($9,'')::date,$10,$14,$11,
 			        coalesce($12::jsonb,'{}'::jsonb), nullif($13,'')::uuid)
 			returning id`,
 			tid, employeeID, employmentID, in.ContractTypeCode, in.Reference, in.Title,
 			in.StartDate, in.EndDate, in.ProbationEndDate, in.NoticeDays, contractID,
-			"{}", httpx.UserID(ctx)).Scan(&old.ID)
+			"{}", httpx.UserID(ctx), newStatus).Scan(&old.ID)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update contracts set status='renewed' where tenant_id=$1 and id=$2::uuid`, tid, contractID); err != nil {
-			return err
+		if !gap {
+			if _, err := tx.Exec(ctx, `update contracts set status='renewed' where tenant_id=$1 and id=$2::uuid`, tid, contractID); err != nil {
+				return err
+			}
 		}
 		old = ContractView{ID: old.ID, EmployeeID: employeeID, EmploymentID: employmentID,
 			ContractTypeCode: in.ContractTypeCode, Reference: in.Reference, Title: in.Title,
-			StartDate: in.StartDate, EndDate: in.EndDate, NoticeDays: in.NoticeDays, Status: "active",
+			StartDate: in.StartDate, EndDate: in.EndDate, NoticeDays: in.NoticeDays, Status: newStatus,
 			SupersedesID: contractID}
 		return audit.Write(ctx, tx, tid, "hr.contract.renew", "contract", old.ID, nil,
 			map[string]any{"supersedes": contractID, "start": in.StartDate, "end": in.EndDate})
@@ -558,6 +642,8 @@ func (s *Service) EndContract(ctx context.Context, contractID, endDate, reason s
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		tid := httpx.TenantID(ctx)
+		var employmentID, employeeID string
+		_ = tx.QueryRow(ctx, `select coalesce(employment_id::text,''), coalesce(employee_id::text,'') from contracts where tenant_id=$1 and id=$2::uuid`, tid, contractID).Scan(&employmentID, &employeeID)
 		tag, err := tx.Exec(ctx, `update contracts set status='terminated', end_date=$3::date
 			where tenant_id=$1 and id=$2::uuid and status in ('draft','active')`, tid, contractID, endDate)
 		if err != nil {
@@ -565,6 +651,17 @@ func (s *Service) EndContract(ctx context.Context, contractID, endDate, reason s
 		}
 		if tag.RowsAffected() == 0 {
 			return httpx.Conflict("only a draft or active contract can be ended")
+		}
+		if employmentID != "" {
+			_, _ = tx.Exec(ctx, `update employments set status='ended', effective_to=$2::date where tenant_id=$1 and id=$3::uuid and (effective_to is null or effective_to > $2::date)`, tid, endDate, employmentID)
+			_, _ = tx.Exec(ctx, `update employment_terms set effective_to=$2::date where tenant_id=$1 and employment_id=$3::uuid and (effective_to is null or effective_to > $2::date)`, tid, endDate, employmentID)
+			// If this was the person's primary employment, close primary terms
+			// that are stored without an employment_id as well.
+			var primaryID string
+			_ = tx.QueryRow(ctx, `select coalesce(id::text,'') from employments where tenant_id=$1 and employee_id=$2::uuid order by created_at asc limit 1`, tid, employeeID).Scan(&primaryID)
+			if primaryID == employmentID {
+				_, _ = tx.Exec(ctx, `update employment_terms set effective_to=$2::date where tenant_id=$1 and employee_id=$3::uuid and employment_id is null and (effective_to is null or effective_to > $2::date)`, tid, endDate, employeeID)
+			}
 		}
 		return audit.Write(ctx, tx, tid, "hr.contract.end", "contract", contractID, nil,
 			map[string]any{"end_date": endDate, "reason": reason})
@@ -674,6 +771,7 @@ var changeColumns = map[string]string{
 	"entity":         "legal_entity_id",
 	"fte":            "fte_hundredths",
 	"pay_group":      "pay_group_id",
+	"allowance":      "allowance",
 }
 
 // ProposeChange records a change and the value it replaces. Nothing is
@@ -692,6 +790,11 @@ func (s *Service) ProposeChange(ctx context.Context, in ChangeInput) (ChangeView
 	var out ChangeView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		tid := httpx.TenantID(ctx)
+		var locked bool
+		_ = tx.QueryRow(ctx, `select exists(select 1 from hr_locked_periods where tenant_id=$1 and $2::date between period_start and period_end)`, tid, in.EffectiveFrom).Scan(&locked)
+		if locked {
+			return httpx.Conflict("the effective period is locked and cannot take a backdated change")
+		}
 		emp, err := primaryEmployment(ctx, tx, tid, in.EmployeeID, in.EmploymentID)
 		if err != nil {
 			return err
@@ -753,9 +856,9 @@ func (s *Service) ListChanges(ctx context.Context, employeeID, status string) ([
 func (s *Service) DecideChange(ctx context.Context, changeID string, approve bool, reason string) error {
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		tid := httpx.TenantID(ctx)
-		var status, employeeID string
-		if err := tx.QueryRow(ctx, `select status, employee_id from hr_change_requests
-			where tenant_id=$1 and id=$2::uuid`, tid, changeID).Scan(&status, &employeeID); err != nil {
+		var status, employeeID, kind, effFrom string
+		if err := tx.QueryRow(ctx, `select status, employee_id, kind, effective_from::text from hr_change_requests
+			where tenant_id=$1 and id=$2::uuid`, tid, changeID).Scan(&status, &employeeID, &kind, &effFrom); err != nil {
 			if err == pgx.ErrNoRows {
 				return httpx.NotFound("change not found")
 			}
@@ -763,6 +866,13 @@ func (s *Service) DecideChange(ctx context.Context, changeID string, approve boo
 		}
 		if status != "pending" {
 			return httpx.Conflict("this change is already decided")
+		}
+		if approve {
+			var conflict int
+			_ = tx.QueryRow(ctx, `select count(*) from hr_change_requests where tenant_id=$1 and employee_id=$2 and kind=$3 and effective_from=$4::date and id<>$5::uuid and status in ('approved','applied')`, tid, employeeID, kind, effFrom, changeID).Scan(&conflict)
+			if conflict > 0 {
+				return httpx.Conflict("conflicting change is already approved for this employee and date")
+			}
 		}
 		next := "rejected"
 		if approve {
@@ -846,6 +956,12 @@ func (s *Service) ApplyDueChanges(ctx context.Context, asOf string) (int, error)
 			q := fmt.Sprintf(`update employments set %s=$3 where tenant_id=$1 and id=$2::uuid`, col)
 			if _, err := tx.Exec(ctx, q, tid, d.employmentID, val); err != nil {
 				return err
+			}
+			switch col {
+			case "department_id", "manager_id", "position_id", "cost_center_id", "legal_entity_id", "pay_group_id", "job_title", "location":
+				if _, err := tx.Exec(ctx, fmt.Sprintf(`update employees set %s=$3 where tenant_id=$1 and id=$2::uuid`, col), tid, d.employeeID, val); err != nil {
+					return err
+				}
 			}
 			if _, err := tx.Exec(ctx, `update hr_change_requests set status='applied', applied_at=now()
 				where tenant_id=$1 and id=$2::uuid`, tid, d.id); err != nil {

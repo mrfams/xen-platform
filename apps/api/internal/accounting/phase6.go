@@ -152,6 +152,7 @@ type ImportResult struct {
 	OKRows    int    `json:"ok_rows"`
 	ErrorRows int    `json:"error_rows"`
 	Errors    []map[string]any `json:"errors,omitempty"`
+	Succeeded []map[string]any `json:"succeeded"`
 }
 
 // ImportCSV imports small CSV text. Rows that fail still let the batch
@@ -202,9 +203,10 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 			res.TotalRows++
 			raw, _ := json.Marshal(row)
 			msg := ""
+			succeededID := ""
 			switch kind {
 			case "employees":
-				msg = importEmployeeRow(ctx, tx, tid, get(row, "first_name"), get(row, "last_name"),
+				msg, succeededID = importEmployeeRow(ctx, tx, tid, get(row, "first_name"), get(row, "last_name"),
 					get(row, "email"), get(row, "phone"), get(row, "job_title"), get(row, "start_date"),
 					get(row, "employee_number"), get(row, "pay_frequency"), get(row, "amount_cents"), get(row, "kind"))
 			case "accounts":
@@ -225,6 +227,7 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 				continue
 			}
 			res.OKRows++
+			res.Succeeded = append(res.Succeeded, map[string]any{"row": rowNo, "id": succeededID})
 		}
 		_, _ = tx.Exec(ctx, `
 			update import_batches set total_rows=$2, ok_rows=$3, error_rows=$4 where id=$1`,
@@ -243,22 +246,36 @@ func parseAmt(s string) int64 {
 	return v
 }
 
-func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, phone, job, start, empNo, freq, amountStr, termKind string) string {
+func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, phone, job, start, empNo, freq, amountStr, termKind string) (string, string) {
 	if first == "" || last == "" {
-		return "first_name and last_name required"
+		return "first_name and last_name required", ""
 	}
 	if start == "" {
 		start = time.Now().UTC().Format("2006-01-02")
 	}
 	if _, err := time.Parse("2006-01-02", start); err != nil {
-		return "start_date must be a valid YYYY-MM-DD date"
+		return "start_date must be a valid YYYY-MM-DD date", ""
 	}
 	if freq != "" && freq != "weekly" && freq != "biweekly" && freq != "semimonthly" && freq != "monthly" {
-		return "pay_frequency must be weekly, biweekly, semimonthly or monthly"
+		return "pay_frequency must be weekly, biweekly, semimonthly or monthly", ""
 	}
 	if amountStr != "" {
 		if amt, perr := strconv.ParseInt(amountStr, 10, 64); perr != nil || amt < 0 {
-			return "amount_cents must be a non-negative integer"
+			return "amount_cents must be a non-negative integer", ""
+		}
+	}
+	if email != "" {
+		var dup bool
+		_ = tx.QueryRow(ctx, `select exists(select 1 from employees where tenant_id=$1 and lower(email)=lower($2))`, tid, email).Scan(&dup)
+		if dup {
+			return "duplicate employee email", ""
+		}
+	}
+	if empNo != "" {
+		var dup bool
+		_ = tx.QueryRow(ctx, `select exists(select 1 from employees where tenant_id=$1 and employee_number=$2)`, tid, empNo).Scan(&dup)
+		if dup {
+			return "duplicate employee_number", ""
 		}
 	}
 	var empID string
@@ -267,7 +284,7 @@ func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, 
 		values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),'active',$8)
 		returning id`, tid, first, last, email, phone, job, empNo, start).Scan(&empID)
 	if qerr != nil {
-		return "employee insert failed: " + qerr.Error()
+		return "employee insert failed: " + qerr.Error(), ""
 	}
 	if amountStr != "" {
 		amt := parseAmt(amountStr)
@@ -284,10 +301,10 @@ func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, 
 		if _, ierr := tx.Exec(ctx, `
 			insert into employment_terms (tenant_id, employee_id, kind, amount_cents, pay_frequency, effective_from, fte)
 			values ($1,$2,$3,$4,$5,$6,1)`, tid, empID, termKind, amt, freq, start); ierr != nil {
-			return "term insert failed: " + ierr.Error()
+			return "term insert failed: " + ierr.Error(), ""
 		}
 	}
-	return ""
+	return "", empID
 }
 
 func importAccountRow(ctx context.Context, tx pgx.Tx, tid, code, name, typ, normal string) string {

@@ -59,7 +59,7 @@ func DefaultLibrary() []LibraryDefinition {
 		{"gratuity", "Gratuity", "earning"},
 		{"tips_service_charges", "Tips and Service Charges", "earning"},
 		{"benefits_in_kind", "Benefits in Kind", "earning"},
-		{"reimbursements", "Reimbursements", "earning"},
+		{"reimbursements", "Reimbursements", "reimbursement"},
 		{"other_earning", "Other Earning", "earning"},
 		{"income_tax", "Income Tax", "deduction"},
 		{"employee_social_security", "Employee Social Security", "deduction"},
@@ -376,8 +376,8 @@ func (s *Service) CreateEmployment(ctx context.Context, in EmploymentInput) (Emp
 	var out EmploymentView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
-			insert into employments (tenant_id, employee_id, code, kind, label, effective_from, effective_to)
-			values ($1,$2,$3,$4,$5,$6::date,nullif($7,'')::date)
+			insert into employments (tenant_id, employee_id, code, kind, label, effective_from, effective_to, status)
+			values ($1,$2,$3,$4,$5,$6::date,nullif($7,'')::date,'active')
 			returning id::text, employee_id::text, code, kind, label, effective_from::text, status`,
 			httpx.TenantID(ctx), in.EmployeeID, in.Code, kind, in.Label, in.EffectiveFrom, in.EffectiveTo).Scan(
 			&out.ID, &out.EmployeeID, &out.Code, &out.Kind, &out.Label, &out.EffectiveFrom, &out.Status); err != nil {
@@ -433,17 +433,33 @@ func (s *Service) SetOverride(ctx context.Context, in OverrideInput) error {
 	if in.EmployeeID == "" || in.ComponentCode == "" {
 		return httpx.BadRequest("employee_id and component_code required")
 	}
+	if in.AmountCents < 0 {
+		return httpx.BadRequest("override amount cannot be negative")
+	}
 	if in.EffectiveFrom == "" {
 		in.EffectiveFrom = time.Now().UTC().Format("2006-01-02")
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var defCount int
+		if err := tx.QueryRow(ctx, `select count(*) from component_definitions where tenant_id=$1 and code=$2`, httpx.TenantID(ctx), in.ComponentCode).Scan(&defCount); err != nil {
+			return err
+		}
+		if defCount == 0 {
+			return httpx.BadRequest("unknown component: " + in.ComponentCode)
+		}
 		var uid any
 		if u := httpx.UserID(ctx); u != "" {
 			uid = u
 		}
 		if _, err := tx.Exec(ctx, `
+			delete from component_overrides
+			where tenant_id=$1 and employee_id=$2 and component_code=$3 and effective_from=$4::date`,
+			httpx.TenantID(ctx), in.EmployeeID, in.ComponentCode, in.EffectiveFrom); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
 			insert into component_overrides (tenant_id, employee_id, employment_id, component_code, amount_cents, note, effective_from, effective_to, created_by)
-			values ($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7::date,nullif($8,'')::date,$9)`,
+			values ($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7::date,nullif($8::text,'')::date,$9)`,
 			httpx.TenantID(ctx), in.EmployeeID, in.EmploymentID, in.ComponentCode, in.AmountCents, in.Note,
 			in.EffectiveFrom, in.EffectiveTo, uid); err != nil {
 			return err

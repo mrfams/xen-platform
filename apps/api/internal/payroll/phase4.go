@@ -357,6 +357,13 @@ func (s *Service) CreateLoan(ctx context.Context, in LoanInputData) (string, err
 	tenantID := httpx.TenantID(ctx)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var dup int
+		if err := tx.QueryRow(ctx, `select count(*) from employee_loans where tenant_id=$1 and employee_id=$2 and code=$3 and status='active'`, tenantID, in.EmployeeID, code).Scan(&dup); err != nil {
+			return err
+		}
+		if dup > 0 {
+			return httpx.Conflict("loan code already exists for this employee")
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into employee_loans (tenant_id, employee_id, code, principal_cents, per_period_cents, fixed_cents, pct_bps, effective_from, status)
 			values ($1,$2,$3,$4,$5,$6,$7,$8::date,$9) returning id`,

@@ -137,6 +137,16 @@ func (s *Service) clockIn(ctx context.Context, employeeID, at, note, clientRef s
 				}
 			}
 		}
+		if clientRef == "" {
+			var dup bool
+			if derr := tx.QueryRow(ctx, `select exists(select 1 from clock_punches where tenant_id=$1 and employee_id=$2 and punch_in=$3::timestamptz)`, httpx.TenantID(ctx), employeeID, when.Format(time.RFC3339)).Scan(&dup); derr == nil && dup {
+				return httpx.Conflict("duplicate punch at the same time")
+			}
+			var openSameDay bool
+			if derr := tx.QueryRow(ctx, `select exists(select 1 from clock_punches where tenant_id=$1 and employee_id=$2 and punch_out is null and punch_in::date=$3::date)`, httpx.TenantID(ctx), employeeID, when.Format("2006-01-02")).Scan(&openSameDay); derr == nil && openSameDay {
+				return httpx.Conflict("an open clock-in already exists for this day. Clock out first.")
+			}
+		}
 		var inserted bool
 		qerr := tx.QueryRow(ctx, `
 			insert into clock_punches (tenant_id, employee_id, punch_in, late_minutes, note, client_ref)
@@ -331,6 +341,12 @@ type RotationResult struct {
 // PublishRotation writes shifts for one employee from a template,
 // repeating every repeat_days from start_date through end_date.
 func (s *Service) PublishRotation(ctx context.Context, employeeID, templateCode, startDate, endDate string, repeatDays int64) (RotationResult, error) {
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return RotationResult{}, err
+	}
+	if err := noAgent(ctx); err != nil {
+		return RotationResult{}, err
+	}
 	if repeatDays <= 0 {
 		repeatDays = 7
 	}
@@ -379,15 +395,83 @@ func (s *Service) PublishRotation(ctx context.Context, employeeID, templateCode,
 	return res, err
 }
 
+// CloseLeaveYear closes one leave year. It computes the unused balance,
+// limits it by the leave type carryover cap, and writes the next year.
+func (s *Service) CloseLeaveYear(ctx context.Context, year int) error {
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return err
+	}
+	if err := noAgent(ctx); err != nil {
+		return err
+	}
+	if year < 2000 || year > 2100 {
+		return httpx.BadRequest("year must be between 2000 and 2100")
+	}
+	tid := httpx.TenantID(ctx)
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `select employee_id::text, kind, ent_hundredths, carryover_hundredths
+			from leave_balances where tenant_id=$1 and year=$2`, tid, year)
+		if err != nil {
+			return err
+		}
+		type bal struct {
+			emp, kind string
+			ent, carry int64
+		}
+		var list []bal
+		for rows.Next() {
+			var b bal
+			if err := rows.Scan(&b.emp, &b.kind, &b.ent, &b.carry); err != nil {
+				rows.Close()
+				return err
+			}
+			list = append(list, b)
+		}
+		rows.Close()
+		for _, b := range list {
+			var adj int64
+			_ = tx.QueryRow(ctx, `select coalesce(sum(delta_hundredths),0) from leave_adjustments
+				where tenant_id=$1 and employee_id=$2 and kind=$3 and year=$4`, tid, b.emp, b.kind, year).Scan(&adj)
+			used, _ := leaveUsedInYear(ctx, tx, tid, b.emp, b.kind, year)
+			remaining := b.ent + b.carry + adj - used
+			if remaining < 0 {
+				remaining = 0
+			}
+			var capH, defaultEnt int64
+			_ = tx.QueryRow(ctx, `select coalesce(carryover_cap_hundredths,0), coalesce(default_ent_hundredths,0)
+				from leave_types where tenant_id=$1 and code=$2`, tid, b.kind).Scan(&capH, &defaultEnt)
+			carried := remaining
+			if capH >= 0 && carried > capH {
+				carried = capH
+			}
+			if _, err := tx.Exec(ctx, `insert into leave_balances (tenant_id, employee_id, kind, year, ent_hundredths, carryover_hundredths)
+				values ($1,$2,$3,$4,$5,$6)
+				on conflict (tenant_id, employee_id, kind, year) do update set
+				  ent_hundredths=excluded.ent_hundredths, carryover_hundredths=excluded.carryover_hundredths`,
+				tid, b.emp, b.kind, year+1, defaultEnt, carried); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `insert into leave_year_close
+				(tenant_id, employee_id, kind, from_year, to_year, remaining_hundredths, carried_hundredths, closed_by)
+				values ($1,$2,$3,$4,$5,$6,$7,nullif($8,'')::uuid)`,
+				tid, b.emp, b.kind, year, year+1, remaining, carried, httpx.UserID(ctx)); err != nil {
+				return err
+			}
+		}
+		return audit.Write(ctx, tx, tid, "leave.year.close", "leave_year", fmt.Sprint(year), nil,
+			map[string]any{"year": year, "rows": len(list)})
+	})
+}
+
 // HolidaysForEntity returns holidays for the country of one legal
 // entity (data), so a Gambia entity gets Gambian days and a US entity
 // gets US days in the same tenant.
 func (s *Service) HolidaysForEntity(ctx context.Context, entityID string, year int) ([]HolidayView, string, error) {
-	var country string
+	var country, region string
 	out := []HolidayView{}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		qerr := tx.QueryRow(ctx, `select coalesce(country,'') from legal_entities where id=$1 and tenant_id=$2`,
-			entityID, httpx.TenantID(ctx)).Scan(&country)
+		qerr := tx.QueryRow(ctx, `select coalesce(country,''), coalesce(region,'') from legal_entities where id=$1 and tenant_id=$2`,
+			entityID, httpx.TenantID(ctx)).Scan(&country, &region)
 		if qerr != nil {
 			return httpx.NotFound("entity not found")
 		}
@@ -398,8 +482,9 @@ func (s *Service) HolidaysForEntity(ctx context.Context, entityID string, year i
 			select id, country, region, name, holiday_date::text, recurring
 			from public_holidays
 			where tenant_id=$1 and upper(country)=upper($2)
+			  and (lower(trim(coalesce(region,'')))='' or upper(trim(region))=upper(trim($4)))
 			  and (extract(year from holiday_date)=$3 or recurring)
-			order by holiday_date, name limit 500`, httpx.TenantID(ctx), country, year)
+			order by holiday_date, name limit 500`, httpx.TenantID(ctx), country, year, region)
 		if rerr != nil {
 			return rerr
 		}

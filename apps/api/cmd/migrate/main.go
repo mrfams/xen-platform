@@ -8,6 +8,7 @@ import (
 	"flow/api/internal/config"
 	"flow/api/internal/db"
 	"flow/api/internal/migrations"
+	"flow/api/internal/pack"
 )
 
 func main() {
@@ -34,6 +35,22 @@ func main() {
 
 	if err := store.Migrate(ctx, migrations.FS, migrations.Dir); err != nil {
 		logger.Error("migrate", "error", err)
+		os.Exit(1)
+	}
+
+	// Seed/refresh the platform pack catalog from the embedded pack files.
+	tx, err := store.Pool.Begin(ctx)
+	if err != nil {
+		logger.Error("pack catalog begin", "error", err)
+		os.Exit(1)
+	}
+	if _, err := pack.SyncCatalog(ctx, tx); err != nil {
+		_ = tx.Rollback(ctx)
+		logger.Error("pack catalog sync", "error", err)
+		os.Exit(1)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		logger.Error("pack catalog commit", "error", err)
 		os.Exit(1)
 	}
 

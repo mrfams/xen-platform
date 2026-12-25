@@ -1366,6 +1366,11 @@ func (s *Server) pay(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/pay-runs/{id}/calculate", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Payroll.Calculate(r.Context(), r.PathValue("id"))
 		if err != nil {
+			// Missing statutory setup is a user-fixable state, not a server error.
+			if strings.Contains(err.Error(), "no statutory tax rules installed") {
+				httpx.WriteError(w, httpx.Unprocessable(err.Error()))
+				return
+			}
 			httpx.WriteError(w, err)
 			return
 		}
@@ -1577,6 +1582,9 @@ func (s *Server) pay(mux *http.ServeMux) {
 						continue
 					}
 					acc := mapping[bk]
+					if acc == "" && strings.HasPrefix(bk, "acct:") {
+						acc = strings.TrimPrefix(bk, "acct:")
+					}
 					if acc == "" {
 						acc = mapping["wages_expense"]
 					}
@@ -1608,21 +1616,36 @@ func (s *Server) pay(mux *http.ServeMux) {
 				byAccount := map[string]int64{}
 				orderAcc := []string{}
 				for _, a := range amounts {
-					if a.AmountCents == 0 {
+					if a.AmountCents == 0 || strings.HasPrefix(a.Code, "comp:") {
 						continue
 					}
-					acc := a.AccountCode
-					if acc == "" {
-						acc = mapping["payroll_tax_payable"]
+					addCred := func(account string, amt int64) {
+						if account == "" {
+							account = mapping["payroll_tax_payable"]
+						}
+						if _, ok := byAccount[account]; !ok {
+							orderAcc = append(orderAcc, account)
+						}
+						byAccount[account] += amt
 					}
-					if _, ok := byAccount[acc]; !ok {
-						orderAcc = append(orderAcc, acc)
+					liability := mapping["payroll_tax_payable"]
+					if liability == "" {
+						liability = "2100"
 					}
-					amt := a.AmountCents
-					if a.Side == "both" {
-						amt = a.AmountCents * 2
+					switch a.Side {
+					case "employer":
+						addCred(liability, a.AmountCents)
+					case "both":
+						acc := a.AccountCode
+						if acc != "" && strings.HasPrefix(acc, "2") {
+							addCred(acc, a.AmountCents)
+						} else {
+							addCred(liability, a.AmountCents)
+						}
+						addCred(liability, a.AmountCents)
+					default:
+						addCred(a.AccountCode, a.AmountCents)
 					}
-					byAccount[acc] += amt
 				}
 				sort.Strings(orderAcc)
 				for _, acc := range orderAcc {
@@ -1693,6 +1716,15 @@ func (s *Server) pay(mux *http.ServeMux) {
 		}
 		if run.JournalID == "" {
 			httpx.WriteError(w, httpx.Conflict("posted run has no journal to reverse"))
+			return
+		}
+		locked, lerr := s.Acct.PeriodLocked(r.Context(), run.PeriodEnd)
+		if lerr != nil {
+			httpx.WriteError(w, lerr)
+			return
+		}
+		if locked {
+			httpx.WriteError(w, httpx.Conflict("accounting period is locked; correction is not allowed"))
 			return
 		}
 		revID, err := s.Acct.ReverseJournal(r.Context(), run.JournalID)
@@ -1868,6 +1900,9 @@ func (s *Server) pay(mux *http.ServeMux) {
 						continue
 					}
 					acc := mapping[bk]
+					if acc == "" && strings.HasPrefix(bk, "acct:") {
+						acc = strings.TrimPrefix(bk, "acct:")
+					}
 					if acc == "" {
 						acc = mapping["wages_expense"]
 					}
@@ -1899,21 +1934,36 @@ func (s *Server) pay(mux *http.ServeMux) {
 				byAccount := map[string]int64{}
 				orderAcc := []string{}
 				for _, a := range amounts {
-					if a.AmountCents == 0 {
+					if a.AmountCents == 0 || strings.HasPrefix(a.Code, "comp:") {
 						continue
 					}
-					acc := a.AccountCode
-					if acc == "" {
-						acc = mapping["payroll_tax_payable"]
+					addCred := func(account string, amt int64) {
+						if account == "" {
+							account = mapping["payroll_tax_payable"]
+						}
+						if _, ok := byAccount[account]; !ok {
+							orderAcc = append(orderAcc, account)
+						}
+						byAccount[account] += amt
 					}
-					if _, ok := byAccount[acc]; !ok {
-						orderAcc = append(orderAcc, acc)
+					liability := mapping["payroll_tax_payable"]
+					if liability == "" {
+						liability = "2100"
 					}
-					amt := a.AmountCents
-					if a.Side == "both" {
-						amt = a.AmountCents * 2
+					switch a.Side {
+					case "employer":
+						addCred(liability, a.AmountCents)
+					case "both":
+						acc := a.AccountCode
+						if acc != "" && strings.HasPrefix(acc, "2") {
+							addCred(acc, a.AmountCents)
+						} else {
+							addCred(liability, a.AmountCents)
+						}
+						addCred(liability, a.AmountCents)
+					default:
+						addCred(a.AccountCode, a.AmountCents)
 					}
-					byAccount[acc] += amt
 				}
 				sort.Strings(orderAcc)
 				for _, acc := range orderAcc {

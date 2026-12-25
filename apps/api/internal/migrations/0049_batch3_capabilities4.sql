@@ -1,0 +1,11 @@
+alter table employees add column if not exists payroll_eligible boolean not null default true;
+alter table pay_groups add column if not exists payroll_eligible boolean not null default true;
+alter table employees add column if not exists payroll_eligibility text not null default '';
+alter table employees add column if not exists benefits_eligible boolean not null default true;
+alter table contracts add column if not exists version int not null default 1;
+alter table contracts add column if not exists approved_by uuid;
+alter table contracts add column if not exists approved_at timestamptz;
+alter table contracts add column if not exists template_id uuid;
+alter table employees add column if not exists work_authorized boolean not null default true;
+alter table employees add column if not exists authorization_verified boolean not null default false;
+alter table employees add column if not exists verification_status text not null default '';

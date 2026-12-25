@@ -3,11 +3,37 @@ package db
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// queryObserver receives every SQL statement sent through a Store pool.
+// Tests and the launch audit set it to record which tables they touch.
+var queryObserver atomic.Value // func(string)
+
+// SetQueryObserver registers a callback for every SQL statement. Pass nil to
+// stop observing.
+func SetQueryObserver(fn func(string)) {
+	if fn == nil {
+		queryObserver.Store(func(string) {})
+		return
+	}
+	queryObserver.Store(fn)
+}
+
+type queryTracer struct{}
+
+func (queryTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if fn, ok := queryObserver.Load().(func(string)); ok && fn != nil {
+		fn(data.SQL)
+	}
+	return ctx
+}
+
+func (queryTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 // Store wraps the Postgres pool. It is the only writer of business data.
 type Store struct {
@@ -23,6 +49,7 @@ func New(ctx context.Context, url string) (*Store, error) {
 	cfg.MaxConns = 10
 	cfg.MaxConnLifetime = time.Hour
 	cfg.MaxConnIdleTime = 15 * time.Minute
+	cfg.ConnConfig.Tracer = queryTracer{}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

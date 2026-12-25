@@ -61,7 +61,9 @@ func payslipBodyText(run RunView, l LineView, breakdown map[string]any) string {
 		}
 		if sl, ok := breakdown["statutory_lines"].([]any); ok && len(sl) > 0 {
 			if first, ok := sl[0].(map[string]any); ok {
-				if pk, ok := first["pack_key"].(string); ok && pk != "" {
+				if pv, ok := first["pack_version"].(string); ok && pv != "" {
+					fmt.Fprintf(&b, "Tax rules version: %s\n", pv)
+				} else if pk, ok := first["pack_key"].(string); ok && pk != "" {
 					fmt.Fprintf(&b, "Tax rules version: %s\n", pk)
 				}
 			}

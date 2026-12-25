@@ -1140,6 +1140,36 @@ func (s *Service) RunHRMonitors(ctx context.Context) (MonitorResult, error) {
 			if err := raise(tx, "hr.contract_expiring", msg, h.id); err != nil {
 				return err
 			}
+			_, _ = tx.Exec(ctx, `insert into offboarding_cases (tenant_id, employee_id, last_working_day, reason, status, note)
+				select $1, c.employee_id, $2::date, 'end_of_contract', 'planned', 'Contract expiry'
+				from contracts c where c.id=$3 and not exists (
+				  select 1 from offboarding_cases o where o.tenant_id=$1 and o.employee_id=c.employee_id and o.status in ('planned','in_progress'))`, tid, h.end, h.id)
+		}
+		// Expire contracts that are past their end date and open an offboarding case.
+		expRows, eerr := tx.Query(ctx, `update contracts set status='expired' where tenant_id=$1 and status='active'
+			and end_date is not null and end_date < current_date returning employee_id::text, end_date::text`, tid)
+		if eerr != nil {
+			return eerr
+		}
+		type expired struct{ emp, end string }
+		var exps []expired
+		for expRows.Next() {
+			var ex expired
+			if err := expRows.Scan(&ex.emp, &ex.end); err != nil {
+				expRows.Close()
+				return err
+			}
+			exps = append(exps, ex)
+		}
+		expRows.Close()
+		for _, ex := range exps {
+			_, err := tx.Exec(ctx, `insert into offboarding_cases (tenant_id, employee_id, last_working_day, reason, status, note)
+				select $1,$2,$3::date,'contract_expiry','planned','Contract expired'
+				where not exists (select 1 from offboarding_cases where tenant_id=$1 and employee_id=$2 and status in ('planned','in_progress'))`,
+				tid, ex.emp, ex.end)
+			if err != nil {
+				return err
+			}
 		}
 		// Skills, qualifications and licences expiring within 30 days.
 		srows, err := tx.Query(ctx, `
@@ -1227,6 +1257,53 @@ func (s *Service) RunHRMonitors(ctx context.Context) (MonitorResult, error) {
 			msg := fmt.Sprintf("Policy \"%s\" is due for review on %s.", h.name, h.end)
 			if err := raise(tx, "hr.policy_review", msg, h.id); err != nil {
 				return err
+			}
+		}
+		// Employee documents expiring or expired within 30 days.
+		drows, derr := tx.Query(ctx, `
+			select d.id::text, coalesce(e.first_name||' '||e.last_name,'employee'), d.title, coalesce(d.expiry_date::text,'')
+			from employee_documents d join employees e on e.id=d.employee_id and e.tenant_id=d.tenant_id
+			where d.tenant_id=$1 and d.expiry_date is not null
+			  and d.expiry_date <= current_date + interval '30 days'
+			order by d.expiry_date limit 200`, tid)
+		if derr == nil {
+			var dh []hit
+			for drows.Next() {
+				var id, name, title, exp string
+				if err := drows.Scan(&id, &name, &title, &exp); err != nil {
+					break
+				}
+				dh = append(dh, hit{id: id, name: title + " for " + name, end: exp})
+			}
+			drows.Close()
+			for _, h := range dh {
+				msg := fmt.Sprintf("Document %s expires on %s.", h.name, h.end)
+				if err := raise(tx, "hr.document_expiring", msg, h.id); err != nil {
+					return err
+				}
+			}
+		}
+		// Work permits expiring or expired (stored on the employee record).
+		wrows, err := tx.Query(ctx, `
+			select e.id::text, e.first_name||' '||e.last_name, e.work_permit_expiry::text
+			from employees e where e.tenant_id=$1 and e.work_permit_expiry is not null
+			  and e.work_permit_expiry <= current_date + interval '30 days'
+			order by e.work_permit_expiry limit 200`, tid)
+		if err == nil {
+			var whits []hit
+			for wrows.Next() {
+				var h hit
+				if err := wrows.Scan(&h.id, &h.name, &h.end); err != nil {
+					break
+				}
+				whits = append(whits, h)
+			}
+			wrows.Close()
+			for _, h := range whits {
+				msg := fmt.Sprintf("Work permit for %s is expired or expires on %s. Check permit validity.", h.name, h.end)
+				if err := raise(tx, "hr.permit_expiring", msg, h.id); err != nil {
+					return err
+				}
 			}
 		}
 		return audit.Write(ctx, tx, tid, "hr.monitor.run", "ops_alert", "", nil,

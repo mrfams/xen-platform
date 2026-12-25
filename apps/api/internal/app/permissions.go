@@ -149,6 +149,43 @@ func seedOrganizationTx(ctx context.Context, tx pgx.Tx, tenantID, orgName, count
 		on conflict (tenant_id, code) do nothing`, tenantID, orgName, strings.ToUpper(country), strings.ToUpper(currency), timezone); err != nil {
 		return err
 	}
+	// Every organization starts with the standard chart of accounts, so a
+	// company without a country pack can still post payroll and journals.
+	// Installing a pack later keeps these rows (same codes, on conflict do nothing).
+	defaultAccounts := [][4]string{
+		{"1010", "Checking", "asset", "debit"},
+		{"1100", "Accounts Receivable", "asset", "debit"},
+		{"1150", "Intercompany Interest Receivable", "asset", "debit"},
+		{"1200", "Intercompany Receivable", "asset", "debit"},
+		{"1300", "Inventory", "asset", "debit"},
+		{"1510", "Fixed Assets", "asset", "debit"},
+		{"1520", "Accumulated Depreciation", "asset", "credit"},
+		{"2010", "Accounts Payable", "liability", "credit"},
+		{"2090", "Deferred Revenue", "liability", "credit"},
+		{"2100", "Payroll Tax Payable", "liability", "credit"},
+		{"2105", "VAT Payable", "liability", "credit"},
+		{"2110", "Wages Payable", "liability", "credit"},
+		{"3010", "Owner Capital", "equity", "credit"},
+		{"4010", "Revenue", "income", "credit"},
+		{"4020", "Interest Income", "income", "credit"},
+		{"4070", "Gain on Disposal", "income", "credit"},
+		{"4090", "FX Gain", "income", "credit"},
+		{"5010", "Wages Expense", "expense", "debit"},
+		{"5020", "Payroll Tax Expense", "expense", "debit"},
+		{"5030", "Office Expense", "expense", "debit"},
+		{"5040", "Depreciation Expense", "expense", "debit"},
+		{"5045", "Cost of Goods Sold", "expense", "debit"},
+		{"5048", "Loss on Disposal", "expense", "debit"},
+		{"5050", "FX Loss", "expense", "debit"},
+	}
+	for _, a := range defaultAccounts {
+		if _, err := tx.Exec(ctx, `
+			insert into accounts (tenant_id, code, name, type, normal) values ($1,$2,$3,$4,$5)
+			on conflict (tenant_id, code) do nothing`,
+			tenantID, a[0], a[1], a[2], a[3]); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

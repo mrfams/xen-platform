@@ -24,6 +24,7 @@ type EntityInput struct {
 	Address                string `json:"address"`
 	Timezone               string `json:"timezone"`
 	Country                string `json:"country"`
+	Region                 string `json:"region,omitempty"`
 	Currency               string `json:"currency"`
 	FiscalYearStartMonth   int    `json:"fiscal_year_start_month"`
 	ParentID               string `json:"parent_id"`
@@ -41,6 +42,7 @@ type EntityView struct {
 	Address                string `json:"address"`
 	Timezone               string `json:"timezone"`
 	Country                string `json:"country"`
+	Region                 string `json:"region,omitempty"`
 	Currency               string `json:"currency"`
 	FiscalYearStartMonth   int    `json:"fiscal_year_start_month"`
 	ParentID               string `json:"parent_id,omitempty"`
@@ -69,6 +71,7 @@ func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView,
 		return EntityView{}, httpx.BadRequest("fiscal year start month must be between 1 and 12")
 	}
 	in.Country = strings.ToUpper(strings.TrimSpace(in.Country))
+	in.Region = strings.TrimSpace(in.Region)
 	in.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
 	if in.Country == "" || in.Currency == "" || in.Timezone == "" {
 		var tCountry, tCurrency, tTZ string
@@ -92,22 +95,22 @@ func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView,
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
 			insert into legal_entities (tenant_id, code, name, legal_name, registration_number, tax_id, address, timezone,
-			  country, currency, fiscal_year_start_month, parent_id, elimination_account_code, bank_details)
-			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,nullif($12,'')::uuid,$13,$14)
+			  country, region, currency, fiscal_year_start_month, parent_id, elimination_account_code, bank_details)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,nullif($13,'')::uuid,$14,$15)
 			on conflict (tenant_id, code) do update set name=excluded.name, legal_name=excluded.legal_name,
 			  registration_number=excluded.registration_number, tax_id=excluded.tax_id, address=excluded.address,
-			  timezone=excluded.timezone, country=excluded.country, currency=excluded.currency,
+			  timezone=excluded.timezone, country=excluded.country, region=excluded.region, currency=excluded.currency,
 			  fiscal_year_start_month=excluded.fiscal_year_start_month, parent_id=excluded.parent_id,
 			  elimination_account_code=excluded.elimination_account_code, bank_details=excluded.bank_details
 			returning id`, httpx.TenantID(ctx), in.Code, in.Name, in.LegalName, in.RegistrationNumber,
-			in.TaxID, in.Address, in.Timezone, in.Country, in.Currency, in.FiscalYearStartMonth,
+			in.TaxID, in.Address, in.Timezone, in.Country, in.Region, in.Currency, in.FiscalYearStartMonth,
 			in.ParentID, in.EliminationAccountCode, in.BankDetails).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
 		out = EntityView{ID: out.ID, Code: in.Code, Name: in.Name, LegalName: in.LegalName,
 			RegistrationNumber: in.RegistrationNumber, TaxID: in.TaxID, Address: in.Address,
-			Timezone: in.Timezone, Country: in.Country, Currency: in.Currency,
+			Timezone: in.Timezone, Country: in.Country, Region: in.Region, Currency: in.Currency,
 			FiscalYearStartMonth: in.FiscalYearStartMonth, ParentID: in.ParentID,
 			EliminationAccountCode: in.EliminationAccountCode, BankDetails: in.BankDetails, Active: true}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "entity.create", "legal_entity", out.ID, nil,
@@ -146,6 +149,19 @@ func (s *Service) UpdateEntity(ctx context.Context, id string, in EntityInput) (
 	}
 	var out EntityView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.ParentID != "" {
+			cur := in.ParentID
+			for cur != "" {
+				if cur == id {
+					return httpx.BadRequest("legal entity hierarchy cannot contain a cycle")
+				}
+				var next string
+				if qerr := tx.QueryRow(ctx, `select coalesce(parent_id::text,'') from legal_entities where id=$1 and tenant_id=$2`, cur, httpx.TenantID(ctx)).Scan(&next); qerr != nil {
+					return httpx.BadRequest("parent legal entity not found")
+				}
+				cur = next
+			}
+		}
 		qerr := tx.QueryRow(ctx, `
 			update legal_entities set name=$3, legal_name=$4, registration_number=$5, tax_id=$6,
 			  address=$7, timezone=$8, country=$9, currency=$10, fiscal_year_start_month=$11,
@@ -335,6 +351,7 @@ type PositionInput struct {
 	EntityID     string `json:"entity_id"`
 	JobLevel     string `json:"job_level"`
 	FTE          string `json:"fte"`
+	Capacity     int    `json:"capacity"`
 	EmployeeID   string `json:"employee_id"`
 	Active       *bool  `json:"active"`
 }
@@ -347,6 +364,7 @@ type PositionView struct {
 	EntityID     string `json:"entity_id,omitempty"`
 	JobLevel     string `json:"job_level"`
 	FTE          string `json:"fte"`
+	Capacity     int    `json:"capacity"`
 	EmployeeID   string `json:"employee_id,omitempty"`
 	Active       bool   `json:"active"`
 	Filled       bool   `json:"filled"`
@@ -360,29 +378,61 @@ func (s *Service) UpsertPosition(ctx context.Context, in PositionInput) (Positio
 	if fte == "" {
 		fte = "1"
 	}
+	capacity := in.Capacity
+	if capacity <= 0 {
+		capacity = 1
+	}
 	active := true
 	if in.Active != nil {
 		active = *in.Active
 	}
 	var out PositionView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		// Enforce capacity when assigning an employee.
+		if in.EmployeeID != "" {
+			var current int
+			var existingCapacity int
+			_ = tx.QueryRow(ctx, `select count(*) from positions where tenant_id=$1 and employee_id=$2 and active`, httpx.TenantID(ctx), in.EmployeeID).Scan(&current)
+			if current > 0 {
+				return httpx.Conflict("employee already holds another position")
+			}
+			_ = tx.QueryRow(ctx, `select coalesce(capacity,1) from positions where tenant_id=$1 and code=$2`, httpx.TenantID(ctx), in.Code).Scan(&existingCapacity)
+		}
+		// Prevent reducing capacity below current occupancy.
+		var positionID string
+		_ = tx.QueryRow(ctx, `select coalesce(id::text,'') from positions where tenant_id=$1 and code=$2`, httpx.TenantID(ctx), in.Code).Scan(&positionID)
+		var occupancy int
+		if positionID != "" {
+			_ = tx.QueryRow(ctx, `select count(*) from employees where tenant_id=$1 and position_id=$2::uuid`, httpx.TenantID(ctx), positionID).Scan(&occupancy)
+		}
+		if capacity < occupancy {
+			return httpx.Conflict("position capacity cannot be reduced below current occupancy")
+		}
+		// Enforce one/many incumbent rule when filling a position.
+		if in.EmployeeID != "" {
+			var filled int
+			_ = tx.QueryRow(ctx, `select count(*) from positions where tenant_id=$1 and code=$2 and employee_id is not null and active`, httpx.TenantID(ctx), in.Code).Scan(&filled)
+			if filled >= capacity {
+				return httpx.Conflict("position capacity reached")
+			}
+		}
 		qerr := tx.QueryRow(ctx, `
-			insert into positions (tenant_id, code, title, department_id, entity_id, job_level, fte, employee_id, active)
-			values ($1,$2,$3,nullif($4,'')::uuid,nullif($5,'')::uuid,$6,$7::numeric,nullif($8,'')::uuid,$9)
+			insert into positions (tenant_id, code, title, department_id, entity_id, job_level, fte, capacity, employee_id, active)
+			values ($1,$2,$3,nullif($4,'')::uuid,nullif($5,'')::uuid,$6,$7::numeric,$8,nullif($9,'')::uuid,$10)
 			on conflict (tenant_id, code) do update set title=excluded.title,
 			  department_id=excluded.department_id, entity_id=excluded.entity_id,
-			  job_level=excluded.job_level, fte=excluded.fte, employee_id=excluded.employee_id,
-			  active=excluded.active
+			  job_level=excluded.job_level, fte=excluded.fte, capacity=excluded.capacity,
+			  employee_id=excluded.employee_id, active=excluded.active
 			returning id`, httpx.TenantID(ctx), in.Code, in.Title, in.DepartmentID, in.EntityID,
-			in.JobLevel, fte, in.EmployeeID, active).Scan(&out.ID)
+			in.JobLevel, fte, capacity, in.EmployeeID, active).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
 		out = PositionView{ID: out.ID, Code: in.Code, Title: in.Title, DepartmentID: in.DepartmentID,
-			EntityID: in.EntityID, JobLevel: in.JobLevel, FTE: fte, EmployeeID: in.EmployeeID,
+			EntityID: in.EntityID, JobLevel: in.JobLevel, FTE: fte, Capacity: capacity, EmployeeID: in.EmployeeID,
 			Active: active, Filled: in.EmployeeID != ""}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "position.upsert", "position", out.ID, nil,
-			map[string]any{"code": in.Code, "filled": out.Filled})
+			map[string]any{"code": in.Code, "filled": out.Filled, "capacity": capacity})
 	})
 	return out, err
 }
@@ -392,7 +442,7 @@ func (s *Service) ListPositions(ctx context.Context) ([]PositionView, error) {
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			select id, code, title, coalesce(department_id::text,''), coalesce(entity_id::text,''),
-			  job_level, fte::text, coalesce(employee_id::text,''), active, employee_id is not null
+			  job_level, fte::text, coalesce(capacity,1), coalesce(employee_id::text,''), active, employee_id is not null
 			from positions where tenant_id=$1 order by code`, httpx.TenantID(ctx))
 		if err != nil {
 			return err
@@ -401,7 +451,7 @@ func (s *Service) ListPositions(ctx context.Context) ([]PositionView, error) {
 		for rows.Next() {
 			var v PositionView
 			if err := rows.Scan(&v.ID, &v.Code, &v.Title, &v.DepartmentID, &v.EntityID,
-				&v.JobLevel, &v.FTE, &v.EmployeeID, &v.Active, &v.Filled); err != nil {
+				&v.JobLevel, &v.FTE, &v.Capacity, &v.EmployeeID, &v.Active, &v.Filled); err != nil {
 				return err
 			}
 			out = append(out, v)
@@ -437,8 +487,12 @@ type AssignmentInput struct {
 	CostCenterID string `json:"cost_center_id"`
 	ProjectID    string `json:"project_id"`
 	PositionID   string `json:"position_id"`
+	Location     string `json:"location"`
+	AllocationPercent float64 `json:"allocation_percent"`
 	EffectiveFrom string `json:"effective_from"`
+	EffectiveTo   string `json:"effective_to,omitempty"`
 }
+
 
 // AssignEmployee records a dated assignment and mirrors it onto employees.
 // Role history keeps the department move fact with its date.
@@ -449,26 +503,65 @@ func (s *Service) AssignEmployee(ctx context.Context, in AssignmentInput) (strin
 	tid := httpx.TenantID(ctx)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		var oldDept string
-		qerr := tx.QueryRow(ctx, `select coalesce(department_id::text,'') from employees where id=$1 and tenant_id=$2`,
-			in.EmployeeID, tid).Scan(&oldDept)
+		var oldDept, oldEnt, oldCC, oldProj, oldPos, oldLoc, empStart string
+		qerr := tx.QueryRow(ctx, `select coalesce(department_id::text,''), coalesce(legal_entity_id::text,''), coalesce(cost_center_id::text,''), coalesce(project_id::text,''), coalesce(position_id::text,''), coalesce(location,''), start_date::text from employees where id=$1 and tenant_id=$2`,
+			in.EmployeeID, tid).Scan(&oldDept, &oldEnt, &oldCC, &oldProj, &oldPos, &oldLoc, &empStart)
 		if qerr != nil {
 			return httpx.NotFound("employee not found")
 		}
+		if err := checkEntityScope(ctx, tx, oldEnt); err != nil {
+			return err
+		}
+		// Keep a baseline assignment for the previous values so reports for
+		// periods before this assignment still show the old allocation.
+		var prior int
+		_ = tx.QueryRow(ctx, `select count(*) from employee_assignments where tenant_id=$1 and employee_id=$2 and effective_from < $3::date`, tid, in.EmployeeID, in.EffectiveFrom).Scan(&prior)
+		if prior == 0 && in.EffectiveFrom > empStart {
+			_, _ = tx.Exec(ctx, `insert into employee_assignments (tenant_id, employee_id, department_id, entity_id, cost_center_id, project_id, position_id, location, effective_from, effective_to)
+				values ($1,$2,nullif($3,'')::uuid,nullif($4,'')::uuid,nullif($5,'')::uuid,nullif($6,'')::uuid,nullif($7,'')::uuid,nullif($8,''),$9::date,($10::date - 1))`,
+				tid, in.EmployeeID, oldDept, oldEnt, oldCC, oldProj, oldPos, oldLoc, empStart, in.EffectiveFrom)
+		}
+		pct := in.AllocationPercent
+		if pct <= 0 {
+			pct = 100
+		}
 		qerr = tx.QueryRow(ctx, `
-			insert into employee_assignments (tenant_id, employee_id, department_id, entity_id, cost_center_id, project_id, position_id, effective_from)
-			values ($1,$2,nullif($3,'')::uuid,nullif($4,'')::uuid,nullif($5,'')::uuid,nullif($6,'')::uuid,nullif($7,'')::uuid,$8)
-			returning id`, tid, in.EmployeeID, in.DepartmentID, in.EntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.EffectiveFrom).Scan(&id)
+			insert into employee_assignments (tenant_id, employee_id, department_id, entity_id, cost_center_id, project_id, position_id, location, allocation_percent, effective_from, effective_to)
+			values ($1,$2,nullif($3,'')::uuid,nullif($4,'')::uuid,nullif($5,'')::uuid,nullif($6,'')::uuid,nullif($7,'')::uuid,nullif($8,''),$9,$10::date,nullif($11,'')::date)
+			returning id`, tid, in.EmployeeID, in.DepartmentID, in.EntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.Location, pct, in.EffectiveFrom, in.EffectiveTo).Scan(&id)
 		if qerr != nil {
 			return qerr
 		}
-		if _, err := tx.Exec(ctx, `
-			update employees set department_id=nullif($2,'')::uuid, legal_entity_id=nullif($3,'')::uuid,
-			  cost_center_id=nullif($4,'')::uuid, project_id=nullif($5,'')::uuid, position_id=nullif($6,'')::uuid
-			where id=$1 and tenant_id=$7`, in.EmployeeID, in.DepartmentID, in.EntityID, in.CostCenterID, in.ProjectID, in.PositionID, tid); err != nil {
-			return err
+		// Enforce position capacity when an assignment fills a position.
+		if in.PositionID != "" {
+			var cap, filled int
+			_ = tx.QueryRow(ctx, `select coalesce(capacity,1) from positions where id=$1 and tenant_id=$2`, in.PositionID, tid).Scan(&cap)
+			_ = tx.QueryRow(ctx, `select count(*) from positions where tenant_id=$1 and id=$2 and employee_id is not null`, tid, in.PositionID).Scan(&filled)
+			if filled >= cap && cap > 0 {
+				return httpx.Conflict("position capacity reached")
+			}
 		}
-		if in.DepartmentID != "" && in.DepartmentID != oldDept {
+		// Only a due assignment updates the employee mirror. Future-dated
+		// assignments stay in history until their effective date.
+		var isDue bool
+		_ = tx.QueryRow(ctx, `select $1::date <= current_date`, in.EffectiveFrom).Scan(&isDue)
+		if isDue {
+			if _, err := tx.Exec(ctx, `
+				update employees set department_id=coalesce(nullif($2,'')::uuid,department_id), legal_entity_id=coalesce(nullif($3,'')::uuid,legal_entity_id),
+				  cost_center_id=coalesce(nullif($4,'')::uuid,cost_center_id), project_id=coalesce(nullif($5,'')::uuid,project_id), position_id=coalesce(nullif($6,'')::uuid,position_id),
+				  location=coalesce(nullif($7,''),location)
+				where id=$1 and tenant_id=$8`, in.EmployeeID, in.DepartmentID, in.EntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.Location, tid); err != nil {
+				return err
+			}
+		}
+		if isDue && in.EntityID != "" && in.EntityID != oldEnt {
+			_, _ = tx.Exec(ctx, `
+				insert into employments (tenant_id, employee_id, code, kind, label, effective_from, status, legal_entity_id)
+				select $1,$2,'TRANSFER','custom','Transfer to new legal entity',$3::date,'active',$4::uuid
+				where not exists (select 1 from employments where tenant_id=$1 and employee_id=$2 and legal_entity_id=$4::uuid and effective_from=$3::date)`,
+				tid, in.EmployeeID, in.EffectiveFrom, in.EntityID)
+		}
+		if in.DepartmentID != "" && in.DepartmentID != oldDept && isDue {
 			if _, err := tx.Exec(ctx, `
 				insert into employee_role_history (tenant_id, employee_id, field, old_value, new_value, effective_from, changed_by)
 				values ($1,$2,'department_id',nullif($3,''),nullif($4,''),$5::date,nullif($6,'')::uuid)`,
@@ -478,7 +571,7 @@ func (s *Service) AssignEmployee(ctx context.Context, in AssignmentInput) (strin
 		}
 		return audit.Write(ctx, tx, tid, "employee.assign", "employee", in.EmployeeID, nil,
 			map[string]any{"department_id": in.DepartmentID, "entity_id": in.EntityID,
-				"cost_center_id": in.CostCenterID, "effective_from": in.EffectiveFrom})
+				"cost_center_id": in.CostCenterID, "location": in.Location, "effective_from": in.EffectiveFrom})
 	})
 	return id, err
 }
@@ -623,7 +716,7 @@ func (s *Service) OrgChart(ctx context.Context, asOf string) ([]OrgNode, error) 
 	var positions []PositionView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select d.id, d.name, coalesce(d.code,''), coalesce(d.parent_id::text,''),
+			select d.id, d.name, coalesce(d.code,''), coalesce((select h.old_parent_id::text from department_parent_history h where h.tenant_id=d.tenant_id and h.department_id=d.id and h.effective_from > nullif($2,'')::date order by h.effective_from asc limit 1), d.parent_id::text,''),
 			  coalesce(d.manager_employee_id::text,''),
 			  coalesce(nullif(m.first_name,'')||' '||nullif(m.last_name,''),''),
 			  coalesce(d.cost_center_id::text,''), coalesce(d.entity_id::text,''),
@@ -705,6 +798,9 @@ func (s *Service) OrgChart(ctx context.Context, asOf string) ([]OrgNode, error) 
 			}
 			seen[k.DepartmentID] = true
 			k.Children = build(k.DepartmentID, seen)
+			for _, ch := range k.Children {
+				k.Headcount += ch.Headcount
+			}
 			out = append(out, k)
 		}
 		return out
@@ -777,4 +873,41 @@ func (s *Service) DeptCost(ctx context.Context, from, to string) ([]DeptCostRow,
 		return rows.Err()
 	})
 	return out, err
+}
+
+type SecondmentInput struct {
+	EmployeeID            string  `json:"employee_id"`
+	HostEntityID          string  `json:"host_entity_id"`
+	HomeEntityID          string  `json:"home_entity_id"`
+	StartDate             string  `json:"start_date"`
+	ReturnDate            string  `json:"return_date"`
+	CostAllocationPercent float64 `json:"cost_allocation_percent"`
+}
+
+func (s *Service) CreateSecondment(ctx context.Context, in SecondmentInput) (string, error) {
+	if in.EmployeeID == "" || in.HostEntityID == "" || in.StartDate == "" {
+		return "", httpx.BadRequest("employee_id, host_entity_id and start_date required")
+	}
+	tid := httpx.TenantID(ctx)
+	var id string
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var home string
+		_ = tx.QueryRow(ctx, `select coalesce(legal_entity_id::text,'') from employees where id=$1 and tenant_id=$2`, in.EmployeeID, tid).Scan(&home)
+		if in.HomeEntityID != "" {
+			home = in.HomeEntityID
+		}
+		pct := in.CostAllocationPercent
+		if pct <= 0 {
+			pct = 100
+		}
+		qerr := tx.QueryRow(ctx, `insert into secondments (tenant_id, employee_id, host_entity_id, home_entity_id, start_date, return_date, cost_allocation_percent)
+			values ($1,$2,$3::uuid,nullif($4,'')::uuid,$5::date,nullif($6,'')::date,$7) returning id`,
+			tid, in.EmployeeID, in.HostEntityID, home, in.StartDate, in.ReturnDate, pct).Scan(&id)
+		if qerr != nil {
+			return qerr
+		}
+		return audit.Write(ctx, tx, tid, "employee.secondment", "employee", in.EmployeeID, nil,
+			map[string]any{"host_entity_id": in.HostEntityID, "start_date": in.StartDate})
+	})
+	return id, err
 }

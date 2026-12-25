@@ -106,12 +106,12 @@ func (s *Service) CreateParty(ctx context.Context, in PartyInput) (PartyView, er
 	if strings.TrimSpace(in.Name) == "" {
 		return PartyView{}, httpx.BadRequest("name required")
 	}
-	if in.Currency == "" {
-		in.Currency = "USD"
-	}
 	tenantID := httpx.TenantID(ctx)
 	var out PartyView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.Currency == "" {
+			in.Currency = orgCurrency(ctx, tx)
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into parties (tenant_id, kind, name, email, tax_id, address, terms_days, currency, credit_limit_cents, credit_hold)
 			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10)
@@ -533,11 +533,15 @@ func (s *Service) PostBill(ctx context.Context, billID string) (string, error) {
 			jlines = append(jlines, JournalLineInput{AccountCode: outAcct, CreditCents: amt})
 		}
 	}
+	payableTotal := subtotal + tax
 	if legacyTax > 0 {
-		jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "tax_payable", "2100"), DebitCents: legacyTax})
+		if len(jlines) > 0 {
+			jlines[0].DebitCents += legacyTax
+		}
+		jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "tax_payable", "2100"), CreditCents: legacyTax})
+		payableTotal = subtotal
 	}
-	total := subtotal + tax
-	jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "payable", "2010"), CreditCents: total})
+	jlines = append(jlines, JournalLineInput{AccountCode: codeOr(m, "payable", "2010"), CreditCents: payableTotal})
 	jid, _, err := s.PostJournal(ctx, issue, "Bill "+number, "bill", billID, "bill:"+billID, jlines)
 	if err != nil {
 		return "", err
@@ -638,6 +642,16 @@ func (s *Service) CreateCreditNote(ctx context.Context, in CreditNoteInput) (str
 			in.Customer = c
 			return nil
 		})
+	}
+	if in.InvoiceID != "" {
+		_, _, cnTotal := docTotal(in.Lines)
+		var invTotal int64
+		_ = s.tenant(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `select coalesce(sum((quantity * unit_cents)::bigint + tax_cents),0) from invoice_lines where invoice_id=$1 and tenant_id=$2`, in.InvoiceID, tenantID).Scan(&invTotal)
+		})
+		if invTotal > 0 && cnTotal > invTotal {
+			return "", httpx.Conflict("credit note exceeds invoice value")
+		}
 	}
 	var cnID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
@@ -811,6 +825,9 @@ func (s *Service) SetOpeningBalances(ctx context.Context, asOf string, items []O
 			return "", httpx.BadRequest("account_code required")
 		}
 		net += it.BalanceCents
+	}
+	if net != 0 {
+		return "", httpx.BadRequest("opening balances must balance to zero")
 	}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		for _, it := range items {
@@ -1151,7 +1168,16 @@ func (s *Service) CreateAsset(ctx context.Context, in AssetInput) (AssetView, er
 		out.BookValue = in.CostCents
 		return audit.Write(ctx, tx, tenantID, "asset.create", "fixed_asset", out.ID, nil, nil)
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	if in.CostCents > 0 {
+		if _, _, jerr := s.PostJournal(ctx, in.AcquiredDate, "Asset acquisition "+in.Name, "asset", out.ID, "asset:"+out.ID,
+			[]JournalLineInput{{AccountCode: in.AssetAccount, DebitCents: in.CostCents}, {AccountCode: codeOr(m, "opening_equity", "3010"), CreditCents: in.CostCents}}); jerr != nil {
+			return out, jerr
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) ListAssets(ctx context.Context) ([]AssetView, error) {
@@ -1226,6 +1252,23 @@ func (s *Service) PostDepreciation(ctx context.Context, assetID, periodMonth str
 		monthsDone = already / monthly
 	}
 	amount := monthly
+	if len(periodMonth) >= 7 && len(acqDate) >= 10 && periodMonth == acqDate[:7] {
+		daysIn := 30
+		if t, perr := time.Parse("2006-01-02", acqDate[:8]+"01"); perr == nil {
+			daysIn = time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+		}
+		day := 1
+		if t, perr := time.Parse("2006-01-02", acqDate); perr == nil {
+			day = t.Day()
+		}
+		activeDays := daysIn - day + 1
+		if activeDays < 1 {
+			activeDays = 1
+		}
+		if activeDays < daysIn {
+			amount = monthly * int64(activeDays) / int64(daysIn)
+		}
+	}
 	if monthsDone >= int64(life)-1 {
 		amount = totalDep - already
 	}

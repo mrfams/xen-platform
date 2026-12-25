@@ -148,9 +148,15 @@ func buildPayrollJournalLines(gross, net, employer int64, amounts []StatutoryAmo
 	accWorker := map[string]int64{}
 	accEmployerCredit := map[string]int64{}
 	compAmounts := []StatutoryAmount{}
+	compAccountDebits := map[string]int64{}
+	var compAccountTotal int64
 	for _, a := range amounts {
 		if strings.HasPrefix(a.Code, compPrefix) {
 			compAmounts = append(compAmounts, a)
+			if a.AccountCode != "" && a.AmountCents > 0 && a.Side == "worker" {
+				compAccountDebits[a.AccountCode] += a.AmountCents
+				compAccountTotal += a.AmountCents
+			}
 			continue
 		}
 		if a.AmountCents == 0 {
@@ -160,18 +166,23 @@ func buildPayrollJournalLines(gross, net, employer int64, amounts []StatutoryAmo
 		if acc == "" {
 			acc = fallback("payroll_tax_payable", "2100")
 		}
+		// Employer statutory amounts are liabilities, not expense accounts.
+		empAcc := a.AccountCode
+		if empAcc == "" || !strings.HasPrefix(empAcc, "2") {
+			empAcc = fallback("payroll_tax_payable", "2100")
+		}
 		switch a.Side {
 		case "worker":
 			accWorker[acc] += a.AmountCents
 			workerCredits += a.AmountCents
 		case "employer":
-			accEmployerCredit[acc] += a.AmountCents
+			accEmployerCredit[empAcc] += a.AmountCents
 			employerCredits += a.AmountCents
 			employerDebit += a.AmountCents
 		case "both":
 			accWorker[acc] += a.AmountCents
 			workerCredits += a.AmountCents
-			accEmployerCredit[acc] += a.AmountCents
+			accEmployerCredit[empAcc] += a.AmountCents
 			employerCredits += a.AmountCents
 			employerDebit += a.AmountCents
 		}
@@ -187,19 +198,32 @@ func buildPayrollJournalLines(gross, net, employer int64, amounts []StatutoryAmo
 			lines = append(lines, JournalOutLine{AccountCode: code, CreditCents: amt, Memo: memo})
 		}
 	}
-	// Wage expense debits split by bucket (salary/allowance/bonus/
-	// other) from stored component amounts. Buckets without a
-	// mapping ride wages_expense; the split always sums to gross.
-	buckets := SplitGrossByExpenseForLine(gross, compAmounts)
-	if len(buckets) == 0 {
-		dr(fallback("wages_expense", "5010"), gross, "wages")
-	}
-	for _, b := range buckets {
-		acc := mapping[b.AccountKey]
-		if acc == "" {
-			acc = fallback("wages_expense", "5010")
+	// Component-to-account mapping: debit each component that names an
+	// expense account, then the remaining gross to wages expense.
+	if compAccountTotal > 0 {
+		codes := make([]string, 0, len(compAccountDebits))
+		for c := range compAccountDebits {
+			codes = append(codes, c)
 		}
-		dr(acc, b.AmountCents, "wages "+b.AccountKey)
+		sortStrings(codes)
+		for _, c := range codes {
+			dr(c, compAccountDebits[c], "component "+c)
+		}
+		if rem := gross - compAccountTotal; rem != 0 {
+			dr(fallback("wages_expense", "5010"), rem, "wages")
+		}
+	} else {
+		buckets := SplitGrossByExpenseForLine(gross, compAmounts)
+		if len(buckets) == 0 {
+			dr(fallback("wages_expense", "5010"), gross, "wages")
+		}
+		for _, b := range buckets {
+			acc := mapping[b.AccountKey]
+			if acc == "" {
+				acc = fallback("wages_expense", "5010")
+			}
+			dr(acc, b.AmountCents, "wages "+b.AccountKey)
+		}
 	}
 	// Employer expense debit is the run employer total (it includes any
 	// mirrored worker social amounts, as in legacy posting). Stored
@@ -261,7 +285,7 @@ func (s *Service) StatutoryAmountsForRun(ctx context.Context, runID string) ([]S
 		rows, err := tx.Query(ctx, `
 			select a.rule_code, a.side, a.amount_cents, a.account_code
 			from pay_run_line_amounts a join pay_run_lines prl on prl.id=a.pay_run_line_id
-			where a.tenant_id=$1 and prl.pay_run_id=$2 and a.rule_code not like 'comp:%'`, tenantID, runID)
+			where a.tenant_id=$1 and prl.pay_run_id=$2`, tenantID, runID)
 		if err != nil {
 			return err
 		}

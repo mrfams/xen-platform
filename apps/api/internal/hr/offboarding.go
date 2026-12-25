@@ -85,6 +85,9 @@ func (s *Service) StartOffboarding(ctx context.Context, employeeID, lastWorkingD
 	if !offboardReasons[reason] {
 		return OffboardCase{}, httpx.BadRequest("reason must be resignation, dismissal, redundancy, retirement, end_of_contract, death, mutual or other")
 	}
+	if reason == "death" && !httpx.HasRole(httpx.Role(ctx), "manager") {
+		return OffboardCase{}, httpx.Forbidden("only HR or a manager can start a death notification")
+	}
 	if lastWorkingDay == "" {
 		return OffboardCase{}, httpx.BadRequest("last_working_day is required")
 	}
@@ -119,10 +122,17 @@ func (s *Service) StartOffboarding(ctx context.Context, employeeID, lastWorkingD
 			return httpx.BadRequest("this person already has an open exit plan")
 		}
 		if err := tx.QueryRow(ctx, `insert into offboarding_cases
-			(tenant_id, employee_id, last_working_day, reason, status, note, started_by)
-			values ($1,$2,$3::date,$4,'planned',nullif($5,''),nullif($6,'')::uuid) returning id::text`,
-			httpx.TenantID(ctx), employeeID, lastWorkingDay, reason, note, httpx.UserID(ctx)).Scan(&caseID); err != nil {
+			(tenant_id, employee_id, last_working_day, reason, status, note, started_by, payroll_review, benefits_review, restricted)
+			values ($1,$2,$3::date,$4,'planned',nullif($5,''),nullif($6,'')::uuid,$7,$7,$7) returning id::text`,
+			httpx.TenantID(ctx), employeeID, lastWorkingDay, reason, note, httpx.UserID(ctx), reason == "death").Scan(&caseID); err != nil {
 			return err
+		}
+		if reason == "death" {
+			if _, err := tx.Exec(ctx, `insert into hr_cases (tenant_id, kind, title, detail, employee_id, opened_by)
+				values ($1,'investigation','Death notification','Restricted death notification case',$2,nullif($3,'')::uuid)`,
+				httpx.TenantID(ctx), employeeID, httpx.UserID(ctx)); err != nil {
+				return err
+			}
 		}
 		for _, t := range defaultOffboardTasks {
 			if _, err := tx.Exec(ctx, `insert into offboarding_tasks
@@ -266,10 +276,10 @@ func (s *Service) WaiveOffboardTask(ctx context.Context, taskID, reason string) 
 // is open, then ends contracts, closes employments and sets the end date.
 func (s *Service) CompleteOffboarding(ctx context.Context, caseID string) (OffboardCase, error) {
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
-		var employeeID, lastDay, status string
-		if err := tx.QueryRow(ctx, `select employee_id::text, last_working_day::text, status
+		var employeeID, lastDay, status, reason string
+		if err := tx.QueryRow(ctx, `select employee_id::text, last_working_day::text, status, coalesce(reason,'')
 			from offboarding_cases where id=$1 and tenant_id=$2`,
-			caseID, httpx.TenantID(ctx)).Scan(&employeeID, &lastDay, &status); err != nil {
+			caseID, httpx.TenantID(ctx)).Scan(&employeeID, &lastDay, &status, &reason); err != nil {
 			if err == pgx.ErrNoRows {
 				return httpx.NotFound("exit plan not found")
 			}
@@ -291,11 +301,17 @@ func (s *Service) CompleteOffboarding(ctx context.Context, caseID string) (Offbo
 			return httpx.BadRequest(fmt.Sprintf("%d required step(s) are still open. Finish or waive them first.", open))
 		}
 		// End active contracts on the last working day.
-		if _, err := tx.Exec(ctx, `update contracts set status='terminated', end_date=$2::date, ended_reason='offboarding'
+		endedReason := reason
+		if endedReason == "" {
+			endedReason = "offboarding"
+		}
+		if _, err := tx.Exec(ctx, `update contracts set status='terminated', end_date=$2::date, ended_reason=$4
 			where tenant_id=$1 and employee_id=$3 and status='active'`,
-			httpx.TenantID(ctx), lastDay, employeeID); err != nil {
+			httpx.TenantID(ctx), lastDay, employeeID, endedReason); err != nil {
 			return err
 		}
+		_, _ = tx.Exec(ctx, `update employees set separation_reason=$2, termination_reason=$2 where tenant_id=$1 and id=$3::uuid`, httpx.TenantID(ctx), endedReason, employeeID)
+		_, _ = tx.Exec(ctx, `update employments set separation_reason=$2, termination_reason=$2 where tenant_id=$1 and employee_id=$3::uuid`, httpx.TenantID(ctx), endedReason, employeeID)
 		// Close employments that are still open.
 		if _, err := tx.Exec(ctx, `update employments set effective_to=$2::date, status='ended'
 			where tenant_id=$1 and employee_id=$3 and (effective_to is null or effective_to > $2::date)`,
@@ -304,6 +320,11 @@ func (s *Service) CompleteOffboarding(ctx context.Context, caseID string) (Offbo
 		}
 		if _, err := tx.Exec(ctx, `update employees set end_date=$2::date, status='terminated'
 			where tenant_id=$1 and id=$3`, httpx.TenantID(ctx), lastDay, employeeID); err != nil {
+			return err
+		}
+		// Revoke login access for linked users on separation.
+		if _, err := tx.Exec(ctx, `delete from memberships where tenant_id=$1 and employee_id=$2::uuid`,
+			httpx.TenantID(ctx), employeeID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update offboarding_cases
@@ -327,7 +348,7 @@ func (s *Service) CancelOffboarding(ctx context.Context, caseID, reason string) 
 		return httpx.BadRequest("a reason of at least 5 characters is required to cancel an exit plan")
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `update offboarding_cases set status='cancelled', note=$2
+		tag, err := tx.Exec(ctx, `update offboarding_cases set status='cancelled', cancel_reason=$2
 			where id=$1 and tenant_id=$3 and status in ('planned','in_progress')`,
 			caseID, reason, httpx.TenantID(ctx))
 		if err != nil {
@@ -335,6 +356,10 @@ func (s *Service) CancelOffboarding(ctx context.Context, caseID, reason string) 
 		}
 		if tag.RowsAffected() == 0 {
 			return httpx.NotFound("exit plan not found or already closed")
+		}
+		if _, err := tx.Exec(ctx, `update offboarding_tasks set status='waived', note='case cancelled', completed_at=now()
+			where tenant_id=$1 and case_id=$2::uuid and status='pending'`, httpx.TenantID(ctx), caseID); err != nil {
+			return err
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "offboarding.cancel", "offboarding_case", caseID, nil,
 			map[string]any{"reason": reason})

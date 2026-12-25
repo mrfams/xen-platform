@@ -91,14 +91,14 @@ func (s *Service) SetAttribute(ctx context.Context, in AttributeInput) (Attribut
 	var v AttributeView
 	err = s.tenant(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
-			update employee_attributes set to_date = ($3::date - 1)::text, updated_at=now()
-			where tenant_id=$1 and employee_id=$2 and key=$4 and to_date is null and from_date < $3`,
+			update employee_attributes set to_date = $3::date - 1, updated_at=now()
+			where tenant_id=$1 and employee_id=$2 and key=$4 and to_date is null and from_date < $3::date`,
 			tenantID, in2.EmployeeID, in2.FromDate, in2.Key); err != nil {
 			return err
 		}
 		err := tx.QueryRow(ctx, `
 			insert into employee_attributes (tenant_id, employee_id, key, value, from_date, to_date, source)
-			values ($1,$2,$3,$4,$5,nullif($6,''),$7)
+			values ($1,$2,$3,$4,$5::date,nullif($6::text,'')::date,$7)
 			returning id::text`, tenantID, in2.EmployeeID, in2.Key, in2.Value, in2.FromDate, nullIfEmpty2(in2.ToDate), in2.Source).
 			Scan(&v.ID)
 		if err != nil {
@@ -346,6 +346,15 @@ func (s *Service) loadAttributesTx(ctx context.Context, tx pgx.Tx, tenantID, emp
 // employment/person component rows win by code and are never
 // duplicated. Grade matches positions.job_level.
 func (s *Service) expandStructureTargets(ctx context.Context, tx pgx.Tx, tenantID, employeeID, employmentID, deptID, posID, location, workerKind string, existing []ComponentInput) []ComponentInput {
+	// A job's own department drives department-targeted structures when
+	// the person holds more than one employment.
+	if employmentID != "" {
+		var empDept string
+		_ = tx.QueryRow(ctx, `select coalesce(department_id::text,'') from employments where tenant_id=$1 and id=$2`, tenantID, employmentID).Scan(&empDept)
+		if empDept != "" {
+			deptID = empDept
+		}
+	}
 	grade := ""
 	if posID != "" {
 		_ = tx.QueryRow(ctx, `select coalesce(job_level,'') from positions where tenant_id=$1 and id=$2`, tenantID, posID).Scan(&grade)
@@ -382,7 +391,7 @@ func (s *Service) expandStructureTargets(ctx context.Context, tx pgx.Tx, tenantI
 	out := append([]ComponentInput(nil), existing...)
 	for _, sc := range codes {
 		lrows, err := tx.Query(ctx, `
-			select l.component_code, d.kind, d.calc_type, d.expression, d.amount_cents, d.pct_bps
+			select l.component_code, d.kind, d.calc_type, d.expression, d.amount_cents, d.pct_bps, coalesce(d.account_code,'')
 			from compensation_structure_lines l
 			join component_definitions d on d.tenant_id=l.tenant_id and d.code=l.component_code
 			where l.tenant_id=$1 and l.structure_code=$2 and l.mandatory and d.active
@@ -393,7 +402,7 @@ func (s *Service) expandStructureTargets(ctx context.Context, tx pgx.Tx, tenantI
 		for lrows.Next() {
 			var ci ComponentInput
 			var expr string
-			if err := lrows.Scan(&ci.Code, &ci.Kind, &ci.CalcType, &expr, &ci.AmountCents, &ci.PctBPS); err != nil {
+			if err := lrows.Scan(&ci.Code, &ci.Kind, &ci.CalcType, &expr, &ci.AmountCents, &ci.PctBPS, &ci.AccountCode); err != nil {
 				continue
 			}
 			if have[ci.Code] {

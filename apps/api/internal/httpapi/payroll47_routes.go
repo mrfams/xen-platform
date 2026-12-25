@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"time"
 
 	"flow/api/internal/httpx"
 	"flow/api/internal/payroll"
@@ -326,7 +327,13 @@ func (s *Server) payroll47(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /v1/payroll/attributes", func(w http.ResponseWriter, r *http.Request) {
 		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		out, err := s.Payroll.AttributesForPeriod(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("on"))
+		emp := r.URL.Query().Get("employee_id")
+		if emp == "" {
+			httpx.WriteError(w, httpx.BadRequest("employee_id required")); return
+		}
+		on := r.URL.Query().Get("on")
+		if on == "" { on = time.Now().UTC().Format("2006-01-02") }
+		out, err := s.Payroll.AttributesForPeriod(r.Context(), emp, on)
 		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/payroll/leave-types", func(w http.ResponseWriter, r *http.Request) {
