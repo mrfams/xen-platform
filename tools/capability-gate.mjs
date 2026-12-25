@@ -108,6 +108,63 @@ for (const file of walk('apps/api/internal/pack/packs', p => p.endsWith('.json')
   }
 }
 
+// Fields: every column of every table created by the SQL migrations.
+// Derived from CREATE TABLE statements. Excludes dropped tables.
+{
+  const BS = String.fromCharCode(92);
+  const droppedTables = new Set();
+  for (const file of walk('apps/api/internal/migrations', p => p.endsWith('.sql'))) {
+    const src = read(file);
+    const low = src.toLowerCase();
+    let idx = 0;
+    while (true) {
+      const i = low.indexOf('drop table', idx);
+      if (i === -1) break;
+      const rest = low.slice(i);
+      const m = rest.match(new RegExp('drop' + BS + 's+table' + BS + 's+(?:if' + BS + 's+exists' + BS + 's+)?([a-z_][a-z0-9_]*)', 'i'));
+      if (m) droppedTables.add(m[1]);
+      idx = i + 10;
+    }
+  }
+  for (const file of walk('apps/api/internal/migrations', p => p.endsWith('.sql'))) {
+    const src = read(file);
+    const lines = src.split(String.fromCharCode(10));
+    let i = 0;
+    while (i < lines.length) {
+      const lowLine = lines[i].trim().toLowerCase();
+      let tableName = null;
+      if (lowLine.indexOf('create table') === 0) {
+        const after = lines[i].trim().slice('create table'.length).trim();
+        const m = after.match(new RegExp('^' + (after.toLowerCase().indexOf('if not exists')===0 ? 'if\s+not\s+exists\s+' : '') + '([a-z_][a-z0-9_]*)', 'i'));
+        if (m) tableName = m[1];
+      }
+      if (!tableName) { i++; continue; }
+      const t = tableName.toLowerCase();
+      i++;
+      let depth = 1;
+      const bodyLines = [];
+      while (i < lines.length && depth > 0) {
+        const ln = lines[i];
+        for (const ch of ln) {
+          if (ch === '(') depth++;
+          else if (ch === ')') depth--;
+        }
+        if (depth > 0) bodyLines.push(ln);
+        i++;
+      }
+      if (droppedTables.has(t)) continue;
+      const body = bodyLines.join(String.fromCharCode(10));
+      for (const part of body.split(',')) {
+        const cm = /^s*([a-z_][a-z0-9_]*)s+/i.exec(part.trim());
+        if (!cm) continue;
+        const col = cm[1].toLowerCase();
+        if (['constraint','primary','foreign','unique','check'].indexOf(col) !== -1) continue;
+        add('field', t + '.' + col, { table: t, source: file });
+      }
+    }
+  }
+}
+
 // Config / feature settings: environment keys read by the Go API config.
 {
   const src = read('apps/api/internal/config/config.go');
@@ -239,6 +296,7 @@ const reportCoverage = {
   config: new Set(),
   table: new Set(),
   screen: new Set(),
+  field: new Set(),
 };
 function loadReport(file, fn) {
   let rep;
@@ -336,6 +394,10 @@ const matchers = {
     const rx = new RegExp(escapeRe(cap.name));
     return passedEvidence.filter(e => rx.test(e.text));
   },
+  field(cap) {
+    const rx = new RegExp('\b' + escapeRe(cap.table || cap.name.split('.')[0]) + '\b');
+    return passedEvidence.filter(e => rx.test(e.text));
+  },
 };
 
 // --------------------------------------------------------------------- gate
@@ -347,7 +409,7 @@ for (const cap of catalog) {
   const matcher = matchers[cap.category];
   if (!matcher) continue;
   const reportSet = reportCoverage[cap.category];
-  const reportHit = reportSet && reportSet.has(cap.name);
+  const reportHit = reportSet && (reportSet.has(cap.name) || (cap.category === 'field' && reportCoverage.table.has(cap.table)));
   const hits = matcher(cap);
   const ok = reportHit || hits.length > 0;
   coverage[cap.category] ||= { total: 0, covered: 0, missing: [] };
