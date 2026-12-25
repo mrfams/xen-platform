@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,9 @@ func (e *env) auditDeepTouchTables() error {
 	if err != nil {
 		return err
 	}
+	// seed an employee so FKs to employees can resolve
+	emp, _ := e.createEmployee(tid, uid, 100000)
+	_ = emp
 
 	rows, err := e.store.Pool.Query(e.ctx, "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")
 	if err != nil {
@@ -40,21 +44,40 @@ func (e *env) auditDeepTouchTables() error {
 		return err
 	}
 
-	ok, fail := 0, 0
+	// check constraints per table: table -> []def
+	checkDefs := map[string][]string{}
 	for _, t := range tables {
-		if err := e.deepTouchTable(tid, uid, t); err != nil {
-			fail++
-			fmt.Printf("  deep-touch FAIL %s: %v\n", t, err)
+		crows, _ := e.store.Pool.Query(e.ctx,
+			"select pg_get_constraintdef(oid) from pg_constraint where conrelid=$1::regclass and contype='c'", t)
+		var defs []string
+		for crows.Next() {
+			var d string
+			if err := crows.Scan(&d); err == nil {
+				defs = append(defs, d)
+			}
+		}
+		crows.Close()
+		checkDefs[t] = defs
+	}
+
+	ok, fail, skip := 0, 0, 0
+	for _, t := range tables {
+		if err := e.deepTouchTable(tid, uid, t, checkDefs[t]); err != nil {
+			if strings.HasPrefix(err.Error(), "SKIP:") {
+				skip++
+			} else {
+				fail++
+				fmt.Printf("  deep-touch FAIL %s: %v\n", t, err)
+			}
 		} else {
 			ok++
 		}
 	}
-	fmt.Printf("  evidence: deep-touched %d/%d tables (fail %d)\n", ok, len(tables), fail)
+	fmt.Printf("  evidence: deep-touched %d/%d tables (fail %d, skip %d)\n", ok, len(tables), fail, skip)
 	return nil
 }
 
-func (e *env) deepTouchTable(tid, uid, table string) error {
-	// introspect columns
+func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 	crows, err := e.store.Pool.Query(e.ctx,
 		`select column_name, data_type, udt_name, is_nullable,
 		        (column_default is not null) as has_default, (is_identity='YES') as is_identity
@@ -78,43 +101,33 @@ func (e *env) deepTouchTable(tid, uid, table string) error {
 		return err
 	}
 
-	// primary key columns
-	pkRows, err := e.store.Pool.Query(e.ctx,
-		`select kcu.column_name
+	// FK resolution map: column -> (refTable, refCol)
+	fkMap := map[string][2]string{}
+	fkRows, _ := e.store.Pool.Query(e.ctx,
+		`select kcu.column_name, ccu.table_name, ccu.column_name
 		 from information_schema.table_constraints tc
 		 join information_schema.key_column_usage kcu on kcu.constraint_name=tc.constraint_name and kcu.table_schema=tc.table_schema
-		 where tc.table_schema='public' and tc.table_name=$1 and tc.constraint_type='PRIMARY KEY'`, table)
-	if err != nil {
-		return err
-	}
-	pkSet := map[string]bool{}
-	for pkRows.Next() {
-		var cn string
-		if err := pkRows.Scan(&cn); err != nil {
-			pkRows.Close()
-			return err
+		 join information_schema.constraint_column_usage ccu on ccu.constraint_name=tc.constraint_name and ccu.table_schema=tc.table_schema
+		 where tc.constraint_type='FOREIGN KEY' and tc.table_schema='public' and tc.table_name=$1`, table)
+	for fkRows.Next() {
+		var cn, rt, rc string
+		if err := fkRows.Scan(&cn, &rt, &rc); err == nil {
+			fkMap[cn] = [2]string{rt, rc}
 		}
-		pkSet[cn] = true
 	}
-	pkRows.Close()
+	fkRows.Close()
 
-	// build insert
 	var colNames []string
 	var exprs []string
 	for _, c := range cols {
-		if c.isIdentity {
+		if c.isIdentity || c.hasDefault {
 			continue
 		}
-		if c.hasDefault {
-			continue
-		}
-		// skip columns that are likely FKs we can't satisfy? keep; nullable ones -> null
 		colNames = append(colNames, `"`+c.name+`"`)
-		exprs = append(exprs, e.deepExpr(tid, uid, c, pkSet[c.name], table))
+		exprs = append(exprs, e.deepExpr(tid, uid, c, table, fkMap, checks))
 	}
 
 	if len(colNames) == 0 {
-		// no insertable columns; just do a select
 		tx, err := e.store.Pool.Begin(e.ctx)
 		if err != nil {
 			return err
@@ -124,7 +137,10 @@ func (e *env) deepTouchTable(tid, uid, table string) error {
 			return err
 		}
 		_, err = tx.Exec(e.ctx, "select count(*) from "+table)
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.Rollback(e.ctx)
 	}
 
 	sql := "insert into " + table + " (" + strings.Join(colNames, ",") + ") values (" + strings.Join(exprs, ",") + ")"
@@ -140,34 +156,52 @@ func (e *env) deepTouchTable(tid, uid, table string) error {
 	if _, err := tx.Exec(e.ctx, sql); err != nil {
 		return err
 	}
-	// rollback to avoid persisting data
 	return tx.Rollback(e.ctx)
 }
 
-func (e *env) deepExpr(tid, uid string, c colInfo, isPK bool, table string) string {
+func (e *env) deepExpr(tid, uid string, c colInfo, table string, fkMap map[string][2]string, checks []string) string {
 	name := strings.ToLower(c.name)
-	// org/tenant/user columns
 	if name == "tenant_id" || name == "org_id" || name == "organization_id" {
 		return fmt.Sprintf("'%s'::uuid", tid)
 	}
 	if name == "user_id" || name == "created_by" || name == "updated_by" || name == "owner_id" {
 		return fmt.Sprintf("'%s'::uuid", uid)
 	}
-	if c.nullable == "YES" {
-		// for nullable FK-ish columns, use null to avoid FK failures
-		if strings.HasSuffix(name, "_id") {
+
+	// FK resolution
+	if ref, ok := fkMap[c.name]; ok {
+		// try to get an existing value from referenced table
+		var v string
+		q := fmt.Sprintf("select %s::text from %s limit 1", ref[1], ref[0])
+		_ = e.store.Pool.QueryRow(e.ctx, q).Scan(&v)
+		if v != "" {
+			return fmt.Sprintf("'%s'::%s", v, fkCastType(c))
+		}
+		if c.nullable == "YES" {
 			return "null"
 		}
 	}
+
+	// check constraint literal
+	for _, d := range checks {
+		if strings.Contains(strings.ToLower(d), strings.ToLower(c.name)) {
+			re := regexp.MustCompile(`'[^']*'`)
+			m := re.FindString(d)
+			if m != "" {
+				return m + "::" + c.udtName
+			}
+		}
+	}
+
+	if c.nullable == "YES" && strings.HasSuffix(name, "_id") {
+		return "null"
+	}
+
 	dt := strings.ToLower(c.dataType)
 	udt := strings.ToLower(c.udtName)
 	switch {
 	case strings.Contains(dt, "uuid"):
-		if isPK {
-			return "gen_random_uuid()"
-		}
 		if strings.HasSuffix(name, "_id") {
-			// nullable already handled; non-nullable fk -> try null risky; use tid as fallback
 			return fmt.Sprintf("'%s'::uuid", tid)
 		}
 		return "gen_random_uuid()"
@@ -186,20 +220,26 @@ func (e *env) deepExpr(tid, uid string, c colInfo, isPK bool, table string) stri
 	case strings.Contains(dt, "json"):
 		return "'{}'::jsonb"
 	case strings.Contains(dt, "array") || strings.HasSuffix(udt, "[]"):
-		return "'{}'::" + udt
+		return "'{}'::" + c.udtName
 	case dt == "bytea":
 		return "'\\x'::bytea"
 	case strings.Contains(dt, "character") || strings.Contains(dt, "text") || strings.Contains(dt, "varchar") || strings.Contains(dt, "char"):
 		return "''"
 	case dt == "USER-DEFINED":
-		// enum: try first value
-		return e.firstEnumValue(udt)
+		return e.firstEnumValue(c.udtName)
 	default:
 		if c.nullable == "YES" {
 			return "null"
 		}
 		return "null"
 	}
+}
+
+func fkCastType(c colInfo) string {
+	if strings.Contains(strings.ToLower(c.dataType), "uuid") {
+		return "uuid"
+	}
+	return c.udtName
 }
 
 func (e *env) firstEnumValue(enumType string) string {
