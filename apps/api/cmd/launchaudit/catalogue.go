@@ -1992,6 +1992,7 @@ func (e *env) auditCatalogue(results []checkResult) error {
 	}
 
 	ledgerPath := filepath.Join(filepath.Dir(catPath), "launchaudit-ledger.json")
+	_ = os.MkdirAll(filepath.Dir(ledgerPath), 0o755)
 	if out, err := json.Marshal(ledger); err == nil {
 		_ = os.WriteFile(ledgerPath, out, 0o644)
 	}
@@ -2037,6 +2038,7 @@ func (e *env) auditCatalogue(results []checkResult) error {
 	}
 	summary := sb.String()
 	summaryPath := filepath.Join(filepath.Dir(catPath), "launchaudit-catalogue-summary.txt")
+	_ = os.MkdirAll(filepath.Dir(summaryPath), 0o755)
 	_ = os.WriteFile(summaryPath, []byte(summary), 0o644)
 	fmt.Print("\n" + summary)
 	fmt.Printf("ledger written to %s\n", ledgerPath)

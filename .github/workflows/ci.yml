@@ -34,6 +34,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          mkdir -p tools
           cd apps/api && go test ./... -count=1 2>&1 | tee ../../tools/gotest.log
       - name: Migrate
         run: cd apps/api && go run ./cmd/migrate
@@ -41,6 +42,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          mkdir -p tools
           cd apps/api && go run ./cmd/launchaudit 2>&1 | tee ../../tools/launchaudit.log
       - name: Build web
         run: npm run build:web

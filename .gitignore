@@ -3,7 +3,8 @@ node_modules/
 out/
 dist/
 build/
-tools/
+tools/*
+!tools/scenario-catalogue.json
 *.exe
 *.log
 .env

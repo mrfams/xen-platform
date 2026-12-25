@@ -124,6 +124,9 @@ func TestRouteGateEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := filepath.Join("..", "..", "..", "..", "tools", "route-gate-evidence.json")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatalf("create tools dir: %v", err)
+	}
 	if err := os.WriteFile(target, b, 0o644); err != nil {
 		t.Fatalf("write evidence report: %v", err)
 	}
