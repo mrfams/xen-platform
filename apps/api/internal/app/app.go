@@ -193,19 +193,9 @@ func isPublic(r *http.Request) bool {
 // ---------- Identity ----------
 
 type SignupInput struct {
-	CompanyName string `json:"company_name"`
-	Email       string `json:"email"`
-	Password    string `json:"password"`
-	Name        string `json:"name"`
-	// Country and Currency are optional self-serve choices at signup.
-	// Empty keeps the defaults (US / USD). No country is forced.
-	Country  string `json:"country"`
-	Currency string `json:"currency"`
-	// Organization profile fields. Type is free text, never a fixed list.
-	OrgType  string `json:"org_type"`
-	Timezone string `json:"timezone"`
-	Location string `json:"location"`
-	LegalName string `json:"legal_name"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Name     string `json:"name"`
 }
 
 // AuthOutput is a session pair. When MFARequired is true, Token and
@@ -239,8 +229,8 @@ func activeMembership(ctx context.Context, tx pgx.Tx, userID, wantedTenant strin
 	return tenantID, role, nil
 }
 
-// Signup creates user + organization + owner membership + default roles +
-// first legal entity in one transaction.
+// Signup creates a user account only. The user creates their first
+// organization afterwards via CreateOrganization (post-login).
 func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error) {
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if email == "" || !strings.Contains(email, "@") {
@@ -249,12 +239,12 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 	if len(in.Password) < 10 {
 		return AuthOutput{}, httpx.BadRequest("password must be at least 10 characters")
 	}
-	orgName := strings.TrimSpace(in.CompanyName)
-	if orgName == "" {
-		return AuthOutput{}, httpx.BadRequest("organization name required")
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return AuthOutput{}, httpx.BadRequest("name required")
 	}
-	if len(orgName) > 160 {
-		return AuthOutput{}, httpx.BadRequest("organization name is too long")
+	if len(name) > 120 {
+		return AuthOutput{}, httpx.BadRequest("name is too long")
 	}
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
@@ -262,10 +252,10 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 	}
 	var out AuthOutput
 	err = s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
-		var userID, tenantID string
+		var userID string
 		qerr := tx.QueryRow(ctx, `
 			insert into users (email, name, password_hash) values ($1,$2,$3)
-			returning id`, email, strings.TrimSpace(in.Name), hash).Scan(&userID)
+			returning id`, email, name, hash).Scan(&userID)
 		if qerr != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(qerr, &pgErr) && pgErr.Code == "23505" {
@@ -273,79 +263,12 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 			}
 			return qerr
 		}
-		country := strings.ToUpper(strings.TrimSpace(in.Country))
-		if country == "" {
-			country = "US"
-		}
-		currency := strings.ToUpper(strings.TrimSpace(in.Currency))
-		if currency == "" {
-			currency = "USD"
-		}
-		orgType := strings.TrimSpace(in.OrgType)
-		timezone := strings.TrimSpace(in.Timezone)
-		if timezone == "" {
-			timezone = "UTC"
-		}
-		location := strings.TrimSpace(in.Location)
-		legalName := strings.TrimSpace(in.LegalName)
-		if legalName == "" {
-			legalName = orgName
-		}
-		slug := auth.Slugify(orgName)
-		// Signup must ALWAYS create a new tenant. On slug conflict, retry
-		// with a suffixed slug in a savepoint - never return an existing
-		// tenant id (that would give the new user access to another
-		// company's data).
-		for attempt := 0; ; attempt++ {
-			trySlug := slug
-			if attempt > 0 {
-				trySlug = fmt.Sprintf("%s-%d-%s", slug, attempt, randomSuffix())
-			}
-			if _, serr := tx.Exec(ctx, "savepoint signup_tenant"); serr != nil {
-				return serr
-			}
-			qerr = tx.QueryRow(ctx, `
-				insert into tenants (name, slug, country, currency, org_type, timezone, location, legal_name, created_by)
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-				returning id`, orgName, trySlug, country, currency, orgType, timezone, location, legalName, userID).Scan(&tenantID)
-			if qerr == nil {
-				if _, rerr := tx.Exec(ctx, "release savepoint signup_tenant"); rerr != nil {
-					return rerr
-				}
-				break
-			}
-			var pgErr *pgconn.PgError
-			if !errors.As(qerr, &pgErr) || pgErr.Code != "23505" {
-				return qerr
-			}
-			if _, rerr := tx.Exec(ctx, "rollback to savepoint signup_tenant"); rerr != nil {
-				return rerr
-			}
-			if _, rerr := tx.Exec(ctx, "release savepoint signup_tenant"); rerr != nil {
-				return rerr
-			}
-			if attempt >= 5 {
-				return httpx.Internal("could not create organization")
-			}
-		}
-		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
-			return qerr
-		}
-		if _, qerr := tx.Exec(ctx, `
-			insert into memberships (tenant_id, user_id, role) values ($1,$2,'owner')`,
-			tenantID, userID); qerr != nil {
-			return qerr
-		}
-		if qerr := seedOrganizationTx(ctx, tx, tenantID, orgName, country, currency, timezone); qerr != nil {
-			return qerr
-		}
-		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, tenantID, "")
+		rawTok, rawRef, ierr := issueSession(ctx, tx, userID, "", "")
 		if ierr != nil {
 			return ierr
 		}
-		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: tenantID, Role: "owner"}
-		return audit.Write(ctx, tx, tenantID, "auth.signup", "organization", tenantID, nil,
-			map[string]any{"email": email, "org_type": orgType})
+		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: "", Role: ""}
+		return nil
 	})
 	if err != nil {
 		return AuthOutput{}, err

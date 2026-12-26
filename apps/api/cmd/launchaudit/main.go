@@ -252,12 +252,19 @@ func (e *env) auditPermissionRevocation() error {
 	ownerEmail := fmt.Sprintf("audit-owner-%s@example.test", e.uniq())
 	signup, err := e.app.Signup(e.ctx, app.SignupInput{
 		Email: ownerEmail, Password: "AuditPass123!", Name: "Audit Owner",
-		CompanyName: "Audit Permission Co " + e.uniq(), Country: "GM", Currency: "GMD",
 	})
 	if err != nil {
 		return fmt.Errorf("signup: %w", err)
 	}
-	tid, owner := signup.TenantID, signup.UserID
+	owner := signup.UserID
+	orgCtx := httpx.WithAuth(context.Background(), "", owner, "", "user")
+	org, err := e.app.CreateOrganization(orgCtx, app.OrgCreateInput{
+		Name: "Audit Permission Co " + e.uniq(), Country: "GM", Currency: "GMD", Timezone: "UTC",
+	})
+	if err != nil {
+		return fmt.Errorf("create org: %w", err)
+	}
+	tid := org.ID
 	if err := e.installPack(tid, owner, "gm/2026"); err != nil {
 		return fmt.Errorf("install GM pack: %w", err)
 	}
@@ -525,7 +532,15 @@ func (e *env) newOrgLogin(name, country, currency string) (tid, uid, token strin
 	email := fmt.Sprintf("audit-owner-%s@example.test", e.uniq())
 	signup, err := e.app.Signup(e.ctx, app.SignupInput{
 		Email: email, Password: "AuditPass123!", Name: "Audit Owner",
-		CompanyName: name + " " + e.uniq(), Country: country, Currency: currency,
+	})
+	if err != nil {
+		return "", "", "", err
+	}
+	uid = signup.UserID
+	orgCtx := httpx.WithAuth(context.Background(), "", uid, "", "user")
+	var org app.OrgView
+	org, err = e.app.CreateOrganization(orgCtx, app.OrgCreateInput{
+		Name: name + " " + e.uniq(), Country: country, Currency: currency, Timezone: "UTC",
 	})
 	if err != nil {
 		return "", "", "", err
@@ -534,7 +549,7 @@ func (e *env) newOrgLogin(name, country, currency string) (tid, uid, token strin
 	if err != nil {
 		return "", "", "", err
 	}
-	return signup.TenantID, signup.UserID, login.Token, nil
+	return org.ID, uid, login.Token, nil
 }
 
 func (e *env) addMember(tid, roleKey, name string) (email, uid, token string, err error) {

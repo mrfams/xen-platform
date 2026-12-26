@@ -177,8 +177,8 @@ export async function streamChatTurn(
 }
 
 export const api = {
-  signup: (b: { company_name: string; email: string; password: string; name?: string; country?: string; currency?: string; org_type?: string; timezone?: string; location?: string; legal_name?: string }) =>
-    request<AuthOut>("/v1/auth/signup", { method: "POST", body: JSON.stringify({ name: "", country: "", currency: "", org_type: "", timezone: "", location: "", legal_name: "", ...b }) }),
+  signup: (b: { name: string; email: string; password: string }) =>
+    request<AuthOut>("/v1/auth/signup", { method: "POST", body: JSON.stringify(b) }),
   auditLog: (limit = 50, offset = 0) => request<any[]>(`/v1/audit-log?limit=${limit}&offset=${offset}`),
   billDuplicates: (b: { vendor_name: string; number: string; total_cents: number; issue_date?: string }) =>
     request<any[]>(`/v1/bills/duplicates?vendor_name=${encodeURIComponent(b.vendor_name)}&number=${encodeURIComponent(b.number)}&total_cents=${b.total_cents}${b.issue_date ? `&issue_date=${b.issue_date}` : ""}`),

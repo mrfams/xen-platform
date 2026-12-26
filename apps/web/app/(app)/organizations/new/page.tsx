@@ -74,7 +74,7 @@ export default function NewOrganizationPage() {
       <div className="rec-head">
         <div>
           <span className="eyebrow">Organizations</span>
-          <h1>Create another organization</h1>
+          <h1>{activeOrgs > 0 ? "Create another organization" : "Create your organization"}</h1>
           <p>Each organization has its own members, roles, legal entities, and records. Data never crosses between them. Your Flow account stays the same{activeOrgs > 0 ? `, and you keep access to your ${activeOrgs === 1 ? "current organization" : activeOrgs + " organizations"}` : ""}.</p>
         </div>
         {activeOrgs > 0 && (

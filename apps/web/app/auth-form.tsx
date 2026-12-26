@@ -17,15 +17,10 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") ?? "";
-  const [company, setCompany] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [country, setCountry] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
-  const [orgType, setOrgType] = useState("");
-  const [location, setLocation] = useState("");
-  const [timezone, setTimezone] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -36,9 +31,14 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
     setError("");
     setBusy(true);
     try {
+      if (mode === "signup" && password !== confirmPassword) {
+        setError("Passwords do not match.");
+        setBusy(false);
+        return;
+      }
       const out = mode === "login"
         ? await api.login(email, password)
-        : await api.signup({ company_name: company, email, password, name, country, currency, org_type: orgType, timezone, location });
+        : await api.signup({ name, email, password });
       saveSession(out);
       if (!out.tenant_id) {
         router.push("/organizations/new");
@@ -82,11 +82,10 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
             <span style={{ fontWeight: 650, letterSpacing: "-0.02em" }}>Flow</span>
           </div>
           <h2>{mode === "login" ? "Welcome back" : "Create your workspace"}</h2>
-          <p className="auth-sub">
-            {mode === "login"
-              ? "Sign in to see what Flow has ready for you."
-              : "Create your workspace. Only the name is required. You can add details later."}
-          </p>
+          {mode === "login" && <p className="auth-sub">Sign in to see what Flow has ready for you.</p>}
+          {/* Signup subtitle commented out to keep the form on one screen:
+          <p className="auth-sub">Create your workspace. Only the name is required. You can add details later.</p>
+          */}
 
           <div className="seg">
             <Link href={`/login${qs}`} className={mode === "login" ? "on" : ""} style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>Log in</Link>
@@ -95,47 +94,8 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
 
           {mode === "signup" && (
             <>
-              <label htmlFor="auth-company">Organization name</label>
-              <input id="auth-company" value={company} onChange={(e) => setCompany(e.target.value)} required placeholder="Acme Inc" />
-              <div className="form-grid-2">
-                <div>
-                  <label htmlFor="auth-type">Type of organization</label>
-                  <input id="auth-type" list="auth-type-list" value={orgType} onChange={(e) => setOrgType(e.target.value)} placeholder="Company, NGO, school…" maxLength={80} />
-                  <datalist id="auth-type-list">
-                    <option value="Company" /><option value="NGO" /><option value="School" /><option value="Charity" /><option value="Cooperative" /><option value="Government body" /><option value="Partnership" />
-                  </datalist>
-                </div>
-                <div>
-                  <label htmlFor="auth-name">Your name</label>
-                  <input id="auth-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Optional" />
-                </div>
-              </div>
-              <div className="form-grid-2">
-                <div>
-                  <label htmlFor="auth-country">Jurisdiction (country code)</label>
-                  <input id="auth-country" list="auth-country-list" value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} placeholder="GM, US, GB…" maxLength={2} />
-                  <datalist id="auth-country-list">
-                    <option value="GM">Gambia</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="KE">Kenya</option><option value="TZ">Tanzania</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="ZA">South Africa</option><option value="CA">Canada</option><option value="AU">Australia</option><option value="DE">Germany</option><option value="FR">France</option><option value="IN">India</option><option value="AE">United Arab Emirates</option>
-                  </datalist>
-                </div>
-                <div>
-                  <label htmlFor="auth-currency">Default currency</label>
-                  <input id="auth-currency" value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} placeholder="USD, GMD, GBP…" maxLength={3} />
-                </div>
-              </div>
-              <div className="form-grid-2">
-                <div>
-                  <label htmlFor="auth-location">Location</label>
-                  <input id="auth-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City or region" maxLength={200} />
-                </div>
-                <div>
-                  <label htmlFor="auth-tz">Time zone</label>
-                  <input id="auth-tz" list="auth-tz-list" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Africa/Banjul" maxLength={64} />
-                  <datalist id="auth-tz-list">
-                    <option value="UTC" /><option value="Africa/Banjul" /><option value="Africa/Lagos" /><option value="Africa/Nairobi" /><option value="Africa/Dar_es_Salaam" /><option value="Africa/Johannesburg" /><option value="Europe/London" /><option value="Europe/Paris" /><option value="America/New_York" /><option value="America/Los_Angeles" /><option value="Asia/Dubai" /><option value="Asia/Singapore" /><option value="Australia/Sydney" />
-                  </datalist>
-                </div>
-              </div>
+              <label htmlFor="auth-name">Full name</label>
+              <input id="auth-name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Your full name" maxLength={120} autoComplete="name" />
             </>
           )}
 
@@ -144,10 +104,17 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
           <label htmlFor="auth-password">Password</label>
           <input id="auth-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="At least 10 characters" autoComplete={mode === "login" ? "current-password" : "new-password"} />
 
+          {mode === "signup" && (
+            <>
+              <label htmlFor="auth-confirm">Confirm password</label>
+              <input id="auth-confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required placeholder="Repeat your password" autoComplete="new-password" />
+            </>
+          )}
+
           {error && <div className="error" role="alert" style={{ marginTop: 14 }}>{error}</div>}
 
           <button className="primary auth-submit" disabled={busy}>
-            {busy ? "Working…" : mode === "login" ? "Log in" : "Create organisation"}
+            {busy ? "Working…" : mode === "login" ? "Log in" : "Create account"}
           </button>
           <p className="auth-note">
             Flow never approves its own work. Money and changes wait for a person to sign off.
