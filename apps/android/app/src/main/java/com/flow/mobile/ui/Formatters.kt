@@ -85,7 +85,7 @@ object Formats {
         val numFmt = NumberFormat.getNumberInstance(Locale.US)
         numFmt.minimumFractionDigits = digits
         numFmt.maximumFractionDigits = digits
-        val amount = numFmt.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
+        val amount = numFmt.format(java.math.BigDecimal(cents).divide(divisor, digits, java.math.RoundingMode.HALF_UP))
         if (cur == null) return if (code.isNotBlank()) "$code $amount" else amount
         val symbol = cur.getSymbol(Locale.US)
         return if (symbol == code) "$code $amount" else "$symbol$amount"
@@ -107,7 +107,7 @@ object Formats {
         val nf = NumberFormat.getNumberInstance(Locale.US)
         nf.minimumFractionDigits = digits
         nf.maximumFractionDigits = digits
-        return nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
+        return nf.format(java.math.BigDecimal(cents).divide(divisor, digits, java.math.RoundingMode.HALF_UP))
     }
 
     /** Leave is stored in hundredths of a day (2500 = 25 days). */
