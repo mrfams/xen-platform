@@ -518,6 +518,13 @@ class FlowRepository(
 
     suspend fun decideLeave(id: String, approve: Boolean) { api.postUnit("/v1/leave-requests/${enc(id)}/decide", buildJsonObject { put("approve", approve) }.toString()) }
 
+    // ---------- timesheets ----------
+    suspend fun timesheets(status: String = ""): List<Timesheet> =
+        try { json.decodeFromString(ListSerializer(Timesheet.serializer()), api.request("GET", "/v1/timesheets?status=${enc(status)}")) } catch (_: Exception) { emptyList() }
+
+    suspend fun approveTimesheet(id: String) { api.postUnit("/v1/timesheets/${enc(id)}/approve") }
+    suspend fun rejectTimesheet(id: String, reason: String) { api.postUnit("/v1/timesheets/${enc(id)}/reject", buildJsonObject { put("reason", reason) }.toString()) }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
