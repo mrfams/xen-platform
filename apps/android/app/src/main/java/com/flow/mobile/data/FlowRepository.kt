@@ -536,6 +536,15 @@ class FlowRepository(
         api.postUnit("/v1/vat-filings/${enc(id)}/file", buildJsonObject { if (reference.isNotBlank()) put("reference", reference) }.toString())
     }
 
+    // ---------- periods / month close ----------
+    suspend fun periods(): List<Period> =
+        try { json.decodeFromString(ListSerializer(Period.serializer()), api.request("GET", "/v1/periods")) } catch (_: Exception) { emptyList() }
+
+    suspend fun lockPeriod(id: String) { api.postUnit("/v1/periods/${enc(id)}/lock") }
+    suspend fun reopenPeriod(id: String, reason: String = "") { api.postUnit("/v1/periods/${enc(id)}/reopen", buildJsonObject { put("reason", reason) }.toString()) }
+    suspend fun periodChecklist(id: String, lock: Boolean = false, force: Boolean = false): String =
+        try { api.post("/v1/periods/${enc(id)}/checklist", buildJsonObject { put("lock", lock); put("force", force) }.toString()) } catch (_: Exception) { "" }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())

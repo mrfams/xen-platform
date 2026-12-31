@@ -93,6 +93,7 @@ fun MeScreen(
     onOpenLeaveTeam: () -> Unit = {},
     onOpenTimesheets: () -> Unit = {},
     onOpenVat: () -> Unit = {},
+    onOpenPeriods: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -241,6 +242,8 @@ fun MeScreen(
                     MenuRow("Timesheets", "Review and approve") { onOpenTimesheets() }
                     DividerLine()
                     MenuRow("VAT returns", "Draft and file") { onOpenVat() }
+                    DividerLine()
+                    MenuRow("Month close", "Periods and lock") { onOpenPeriods() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

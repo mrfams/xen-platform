@@ -260,6 +260,15 @@ data class VATFiling(
 )
 
 @Serializable
+data class Period(
+    val id: String = "",
+    val label: String = "",
+    val start_date: String = "",
+    val end_date: String = "",
+    val status: String = "",
+)
+
+@Serializable
 data class Expense(
     val id: String = "",
     val number: String = "",
