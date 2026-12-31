@@ -96,6 +96,8 @@ fun MeScreen(
     onOpenPeriods: () -> Unit = {},
     onOpenBankAccounts: () -> Unit = {},
     onOpenUnmatched: () -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
+    onOpenOnboarding: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -250,6 +252,10 @@ fun MeScreen(
                     MenuRow("Bank accounts", "Cash and bank") { onOpenBankAccounts() }
                     DividerLine()
                     MenuRow("Unmatched lines", "Bank lines to reconcile") { onOpenUnmatched() }
+                    DividerLine()
+                    MenuRow("Documents", "Records and expiry") { onOpenDocuments() }
+                    DividerLine()
+                    MenuRow("Onboarding", "Checklist and steps") { onOpenOnboarding() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

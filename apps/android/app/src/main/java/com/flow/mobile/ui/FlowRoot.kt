@@ -39,6 +39,8 @@ import com.flow.mobile.ui.screens.VatScreen
 import com.flow.mobile.ui.screens.PeriodsScreen
 import com.flow.mobile.ui.screens.BankAccountsScreen
 import com.flow.mobile.ui.screens.UnmatchedLinesScreen
+import com.flow.mobile.ui.screens.DocumentsScreen
+import com.flow.mobile.ui.screens.OnboardingScreen
 import com.flow.mobile.ui.screens.TaxProfileScreen
 import com.flow.mobile.ui.screens.JournalsScreen
 import com.flow.mobile.ui.screens.ReportsScreen
@@ -121,6 +123,8 @@ private fun SignedInNav(app: AppContainer) {
                 onOpenPeriods = { nav.navigate("periods") },
                 onOpenBankAccounts = { nav.navigate("bankaccounts") },
                 onOpenUnmatched = { nav.navigate("unmatched") },
+                onOpenDocuments = { nav.navigate("documents") },
+                onOpenOnboarding = { nav.navigate("onboarding") },
                 onOpenOrganization = { nav.navigate("organization") },
                 onOpenNewOrg = { nav.navigate("new-org") },
             )
@@ -204,6 +208,12 @@ private fun SignedInNav(app: AppContainer) {
         }
         composable("unmatched") {
             UnmatchedLinesScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("documents") {
+            DocumentsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("onboarding") {
+            OnboardingScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("organization") {
             OrganizationScreen(

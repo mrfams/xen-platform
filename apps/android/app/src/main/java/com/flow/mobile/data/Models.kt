@@ -291,6 +291,35 @@ data class UnmatchedLine(
 )
 
 @Serializable
+data class Document(
+    val id: String = "",
+    val employee_id: String = "",
+    val doc_type: String = "",
+    val title: String = "",
+    val issuer: String = "",
+    val issue_date: String = "",
+    val expiry_date: String = "",
+    val reference: String = "",
+    val note: String = "",
+    val days_to_expiry: Int = 0,
+    val esign_status: String = "",
+    val version: Int = 0,
+)
+
+@Serializable
+data class OnboardStep(
+    val id: String = "",
+    val employee_id: String = "",
+    val step_key: String = "",
+    val label: String = "",
+    val due_date: String = "",
+    val status: String = "",
+    val completed_at: String = "",
+    val owner_role: String = "",
+    val kind: String = "",
+)
+
+@Serializable
 data class Expense(
     val id: String = "",
     val number: String = "",

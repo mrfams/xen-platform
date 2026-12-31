@@ -80,6 +80,8 @@ fun MainShell(
     onOpenPeriods: () -> Unit = {},
     onOpenBankAccounts: () -> Unit = {},
     onOpenUnmatched: () -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
+    onOpenOnboarding: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -208,6 +210,8 @@ fun MainShell(
                 onOpenPeriods = onOpenPeriods,
                 onOpenBankAccounts = onOpenBankAccounts,
                 onOpenUnmatched = onOpenUnmatched,
+                onOpenDocuments = onOpenDocuments,
+                onOpenOnboarding = onOpenOnboarding,
                 onOpenOrganization = onOpenOrganization,
                 onOpenNewOrg = onOpenNewOrg,
             )

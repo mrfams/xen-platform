@@ -553,6 +553,20 @@ class FlowRepository(
     suspend fun unmatchedLines(): List<UnmatchedLine> =
         try { json.decodeFromString(ListSerializer(UnmatchedLine.serializer()), api.request("GET", "/v1/bank-imports/unmatched")) } catch (_: Exception) { emptyList() }
 
+    // ---------- records: documents ----------
+    suspend fun documents(employeeId: String = "", expiringWithinDays: Int = 0): List<Document> =
+        try { json.decodeFromString(ListSerializer(Document.serializer()), api.request("GET", "/v1/documents?employee_id=${enc(employeeId)}&expiring_within_days=$expiringWithinDays")) } catch (_: Exception) { emptyList() }
+
+    // ---------- onboarding ----------
+    suspend fun onboardingSteps(employeeId: String = ""): List<OnboardStep> =
+        try { json.decodeFromString(ListSerializer(OnboardStep.serializer()), api.request("GET", "/v1/onboarding-steps?employee_id=${enc(employeeId)}")) } catch (_: Exception) { emptyList() }
+
+    suspend fun setOnboardingStep(employeeId: String, stepKey: String, label: String = "", dueDate: String = "", status: String = "done", note: String = "") {
+        api.postUnit("/v1/onboarding-steps", buildJsonObject {
+            put("employee_id", employeeId); put("step_key", stepKey); put("label", label); put("due_date", dueDate); put("status", status); put("note", note)
+        }.toString())
+    }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
