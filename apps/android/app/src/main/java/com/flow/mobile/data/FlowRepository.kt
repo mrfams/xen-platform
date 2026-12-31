@@ -491,6 +491,15 @@ class FlowRepository(
     suspend fun trialBalance(asOf: String = ""): TrialBalance =
         try { json.decodeFromString(TrialBalance.serializer(), api.request("GET", "/v1/reports/trial-balance?as_of=${enc(asOf.ifBlank { java.time.LocalDate.now().toString() })}")) } catch (_: Exception) { TrialBalance() }
 
+    suspend fun plRange(from: String, to: String): String =
+        try { api.request("GET", "/v1/reports/pl?from=${enc(from)}&to=${enc(to)}") } catch (_: Exception) { "" }
+
+    suspend fun balanceSheet(asOf: String = ""): String =
+        try { api.request("GET", "/v1/reports/balance-sheet?as_of=${enc(asOf.ifBlank { java.time.LocalDate.now().toString() })}") } catch (_: Exception) { "" }
+
+    suspend fun aging(): String =
+        try { api.request("GET", "/v1/reports/aging") } catch (_: Exception) { "" }
+
     // ---------- payroll: pay runs ----------
     suspend fun payRuns(): List<PayRun> =
         try { json.decodeFromString(ListSerializer(PayRun.serializer()), api.request("GET", "/v1/pay-runs")) } catch (_: Exception) { emptyList() }

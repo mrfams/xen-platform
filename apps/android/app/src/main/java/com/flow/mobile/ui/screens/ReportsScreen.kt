@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,12 +33,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.flow.mobile.data.ApiException
 import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.ReportRow
+import com.flow.mobile.data.TrialBalance
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowCard
@@ -51,20 +52,31 @@ import kotlinx.coroutines.launch
 fun ReportsScreen(app: AppContainer, onBack: () -> Unit) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
-    var tb by remember { mutableStateOf<com.flow.mobile.data.TrialBalance?>(null) }
+    var mode by remember { mutableStateOf("tb") }
+    var tb by remember { mutableStateOf<TrialBalance?>(null) }
+    var raw by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var asOf by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    val asOf = java.time.LocalDate.now().toString()
+    val from = java.time.LocalDate.now().withDayOfMonth(1).toString()
+    val to = asOf
 
     fun load() {
         scope.launch {
             refreshing = true
             error = ""
-            try { tb = repo.trialBalance(asOf) } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
+            try {
+                when (mode) {
+                    "tb" -> tb = repo.trialBalance(asOf)
+                    "pl" -> raw = repo.plRange(from, to)
+                    "bs" -> raw = repo.balanceSheet(asOf)
+                    "aging" -> raw = repo.aging()
+                }
+            } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
         }
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(mode) { loading = true; load() }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(
@@ -76,60 +88,77 @@ fun ReportsScreen(app: AppContainer, onBack: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Reports", style = MaterialTheme.typography.headlineLarge)
-                Text("Trial balance", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Trial balance, P&L, balance sheet, aging", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             IconButton(onClick = { load() }, enabled = !refreshing) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-
+        Row(modifier = Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = mode == "tb", onClick = { mode = "tb" }, label = { Text("Trial balance") })
+            FilterChip(selected = mode == "pl", onClick = { mode = "pl" }, label = { Text("P&L") })
+            FilterChip(selected = mode == "bs", onClick = { mode = "bs" }, label = { Text("Balance sheet") })
+            FilterChip(selected = mode == "aging", onClick = { mode = "aging" }, label = { Text("Aging") })
+        }
         if (error.isNotBlank()) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { ErrorBanner(error, onRetry = { load() }) }
         }
-
-        val data = tb
-        if (data != null) {
-            Row(modifier = Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("As of $asOf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                StatusPill(if (data.balanced) "Balanced" else "Unbalanced", if (data.balanced) PillTone.Good else PillTone.Bad)
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (loading) {
-                item { FlowCard { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading report…", style = MaterialTheme.typography.bodyMedium) } } }
-            } else if (data == null || data.rows.isEmpty()) {
-                item { EmptyState(icon = Icons.Rounded.Refresh, title = "No data", body = "No posted entries yet.") }
-            } else {
-                items(data.rows, key = { it.code }) { r: ReportRow ->
-                    FlowCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${r.code} ${r.name}".trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(r.type, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when (mode) {
+            "tb" -> {
+                val data = tb
+                if (data != null) {
+                    Row(modifier = Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("As of $asOf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        StatusPill(if (data.balanced) "Balanced" else "Unbalanced", if (data.balanced) PillTone.Good else PillTone.Bad)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (loading) {
+                        item { FlowCard { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading report…", style = MaterialTheme.typography.bodyMedium) } } }
+                    } else if (data == null || data.rows.isEmpty()) {
+                        item { EmptyState(icon = Icons.Rounded.Refresh, title = "No data", body = "No posted entries yet.") }
+                    } else {
+                        items(data.rows, key = { it.code }) { r: ReportRow ->
+                            FlowCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${r.code} ${r.name}".trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                        Text(r.type, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("D ${Formats.money(r.debit_cents, null)}", style = MaterialTheme.typography.bodySmall)
+                                        Text("C ${Formats.money(r.credit_cents, null)}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("D ${Formats.money(r.debit_cents, null)}", style = MaterialTheme.typography.bodySmall)
-                                Text("C ${Formats.money(r.credit_cents, null)}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        item {
+                            FlowCard {
+                                Row { Text("Total debit", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)); Text(Formats.money(data.total_debit_cents, null), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
+                                Row { Text("Total credit", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)); Text(Formats.money(data.total_credit_cents, null), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
                             }
                         }
                     }
                 }
-                item {
-                    FlowCard {
-                        Row {
-                            Text("Total debit", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text(Formats.money(data.total_debit_cents, null), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        }
-                        Row {
-                            Text("Total credit", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text(Formats.money(data.total_credit_cents, null), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                ) {
+                    if (loading) {
+                        item { FlowCard { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading…", style = MaterialTheme.typography.bodyMedium) } } }
+                    } else {
+                        item {
+                            FlowCard {
+                                Text(raw.ifBlank { "No data." }, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                            }
                         }
                     }
                 }
