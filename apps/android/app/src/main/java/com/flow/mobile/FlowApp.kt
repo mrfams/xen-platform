@@ -80,13 +80,18 @@ class FlowApp : Application() {
     private fun registerNetworkSync() {
         try {
             val cm = getSystemService(ConnectivityManager::class.java) ?: return
-            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     if (container.session.isSignedIn && !container.queue.state.value.isEmpty) {
                         appScope.launch { container.repository.syncPunches() }
                     }
                 }
-            })
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                cm.registerDefaultNetworkCallback(callback)
+            } else {
+                cm.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), callback)
+            }
         } catch (_: Exception) { /* optional */ }
     }
 }
