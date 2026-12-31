@@ -10,6 +10,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 	"flow/api/internal/rulcalc"
 )
 
@@ -166,6 +167,13 @@ func (s *Service) CreateComponentDef(ctx context.Context, in ComponentDef) (Comp
 	}
 	if in.Category == "" {
 		in.Category = in.Kind
+	}
+	if in.Currency != "" {
+		cur, cerr := refdata.CheckCurrency(in.Currency, false)
+		if cerr != nil {
+			return ComponentDef{}, httpx.BadRequest(cerr.Error())
+		}
+		in.Currency = cur
 	}
 	if err := s.tenant(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `

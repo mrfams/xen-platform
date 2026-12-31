@@ -6,12 +6,18 @@ import (
 
 	"flow/api/internal/app"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // org registers the universal organization model endpoints: profile,
 // switching, roles and permissions, member lifecycle, invitations,
 // ownership transfer, structure, teams, and locations.
 func (s *Server) org(mux *http.ServeMux) {
+	// ---- fixed reference lists (countries, currencies, time zones)
+	mux.HandleFunc("GET /v1/reference", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, refdata.Reference())
+	})
+
 	// ---- active organization and switching
 	mux.HandleFunc("POST /v1/auth/switch-org", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

@@ -220,6 +220,7 @@ var openAPIRoutes = []string{
 	"GET /v1/raise-proposals",
 	"GET /v1/recognitions",
 	"GET /v1/recurring-journals",
+	"GET /v1/reference",
 	"GET /v1/reports/absence",
 	"GET /v1/reports/aging",
 	"GET /v1/reports/allowance-breakdown",

@@ -80,22 +80,30 @@ object Formats {
     fun money(cents: Long, currencyCode: String?): String {
         val code = currencyCode?.uppercase().orEmpty()
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
+        val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
+        val divisor = Math.pow(10.0, digits.toDouble())
         val nf = NumberFormat.getCurrencyInstance(Locale.getDefault())
         if (cur != null) {
             nf.currency = cur
-            return nf.format(cents / 100.0)
+            nf.minimumFractionDigits = digits
+            nf.maximumFractionDigits = digits
+            return nf.format(cents / divisor)
         }
-        nf.maximumFractionDigits = 2
-        nf.minimumFractionDigits = 2
-        val num = nf.format(cents / 100.0)
+        nf.minimumFractionDigits = digits
+        nf.maximumFractionDigits = digits
+        val num = nf.format(cents / divisor)
         return if (code.isNotBlank()) "$code $num" else num
     }
 
-    fun plainAmount(cents: Long): String {
+    fun plainAmount(cents: Long, currencyCode: String? = null): String {
+        val code = currencyCode?.uppercase().orEmpty()
+        val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
+        val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
+        val divisor = Math.pow(10.0, digits.toDouble())
         val nf = NumberFormat.getNumberInstance(Locale.getDefault())
-        nf.minimumFractionDigits = 2
-        nf.maximumFractionDigits = 2
-        return nf.format(cents / 100.0)
+        nf.minimumFractionDigits = digits
+        nf.maximumFractionDigits = digits
+        return nf.format(cents / divisor)
     }
 
     /** Leave is stored in hundredths of a day (2500 = 25 days). */

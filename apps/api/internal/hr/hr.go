@@ -16,6 +16,7 @@ import (
 	"flow/api/internal/meta"
 	"flow/api/internal/push"
 	"flow/api/internal/quota"
+	"flow/api/internal/refdata"
 )
 
 // Service operates on HR tables.
@@ -1569,6 +1570,10 @@ type HolidayView struct {
 func (s *Service) CreateHoliday(ctx context.Context, country, region, name, holidayDate string, recurring bool) (HolidayView, error) {
 	if name == "" || holidayDate == "" {
 		return HolidayView{}, httpx.BadRequest("name and holiday_date required")
+	}
+	var cerr error
+	if country, cerr = refdata.CheckCountry(country, true); cerr != nil {
+		return HolidayView{}, httpx.BadRequest(cerr.Error())
 	}
 	var out HolidayView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {

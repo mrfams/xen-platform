@@ -402,8 +402,8 @@ function WaitingDetailInner() {
                 <div key={i} className="bill-line">
                   <span className="bill-line-desc">{String(l.description ?? "Line")}</span>
                   <span>{String(l.quantity ?? "1")}</span>
-                  <span className="money">{moneyFmt(unit)}</span>
-                  <span className="money">{moneyFmt(lineTotal)}</span>
+                  <span className="money">{moneyFmt(unit, bill?.currency)}</span>
+                  <span className="money">{moneyFmt(lineTotal, bill?.currency)}</span>
                 </div>
               );
             })}
@@ -413,26 +413,26 @@ function WaitingDetailInner() {
         <div className="result-fields">
           <div className="result-field">
             <span className="result-k">Subtotal</span>
-            <span className="result-v">{moneyFmt(bill.subtotal_cents ?? 0)}</span>
+            <span className="result-v">{moneyFmt(bill.subtotal_cents ?? 0, bill?.currency)}</span>
           </div>
           <div className="result-field">
             <span className="result-k">Tax</span>
-            <span className="result-v">{moneyFmt(bill.tax_cents ?? 0)}</span>
+            <span className="result-v">{moneyFmt(bill.tax_cents ?? 0, bill?.currency)}</span>
           </div>
           <div className="result-field bill-total-row">
             <span className="result-k">Total</span>
-            <span className="result-v big">{moneyFmt(billTotal(bill))}</span>
+            <span className="result-v big">{moneyFmt(billTotal(bill), bill?.currency)}</span>
           </div>
           {typeof bill.paid_cents === "number" && bill.paid_cents > 0 && (
             <div className="result-field">
               <span className="result-k">Paid</span>
-              <span className="result-v">{moneyFmt(bill.paid_cents)}</span>
+              <span className="result-v">{moneyFmt(bill.paid_cents, bill?.currency)}</span>
             </div>
           )}
           {typeof bill.remaining_cents === "number" && bill.remaining_cents !== billTotal(bill) && (
             <div className="result-field">
               <span className="result-k">Left to pay</span>
-              <span className="result-v">{moneyFmt(bill.remaining_cents)}</span>
+              <span className="result-v">{moneyFmt(bill.remaining_cents, bill?.currency)}</span>
             </div>
           )}
           {bill.journal_id && (
@@ -660,7 +660,7 @@ function WaitingDetailInner() {
                         : `Bill ${billTitle(bill)} is approved and ready to post`}
                   </span>
                   <p className="brief-line">
-                    From {billVendor(bill)}. Total {moneyFmt(billTotal(bill))}
+                    From {billVendor(bill)}. Total {moneyFmt(billTotal(bill), bill?.currency)}
                     {bill.due_date ? `, due ${String(bill.due_date).slice(0, 10)}` : ""}.
                   </p>
                   <p className="brief-line">

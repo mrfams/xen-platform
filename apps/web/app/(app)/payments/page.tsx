@@ -1,15 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatMoney as money } from "../../../lib/money";
 import { api, userActionFor } from "../../../lib/api";
 import { askConfirm } from "../../../lib/dialog";
-
-function money(cents: number | undefined): string {
-  return (Number(cents ?? 0) / 100).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 // Payment runs: the list, the bank file for each run, and the execute step.
 // Maker-checker: the API refuses to let the creator execute their own run.

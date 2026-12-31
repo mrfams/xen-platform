@@ -13,6 +13,7 @@ import (
 	"flow/api/internal/audit"
 	"flow/api/internal/auth"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // CustomField is an organization-defined label/value pair.
@@ -100,14 +101,30 @@ func cleanOrgType(v string) (string, error) {
 }
 
 func cleanTimezone(v string) (string, error) {
-	v = strings.TrimSpace(v)
+	v = refdata.NormalizeTimezone(v)
 	if v == "" {
 		return "UTC", nil
 	}
 	if len(v) > 64 {
 		return "", httpx.BadRequest("time zone is too long")
 	}
+	if !refdata.ValidTimezone(v) {
+		return "", httpx.BadRequest("time zone must be a real IANA time zone, for example UTC or Africa/Banjul")
+	}
 	return v, nil
+}
+
+// tenantHasFinancialActivity reports whether money records already exist.
+// The base currency is locked after that point, like QuickBooks and Xero.
+func tenantHasFinancialActivity(ctx context.Context, tx pgx.Tx, tenantID string) (bool, error) {
+	var used bool
+	err := tx.QueryRow(ctx, `
+		select exists(select 1 from invoices where tenant_id=$1)
+		    or exists(select 1 from bills where tenant_id=$1)
+		    or exists(select 1 from journals where tenant_id=$1)
+		    or exists(select 1 from pay_runs where tenant_id=$1)
+		    or exists(select 1 from payments where tenant_id=$1)`, tenantID).Scan(&used)
+	return used, err
 }
 
 func scanOrg(row interface{ Scan(...any) error }) (OrgView, error) {
@@ -186,22 +203,26 @@ func (s *Service) UpdateOrganization(ctx context.Context, in OrgUpdateInput) (Or
 			}
 			next.OrgType = v
 		}
+		currencyChanged := false
 		if in.Country != nil {
-			next.Country = strings.ToUpper(strings.TrimSpace(*in.Country))
-			if len(next.Country) > 2 {
-				return httpx.BadRequest("country must be a two-letter code")
+			v, err := refdata.CheckCountry(*in.Country, false)
+			if err != nil {
+				return httpx.BadRequest(err.Error())
 			}
+			next.Country = v
 		}
 		if in.Currency != nil {
-			next.Currency = strings.ToUpper(strings.TrimSpace(*in.Currency))
-			if len(next.Currency) > 3 {
-				return httpx.BadRequest("currency must be a three-letter code")
+			v, err := refdata.CheckCurrency(*in.Currency, false)
+			if err != nil {
+				return httpx.BadRequest(err.Error())
 			}
+			currencyChanged = v != refdata.NormalizeCurrency(before.Currency)
+			next.Currency = v
 		}
 		if in.Timezone != nil {
-			v, err := cleanTimezone(*in.Timezone)
+			v, err := refdata.CheckTimezone(*in.Timezone, false)
 			if err != nil {
-				return err
+				return httpx.BadRequest(err.Error())
 			}
 			next.Timezone = v
 		}
@@ -247,6 +268,15 @@ func (s *Service) UpdateOrganization(ctx context.Context, in OrgUpdateInput) (Or
 		if next.Timezone == "" {
 			next.Timezone = "UTC"
 		}
+		if currencyChanged {
+			used, err := tenantHasFinancialActivity(ctx, tx, tid)
+			if err != nil {
+				return err
+			}
+			if used {
+				return httpx.Conflict("base currency cannot be changed after money records exist. Create a new organization or contact support.")
+			}
+		}
 		raw, _ := json.Marshal(next.CustomFields)
 		if _, err := tx.Exec(ctx, `
 			update tenants set name=$2, org_type=$3, country=$4, currency=$5, timezone=$6,
@@ -257,11 +287,16 @@ func (s *Service) UpdateOrganization(ctx context.Context, in OrgUpdateInput) (Or
 			next.Location, next.LegalName, next.RegistrationNumber, next.TaxID, next.Address, string(raw)); err != nil {
 			return err
 		}
-		// Keep the initial legal entity's country/currency/timezone in step when
-		// the organization is still on its first entity.
+		// Keep the main legal entity in step with the organization profile.
+		// A value changed by hand on the entity itself stays untouched.
 		if _, err := tx.Exec(ctx, `
-			update legal_entities set country=$2, currency=$3, timezone=$4
-			where tenant_id=$1 and code='MAIN' and (country='' or currency='')`, tid, next.Country, next.Currency, next.Timezone); err != nil {
+			update legal_entities set
+			  country = case when country='' or upper(country)=upper($5) then $2 else country end,
+			  currency = case when currency='' or upper(currency)=upper($6) then $3 else currency end,
+			  timezone = case when timezone='' or timezone=$7 then $4 else timezone end
+			where tenant_id=$1 and code='MAIN'`,
+			tid, next.Country, next.Currency, next.Timezone,
+			before.Country, before.Currency, before.Timezone); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, tid, "organization.update", "organization", tid,
@@ -292,19 +327,23 @@ func (s *Service) CreateOrganization(ctx context.Context, in OrgCreateInput) (Or
 	if err != nil {
 		return OrgView{}, err
 	}
-	country := strings.ToUpper(strings.TrimSpace(in.Country))
-	if country == "" {
-		country = "US"
+	country, err := refdata.CheckCountry(in.Country, true)
+	if err != nil {
+		return OrgView{}, httpx.BadRequest(err.Error())
 	}
-	if len(country) > 2 {
-		return OrgView{}, httpx.BadRequest("country must be a two-letter code")
+	currency, err := refdata.CheckCurrency(in.Currency, true)
+	if err != nil {
+		return OrgView{}, httpx.BadRequest(err.Error())
 	}
-	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
-	if currency == "" {
-		currency = "USD"
-	}
-	if len(currency) > 3 {
-		return OrgView{}, httpx.BadRequest("currency must be a three-letter code")
+	if country == "" && currency == "" {
+		country, currency = "US", "USD"
+	} else if country == "" {
+		return OrgView{}, httpx.BadRequest("country is required when a currency is set")
+	} else if currency == "" {
+		currency = refdata.DefaultCurrency(country)
+		if currency == "" {
+			return OrgView{}, httpx.BadRequest("currency is required for that country")
+		}
 	}
 	legalName := strings.TrimSpace(in.LegalName)
 	if legalName == "" {
@@ -629,17 +668,21 @@ func (s *Service) CreateLocation(ctx context.Context, in LocationInput) (Locatio
 	if len(name) > 120 || len(kind) > 40 || len(in.City) > 120 || len(in.Address) > 300 || len(in.Timezone) > 64 {
 		return LocationView{}, httpx.BadRequest("location field is too long")
 	}
-	country := strings.ToUpper(strings.TrimSpace(in.Country))
-	if len(country) > 2 {
-		return LocationView{}, httpx.BadRequest("country must be a two-letter code")
+	country, err := refdata.CheckCountry(in.Country, true)
+	if err != nil {
+		return LocationView{}, httpx.BadRequest(err.Error())
+	}
+	timezone, err := refdata.CheckTimezone(in.Timezone, true)
+	if err != nil {
+		return LocationView{}, httpx.BadRequest(err.Error())
 	}
 	var out LocationView
-	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
+	err = s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
 			insert into org_locations (tenant_id, name, kind, country, city, address, timezone)
 			values ($1,$2,$3,$4,$5,$6,$7)
 			returning id::text, name, kind, country, city, address, timezone`,
-			httpx.TenantID(ctx), name, kind, country, strings.TrimSpace(in.City), strings.TrimSpace(in.Address), strings.TrimSpace(in.Timezone)).
+			httpx.TenantID(ctx), name, kind, country, strings.TrimSpace(in.City), strings.TrimSpace(in.Address), timezone).
 			Scan(&out.ID, &out.Name, &out.Kind, &out.Country, &out.City, &out.Address, &out.Timezone)
 		if qerr != nil {
 			var pgErr *pgconn.PgError

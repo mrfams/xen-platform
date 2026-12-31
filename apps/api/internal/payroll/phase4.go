@@ -12,6 +12,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // ---------- Pay groups ----------
@@ -45,6 +46,14 @@ func (s *Service) CreatePayGroup(ctx context.Context, in PayGroupInput) (string,
 	tenantID := httpx.TenantID(ctx)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.Currency == "" {
+			_ = tx.QueryRow(ctx, `select coalesce(currency,'') from tenants where id=$1`, tenantID).Scan(&in.Currency)
+		}
+		cur, cerr := refdata.CheckCurrency(in.Currency, false)
+		if cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		}
+		in.Currency = cur
 		qerr := tx.QueryRow(ctx, `
 			insert into pay_groups (tenant_id, code, name, entity_id, currency, frequency, worker_type, active)
 			values ($1,$2,$3,nullif($4,'')::uuid,$5,$6,$7,coalesce($8,true)) returning id`,
@@ -441,7 +450,10 @@ type StatutoryKindInput struct {
 
 func (s *Service) CreateStatutoryKind(ctx context.Context, in StatutoryKindInput) (string, error) {
 	code := cleanCode(in.Code)
-	country := strings.TrimSpace(strings.ToUpper(in.Country))
+	country, cerr := refdata.CheckCountry(in.Country, false)
+	if cerr != nil {
+		return "", httpx.BadRequest(cerr.Error())
+	}
 	if code == "" || country == "" {
 		return "", httpx.BadRequest("country and code are required")
 	}

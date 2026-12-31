@@ -10,6 +10,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // Phase 2 HR lifecycle. Rules for who may act come from the membership
@@ -541,6 +542,10 @@ func (s *Service) CreateWorkflowTemplate(ctx context.Context, in WorkflowTemplat
 	}
 	if strings.TrimSpace(in.Name) == "" {
 		return "", httpx.BadRequest("name required")
+	}
+	var cerr error
+	if in.Country, cerr = refdata.CheckCountry(in.Country, true); cerr != nil {
+		return "", httpx.BadRequest(cerr.Error())
 	}
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {

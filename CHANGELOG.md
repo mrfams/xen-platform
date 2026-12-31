@@ -1,3 +1,10 @@
+## 2026-12-31 - Real country, currency, and time-zone lists
+
+- One reference list on the server from ISO 3166-1 countries, active ISO 4217 currencies (with decimal places), and IANA time zones. `GET /v1/reference` serves it.
+- Every write that takes a country, currency, or time zone now rejects unknown codes instead of storing free text. This covers organizations, legal entities, locations, parties and CSV import, pay groups, bank accounts, offers, purchase orders, loans, FX rates, permits, holidays, workflow templates, statutory leave, rules, and HR country rules.
+- The organization profile and the `MAIN` legal entity now stay in step in both directions. Changing the base currency is blocked after invoices, bills, journals, pay runs, or payments exist.
+- Web and Android forms use pickers from the server list (new organization, organization settings, locations, legal entities, bank accounts, hiring offers, onboarding). New organizations must choose a real country, currency, and time zone.
+
 ## 2026-12-31 - SAML, connectors, MCP, push, payroll profiles, observability, docs
 
 - Public `/trust` and `/developers` pages, linked in the footer. Data subject request procedure in `docs/legal/DSR-PROCEDURE.md`. RUNBOOK has deploy, backup check, offboarding and two-person purge steps.
@@ -335,6 +342,7 @@ Versions follow semantic versioning. The first production release is pending.
 ## [Unreleased]
 
 ### Added
+
 - Real OIDC sign-in (Authorization Code + PKCE, discovery, JWKS, RS256,
   `iss`/`aud`/`nonce`/`exp`/`email_verified` checks) with `/v1/auth/oidc/login`
   and `/v1/auth/oidc/callback`, and a "Continue with Google" button flag.
@@ -390,10 +398,12 @@ Versions follow semantic versioning. The first production release is pending.
   `/scim/v2`. New migration 0090 adds `scim_tokens` and `scim_users` with RLS.
 
 ### Fixed
+
 - Payment-failure resolve with an empty or invalid `employee_id` returned 500;
   it now returns 400 before any database cast.
 
 ### Security
+
 - Pay runs, payslips, tax profiles, role history, and payroll/salary/overtime/
   allowance/budget reports now require `people.sensitive`. Viewers and employees
   no longer see organisation-wide pay data; self-service stays on `/v1/me/*`.
@@ -406,6 +416,7 @@ Versions follow semantic versioning. The first production release is pending.
   trust package), GitHub CODEOWNERS, PR template, Dependabot, release policy.
 
 ### Fixed
+
 - Signup and password-reset emails failed against Postgres because the outbox
   insert passed an empty tenant UUID; platform emails now store a null tenant.
 - `GET /v1/tenant/export` always returned 500 because it selected a nonexistent
@@ -425,6 +436,7 @@ Versions follow semantic versioning. The first production release is pending.
 - `npm audit --audit-level=high` now fails CI instead of being ignored.
 
 ### Security
+
 - Production config fails closed on weak or missing secrets, missing Upstash
   credentials, and wildcard/localhost origins.
 - Internal worker endpoint requires `X-Flow-Internal-Secret` (constant-time

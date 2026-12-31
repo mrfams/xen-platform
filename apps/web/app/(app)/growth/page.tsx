@@ -7,6 +7,7 @@ import Link from "next/link";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { askText } from "../../../lib/dialog";
 import { badgeClass, moneyFmt } from "../../../lib/ui";
+import { numberToMinor, amountStep } from "../../../lib/money";
 
 type Tab = "performance" | "goals" | "pay";
 
@@ -201,8 +202,8 @@ export default function GrowthPage() {
       async () => {
         await hrApi.createBand({
           job_level: bdLevel.trim(),
-          min_cents: Math.round(Number(bdMin) * 100),
-          max_cents: Math.round(Number(bdMax) * 100),
+          min_cents: numberToMinor(bdMin),
+          max_cents: numberToMinor(bdMax),
         });
         setBdLevel("");
         setBdMin("");
@@ -219,7 +220,7 @@ export default function GrowthPage() {
       async () => {
         const r = await hrApi.proposeRaise({
           employee_id: rsEmp,
-          propose_cents: Math.round(Number(rsAmount) * 100),
+          propose_cents: numberToMinor(rsAmount),
           effective_from: rsFrom,
         });
         setRsAmount("");
@@ -771,7 +772,7 @@ export default function GrowthPage() {
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
+                    step={amountStep()}
                     value={bdMin}
                     onChange={(e) => setBdMin(e.target.value)}
                     required
@@ -782,7 +783,7 @@ export default function GrowthPage() {
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
+                    step={amountStep()}
                     value={bdMax}
                     onChange={(e) => setBdMax(e.target.value)}
                     required
@@ -852,7 +853,7 @@ export default function GrowthPage() {
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
+                    step={amountStep()}
                     value={rsAmount}
                     onChange={(e) => setRsAmount(e.target.value)}
                     required

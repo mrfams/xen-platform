@@ -11,6 +11,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 	"flow/api/internal/rules"
 )
 
@@ -113,6 +114,11 @@ func (s *Service) CreateParty(ctx context.Context, in PartyInput) (PartyView, er
 		if in.Currency == "" {
 			in.Currency = orgCurrency(ctx, tx)
 		}
+		cur, cerr := refdata.CheckCurrency(in.Currency, false)
+		if cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		}
+		in.Currency = cur
 		qerr := tx.QueryRow(ctx, `
 			insert into parties (tenant_id, kind, name, email, tax_id, address, terms_days, currency, credit_limit_cents, credit_hold)
 			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10)
@@ -913,6 +919,15 @@ func (s *Service) SetFXRate(ctx context.Context, in FXInput) error {
 	if in.Base == "" || in.Quote == "" || in.RateMicros <= 0 {
 		return httpx.BadRequest("base_currency, quote_currency and rate_micros required")
 	}
+	base, cerr := refdata.CheckCurrency(in.Base, false)
+	if cerr != nil {
+		return httpx.BadRequest(cerr.Error())
+	}
+	quote, cerr := refdata.CheckCurrency(in.Quote, false)
+	if cerr != nil {
+		return httpx.BadRequest(cerr.Error())
+	}
+	in.Base, in.Quote = base, quote
 	if in.Date == "" {
 		in.Date = time.Now().UTC().Format("2006-01-02")
 	}

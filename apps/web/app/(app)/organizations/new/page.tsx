@@ -7,6 +7,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, redirectToSignIn, token, userActionFor } from "../../../../lib/api";
+import {
+  countryLabel,
+  currencyLabel,
+  defaultCurrencyFor,
+  useReference,
+} from "../../../../lib/reference";
 
 const TYPE_SUGGESTIONS = [
   "Company",
@@ -19,47 +25,9 @@ const TYPE_SUGGESTIONS = [
   "Association",
   "Foundation",
 ];
-const COUNTRIES: [string, string][] = [
-  ["GM", "Gambia"],
-  ["US", "United States"],
-  ["GB", "United Kingdom"],
-  ["KE", "Kenya"],
-  ["TZ", "Tanzania"],
-  ["NG", "Nigeria"],
-  ["GH", "Ghana"],
-  ["ZA", "South Africa"],
-  ["CA", "Canada"],
-  ["AU", "Australia"],
-  ["DE", "Germany"],
-  ["FR", "France"],
-  ["IN", "India"],
-  ["AE", "United Arab Emirates"],
-  ["SN", "Senegal"],
-  ["UG", "Uganda"],
-];
-const TIMEZONES = [
-  "UTC",
-  "Africa/Banjul",
-  "Africa/Lagos",
-  "Africa/Nairobi",
-  "Africa/Dar_es_Salaam",
-  "Africa/Johannesburg",
-  "Africa/Accra",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "America/New_York",
-  "America/Chicago",
-  "America/Los_Angeles",
-  "America/Toronto",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Australia/Sydney",
-];
-
 export default function NewOrganizationPage() {
   const router = useRouter();
+  const { ref, error: refError } = useReference();
   const [checking, setChecking] = useState(true);
   const [form, setForm] = useState({
     name: "",
@@ -94,8 +62,26 @@ export default function NewOrganizationPage() {
       });
   }, []);
 
+  useEffect(() => {
+    if (!ref) return;
+    setForm((f) => {
+      if (f.timezone) return f;
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return { ...f, timezone: ref.timezones.includes(zone) ? zone : "UTC" };
+    });
+  }, [ref]);
+
   function set<K extends keyof typeof form>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function onCountryChange(code: string) {
+    setForm((f) => {
+      const oldDefault = defaultCurrencyFor(ref, f.country);
+      const nextDefault = defaultCurrencyFor(ref, code);
+      const keep = f.currency && f.currency !== oldDefault;
+      return { ...f, country: code, currency: keep ? f.currency : nextDefault };
+    });
   }
 
   async function submit(e: React.FormEvent) {
@@ -105,6 +91,14 @@ export default function NewOrganizationPage() {
       setError("Add an organization name.");
       return;
     }
+    if (!form.country) {
+      setError("Choose a country.");
+      return;
+    }
+    if (!form.currency) {
+      setError("Choose a currency.");
+      return;
+    }
     setBusy(true);
     try {
       const org = await api.createOrganization({
@@ -112,7 +106,7 @@ export default function NewOrganizationPage() {
         org_type: form.org_type.trim(),
         country: form.country.trim().toUpperCase(),
         currency: form.currency.trim().toUpperCase(),
-        timezone: form.timezone.trim(),
+        timezone: form.timezone.trim() || "UTC",
         location: form.location.trim(),
         legal_name: form.legal_name.trim(),
         registration_number: form.registration_number.trim(),
@@ -166,9 +160,9 @@ export default function NewOrganizationPage() {
         )}
       </div>
 
-      {error && (
+      {(error || refError) && (
         <div className="error" role="alert" style={{ marginBottom: 12 }}>
-          {error}
+          {error || refError}
         </div>
       )}
 
@@ -177,8 +171,8 @@ export default function NewOrganizationPage() {
           <div>
             <h2>Organization details</h2>
             <p>
-              Only the name is required. Add other details now or change them later in Organization
-              settings.
+              Name, country, and currency are required. Add other details now or change them later
+              in Organization settings.
             </p>
           </div>
         </div>
@@ -213,29 +207,42 @@ export default function NewOrganizationPage() {
         </div>
         <div className="form-grid-2">
           <div>
-            <label htmlFor="new-org-country">Jurisdiction</label>
+            <label htmlFor="new-org-country">Country</label>
             <select
               id="new-org-country"
               value={form.country}
-              onChange={(e) => set("country", e.target.value)}
+              onChange={(e) => onCountryChange(e.target.value)}
+              required
             >
-              <option value="">Use the default (US)</option>
-              {COUNTRIES.map(([code, name]) => (
-                <option key={code} value={code}>
-                  {name} ({code})
+              <option value="">Choose a country</option>
+              {(ref?.countries ?? []).map((c) => (
+                <option key={c.code} value={c.code}>
+                  {countryLabel(c)}
                 </option>
               ))}
+              {form.country && !(ref?.countries ?? []).some((c) => c.code === form.country) && (
+                <option value={form.country}>{form.country}</option>
+              )}
             </select>
           </div>
           <div>
             <label htmlFor="new-org-currency">Default currency</label>
-            <input
+            <select
               id="new-org-currency"
               value={form.currency}
-              onChange={(e) => set("currency", e.target.value.toUpperCase())}
-              placeholder="USD, GMD, KES…"
-              maxLength={3}
-            />
+              onChange={(e) => set("currency", e.target.value)}
+              required
+            >
+              <option value="">Choose a currency</option>
+              {(ref?.currencies ?? []).map((c) => (
+                <option key={c.code} value={c.code}>
+                  {currencyLabel(c)}
+                </option>
+              ))}
+              {form.currency && !(ref?.currencies ?? []).some((c) => c.code === form.currency) && (
+                <option value={form.currency}>{form.currency}</option>
+              )}
+            </select>
           </div>
         </div>
         <div className="form-grid-2">
@@ -251,19 +258,22 @@ export default function NewOrganizationPage() {
           </div>
           <div>
             <label htmlFor="new-org-tz">Time zone</label>
-            <input
+            <select
               id="new-org-tz"
-              list="new-org-tzs"
               value={form.timezone}
               onChange={(e) => set("timezone", e.target.value)}
-              placeholder="Use the default (UTC)"
-              maxLength={64}
-            />
-            <datalist id="new-org-tzs">
-              {TIMEZONES.map((t) => (
-                <option key={t} value={t} />
+              required
+            >
+              <option value="">Choose a time zone</option>
+              {(ref?.timezones ?? []).map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
               ))}
-            </datalist>
+              {form.timezone && !(ref?.timezones ?? []).includes(form.timezone) && (
+                <option value={form.timezone}>{form.timezone}</option>
+              )}
+            </select>
           </div>
         </div>
 

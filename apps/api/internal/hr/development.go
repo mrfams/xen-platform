@@ -10,6 +10,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // Phase 4: hiring, performance and learning.
@@ -315,6 +316,15 @@ func (s *Service) CreateOffer(ctx context.Context, in OfferInput) (OfferView, er
 		}
 		if in.JobTitle == "" {
 			in.JobTitle = jobTitle
+		}
+		cur := refdata.NormalizeCurrency(in.Currency)
+		if cur == "" {
+			_ = tx.QueryRow(ctx, `select coalesce(currency,'') from tenants where id=$1`, httpx.TenantID(ctx)).Scan(&cur)
+		}
+		if cur, cerr := refdata.CheckCurrency(cur, false); cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		} else {
+			in.Currency = cur
 		}
 		// Insert, then read back with one query.
 		var id string

@@ -15,6 +15,7 @@ import {
 } from "../../../lib/api";
 import { askConfirm } from "../../../lib/dialog";
 import { moneyFmt } from "../../../lib/ui";
+import { amountStep, numberToMinor, minorToNumber } from "../../../lib/money";
 import { IconCopy, IconPlus, IconShield, IconX } from "../../../lib/icons";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -173,8 +174,8 @@ export default function AccessPage() {
           has_row: Boolean(lim.has_row),
         });
         setLimitForm({
-          limit: lim.limit_cents ? String(lim.limit_cents / 100) : "",
-          agentMax: lim.agent_max_cents ? String(lim.agent_max_cents / 100) : "",
+          limit: lim.limit_cents ? String(minorToNumber(lim.limit_cents)) : "",
+          agentMax: lim.agent_max_cents ? String(minorToNumber(lim.agent_max_cents)) : "",
           second: Boolean(lim.second_approver),
         });
       }
@@ -572,7 +573,7 @@ export default function AccessPage() {
     setMsg("");
     setTestNote("");
     try {
-      const cents = (v: string) => Math.max(0, Math.round(Number(v || "0") * 100));
+      const cents = (v: string) => Math.max(0, numberToMinor(v));
       const out = await api.setApprovalLimits({
         limit_cents: cents(limitForm.limit),
         second_approver: limitForm.second,
@@ -1639,7 +1640,7 @@ export default function AccessPage() {
               <input
                 type="number"
                 min="0"
-                step="0.01"
+                step={amountStep()}
                 value={limitForm.limit}
                 onChange={(e) => setLimitForm({ ...limitForm, limit: e.target.value })}
                 placeholder="0"
@@ -1654,7 +1655,7 @@ export default function AccessPage() {
               <input
                 type="number"
                 min="0"
-                step="0.01"
+                step={amountStep()}
                 value={limitForm.agentMax}
                 onChange={(e) => setLimitForm({ ...limitForm, agentMax: e.target.value })}
                 placeholder="0"

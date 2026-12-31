@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
 	"flow/api/internal/outbox"
+	"flow/api/internal/refdata"
 )
 
 // ---------- shared helpers ----------
@@ -442,6 +445,11 @@ func (s *Service) CreatePO(ctx context.Context, in POInput) (string, error) {
 		if in.Currency == "" {
 			in.Currency = orgCurrency(ctx, tx)
 		}
+		cur, cerr := refdata.CheckCurrency(in.Currency, false)
+		if cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		}
+		in.Currency = cur
 		qerr := tx.QueryRow(ctx, `
 			insert into purchase_orders (tenant_id, number, vendor_name, party_id, issue_date, status, currency, created_by)
 			values ($1,$2,$3,nullif($4,'')::uuid,$5,'ordered',$6,nullif($7,'')::uuid) returning id`,
@@ -1695,7 +1703,7 @@ func (s *Service) RunDunning(ctx context.Context, asOf string, dryRun bool) (Dun
 
 	err = s.tenant(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select i.id, i.number, i.customer_name,
+			select i.id, i.number, i.customer_name, i.currency,
 			  coalesce(nullif(i.customer_email,''), p.email, ''), i.due_date::text,
 			  coalesce((select sum(il.quantity*il.unit_cents)::bigint + sum(il.tax_cents) from invoice_lines il where il.invoice_id=i.id and il.tenant_id=$1),0)
 			  - coalesce((select sum(amount_cents) from payments p2 where p2.invoice_id=i.id and p2.kind in ('invoice_payment','write_off') and p2.tenant_id=$1),0)
@@ -1709,15 +1717,18 @@ func (s *Service) RunDunning(ctx context.Context, asOf string, dryRun bool) (Dun
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var id, number, customer, email, due string
+			var id, number, customer, currency, email, due string
 			var remaining int64
-			if err := rows.Scan(&id, &number, &customer, &email, &due, &remaining); err != nil {
+			if err := rows.Scan(&id, &number, &customer, &currency, &email, &due, &remaining); err != nil {
 				return err
 			}
 			if remaining <= 0 {
 				continue
 			}
 			days := daysBetween(due, asOf)
+			if currency == "" {
+				currency = "USD"
+			}
 			lvl := 0
 			msg := ""
 			for _, l := range levels {
@@ -1726,7 +1737,7 @@ func (s *Service) RunDunning(ctx context.Context, asOf string, dryRun bool) (Dun
 				}
 			}
 			row := map[string]any{
-				"invoice_id": id, "number": number, "customer_name": customer,
+				"invoice_id": id, "number": number, "customer_name": customer, "currency": currency,
 				"email": email, "due_date": due, "remaining_cents": remaining,
 				"days_overdue": days, "dunning_level": lvl,
 			}
@@ -1754,8 +1765,9 @@ func (s *Service) RunDunning(ctx context.Context, asOf string, dryRun bool) (Dun
 			if strings.TrimSpace(body) == "" {
 				body = "Our records show this invoice is still open. Please pay it, or tell us about a problem."
 			}
-			body = fmt.Sprintf("%s\n\nInvoice: %s\nDue date: %s\nStill open: %.2f\n\nIf you have already paid, ignore this message.",
-				body, number, due, float64(remaining)/100)
+			minor := refdata.CurrencyMinorUnits(currency)
+			body = fmt.Sprintf("%s\n\nInvoice: %s\nDue date: %s\nStill open: %s %."+strconv.Itoa(minor)+"f\n\nIf you have already paid, ignore this message.",
+				body, number, due, currency, float64(remaining)/math.Pow(10, float64(minor)))
 			if err := outbox.Enqueue(ctx, tx, tid, "email", map[string]any{
 				"to": email, "subject": "Reminder: invoice " + number + " is overdue", "body": body,
 			}, fmt.Sprintf("dunning:%s:%d:%s", id, lvl, asOf)); err != nil {
@@ -1873,6 +1885,11 @@ func (s *Service) CreateBankAccount(ctx context.Context, in BankAccountInput) (s
 		if in.Currency == "" {
 			in.Currency = orgCurrency(ctx, tx)
 		}
+		cur, cerr := refdata.CheckCurrency(in.Currency, false)
+		if cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		}
+		in.Currency = cur
 		qerr := tx.QueryRow(ctx, `
 			insert into bank_accounts (tenant_id, code, name, entity_code, currency, account_code, opening_cents)
 			values ($1,$2,$3,$4,$5,nullif($6,''),$7)
@@ -2107,6 +2124,21 @@ func (s *Service) FXRevalue(ctx context.Context, in FXRevalInput) (map[string]an
 	// Insert event first (unique per event/account/amount) for idempotency.
 	var eventID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.BaseCurrency == "" {
+			in.BaseCurrency = orgCurrency(ctx, tx)
+		}
+		if in.FunctionalCurrency == "" {
+			in.FunctionalCurrency = in.BaseCurrency
+		}
+		base, cerr := refdata.CheckCurrency(in.BaseCurrency, false)
+		if cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		}
+		funcCur, cerr := refdata.CheckCurrency(in.FunctionalCurrency, false)
+		if cerr != nil {
+			return httpx.BadRequest(cerr.Error())
+		}
+		in.BaseCurrency, in.FunctionalCurrency = base, funcCur
 		qerr := tx.QueryRow(ctx, `
 			insert into fx_revaluation_events (tenant_id, event_date, base_currency, account_code, foreign_amount_cents, functional_currency, old_rate_micros, new_rate_micros, old_base_cents, new_base_cents, gain_cents)
 			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
@@ -2910,6 +2942,11 @@ func (s *Service) CreateICLoan(ctx context.Context, in ICLoanInput) (string, map
 			return nil
 		})
 	}
+	curCode, cerr := refdata.CheckCurrency(in.Currency, false)
+	if cerr != nil {
+		return "", nil, httpx.BadRequest(cerr.Error())
+	}
+	in.Currency = curCode
 	m := s.mapping(ctx)
 	icAcct := in.ICAccount
 	if icAcct == "" {

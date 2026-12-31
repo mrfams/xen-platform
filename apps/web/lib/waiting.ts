@@ -128,7 +128,7 @@ export async function fetchWaiting(): Promise<WaitingItem[]> {
         kind: "bill",
         bill: b,
         title: `Approve bill ${billTitle(b)}`,
-        desc: `${billVendor(b)} · ${moneyFmt(billTotal(b))}${b.due_date ? ` · due ${String(b.due_date).slice(0, 10)}` : ""}`,
+        desc: `${billVendor(b)} · ${moneyFmt(billTotal(b), b.currency)}${b.due_date ? ` · due ${String(b.due_date).slice(0, 10)}` : ""}`,
         when: b.issue_date ?? b.due_date,
       });
     } else if (billNeedsPost(b)) {
@@ -137,7 +137,7 @@ export async function fetchWaiting(): Promise<WaitingItem[]> {
         kind: "billpost",
         bill: b,
         title: `Post bill ${billTitle(b)}`,
-        desc: `${billVendor(b)} · ${moneyFmt(billTotal(b))} · approved, ready for the ledger`,
+        desc: `${billVendor(b)} · ${moneyFmt(billTotal(b), b.currency)} · approved, ready for the ledger`,
         when: b.issue_date ?? b.due_date,
       });
     }

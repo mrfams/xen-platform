@@ -1,20 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatMoney as money, numberToMinor, minorToNumber } from "../../../lib/money";
 import { api, userActionFor, type FinalSettlementOutput } from "../../../lib/api";
-
-function money(cents: number | undefined): string {
-  return (Number(cents ?? 0) / 100).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function toCents(v: string): number {
-  const n = Number(v.replace(/,/g, ""));
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round(n * 100);
-}
 
 // Final settlement calculator for a leaver: prorated pay to the last working
 // day, plus unused leave. It is a calculator only; the pay run applies tax.
@@ -47,8 +35,8 @@ export default function SettlementPage() {
     setFromRecord("");
     try {
       const rec = await api.finalSettlementFor(empId, lastDay);
-      setBase((rec.monthly_base_cents / 100).toFixed(2));
-      setDailyRate((rec.daily_rate_cents / 100).toFixed(2));
+      setBase(minorToNumber(rec.monthly_base_cents).toFixed(2));
+      setDailyRate(minorToNumber(rec.daily_rate_cents).toFixed(2));
       setLeaveDays((rec.unused_leave_days / 100).toFixed(2));
       setStart(rec.period_start);
       setEnd(rec.period_end);
@@ -67,12 +55,12 @@ export default function SettlementPage() {
     setOut(null);
     try {
       const res = await api.finalSettlementPreview({
-        monthly_base_cents: toCents(base),
+        monthly_base_cents: numberToMinor(base),
         period_start: start,
         period_end: end,
         last_day: lastDay,
         unused_leave_days: Math.max(0, Math.round(Number(leaveDays || "0") * 100)),
-        daily_rate_cents: toCents(dailyRate),
+        daily_rate_cents: numberToMinor(dailyRate),
       });
       setOut(res);
     } catch (e: any) {

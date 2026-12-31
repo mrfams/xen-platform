@@ -1,15 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatMoney as money } from "../../../lib/money";
 import { api, userActionFor } from "../../../lib/api";
 import { askConfirm, askReason } from "../../../lib/dialog";
-
-function money(cents: number | undefined): string {
-  return (Number(cents ?? 0) / 100).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 // Open invoices with their holds and write-off actions, plus every held
 // document. A hold stops chasing and paying; a write-off books the remaining

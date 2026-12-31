@@ -10,6 +10,7 @@ import (
 	"flow/api/internal/audit"
 	"flow/api/internal/db"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 	"flow/api/internal/rulcalc"
 )
 
@@ -61,6 +62,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (RuleView, error) 
 	}
 	if len(in.TestCases) == 0 {
 		in.TestCases = json.RawMessage("[]")
+	}
+	var cerr error
+	if in.Country, cerr = refdata.CheckCountry(in.Country, true); cerr != nil {
+		return RuleView{}, httpx.BadRequest(cerr.Error())
 	}
 	tenantID := httpx.TenantID(ctx)
 	userID := httpx.UserID(ctx)

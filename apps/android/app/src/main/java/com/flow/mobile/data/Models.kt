@@ -316,6 +316,27 @@ class ApiException(
 }
 
 @Serializable
+data class RefCountry(
+    val code: String = "",
+    val name: String = "",
+    val default_currency: String = "",
+)
+
+@Serializable
+data class RefCurrency(
+    val code: String = "",
+    val name: String = "",
+    val minor_units: Int = 2,
+)
+
+@Serializable
+data class ReferenceData(
+    val countries: List<RefCountry> = emptyList(),
+    val currencies: List<RefCurrency> = emptyList(),
+    val timezones: List<String> = emptyList(),
+)
+
+@Serializable
 data class OrgView(
     val id: String = "",
     val name: String = "",

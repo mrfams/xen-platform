@@ -1,8 +1,7 @@
-import { money } from "./api";
+import { formatMoney } from "./money";
 
-export function moneyFmt(cents: number | null | undefined): string {
-  if (typeof cents !== "number" || !Number.isFinite(cents)) return "—";
-  return `$${money(cents)}`;
+export function moneyFmt(cents: number | null | undefined, currency?: string | null): string {
+  return formatMoney(cents, currency);
 }
 
 export function humanKey(s: string): string {

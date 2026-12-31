@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, userActionFor, type Org } from "../../../lib/api";
 import { askConfirm } from "../../../lib/dialog";
 import { IconPlus, IconTrash } from "../../../lib/icons";
+import { countryLabel, currencyLabel, useReference } from "../../../lib/reference";
 
 const ORG_TYPES = [
   "Company",
@@ -18,24 +19,6 @@ const ORG_TYPES = [
   "Partnership",
   "Association",
   "Foundation",
-];
-const COUNTRIES: [string, string][] = [
-  ["GM", "Gambia"],
-  ["US", "United States"],
-  ["GB", "United Kingdom"],
-  ["KE", "Kenya"],
-  ["TZ", "Tanzania"],
-  ["NG", "Nigeria"],
-  ["GH", "Ghana"],
-  ["ZA", "South Africa"],
-  ["CA", "Canada"],
-  ["AU", "Australia"],
-  ["DE", "Germany"],
-  ["FR", "France"],
-  ["IN", "India"],
-  ["AE", "United Arab Emirates"],
-  ["SN", "Senegal"],
-  ["UG", "Uganda"],
 ];
 const MONTHS = [
   "January",
@@ -51,27 +34,6 @@ const MONTHS = [
   "November",
   "December",
 ];
-const TIMEZONES = [
-  "UTC",
-  "Africa/Banjul",
-  "Africa/Lagos",
-  "Africa/Nairobi",
-  "Africa/Dar_es_Salaam",
-  "Africa/Johannesburg",
-  "Africa/Accra",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "America/New_York",
-  "America/Chicago",
-  "America/Los_Angeles",
-  "America/Toronto",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Australia/Sydney",
-];
-
 type Field = { label: string; value: string };
 
 function toForm(org: Org) {
@@ -103,6 +65,7 @@ const EMPTY_ENTITY = {
 };
 
 export default function OrganizationPage() {
+  const { ref, error: refError } = useReference();
   const [tab, setTab] = useState("profile");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -469,9 +432,9 @@ export default function OrganizationPage() {
         </div>
       </div>
 
-      {error && (
+      {(error || refError) && (
         <div className="error" role="alert" style={{ marginBottom: 12 }}>
-          {error}
+          {error || refError}
         </div>
       )}
       {msg && (
@@ -548,34 +511,45 @@ export default function OrganizationPage() {
           </div>
           <div className="form-grid-2">
             <div>
-              <label htmlFor="org-country">Jurisdiction</label>
+              <label htmlFor="org-country">Country</label>
               <select
                 id="org-country"
                 value={form.country}
                 onChange={(e) => set("country", e.target.value)}
                 disabled={!canEdit}
+                required
               >
-                <option value="">Not set</option>
-                {COUNTRIES.map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {name} ({code})
+                <option value="">Choose a country</option>
+                {(ref?.countries ?? []).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {countryLabel(c)}
                   </option>
                 ))}
-                {form.country && !COUNTRIES.some(([c]) => c === form.country) && (
+                {form.country && !(ref?.countries ?? []).some((c) => c.code === form.country) && (
                   <option value={form.country}>{form.country}</option>
                 )}
               </select>
             </div>
             <div>
               <label htmlFor="org-currency">Default currency</label>
-              <input
+              <select
                 id="org-currency"
                 value={form.currency}
-                onChange={(e) => set("currency", e.target.value.toUpperCase())}
-                placeholder="USD, GMD, KES…"
-                maxLength={3}
+                onChange={(e) => set("currency", e.target.value)}
                 disabled={!canEdit}
-              />
+                required
+              >
+                <option value="">Choose a currency</option>
+                {(ref?.currencies ?? []).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {currencyLabel(c)}
+                  </option>
+                ))}
+                {form.currency &&
+                  !(ref?.currencies ?? []).some((c) => c.code === form.currency) && (
+                    <option value={form.currency}>{form.currency}</option>
+                  )}
+              </select>
             </div>
           </div>
           <div className="form-grid-2">
@@ -592,20 +566,23 @@ export default function OrganizationPage() {
             </div>
             <div>
               <label htmlFor="org-tz">Time zone</label>
-              <input
+              <select
                 id="org-tz"
-                list="org-tz-list"
                 value={form.timezone}
                 onChange={(e) => set("timezone", e.target.value)}
-                placeholder="UTC"
-                maxLength={64}
                 disabled={!canEdit}
-              />
-              <datalist id="org-tz-list">
-                {TIMEZONES.map((t) => (
-                  <option key={t} value={t} />
+                required
+              >
+                <option value="">Choose a time zone</option>
+                {(ref?.timezones ?? []).map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
                 ))}
-              </datalist>
+                {form.timezone && !(ref?.timezones ?? []).includes(form.timezone) && (
+                  <option value={form.timezone}>{form.timezone}</option>
+                )}
+              </select>
             </div>
           </div>
           <div className="form-grid-2">
@@ -881,27 +858,41 @@ export default function OrganizationPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="loc-country">Country code</label>
-                    <input
+                    <label htmlFor="loc-country">Country</label>
+                    <select
                       id="loc-country"
                       value={locForm.country}
-                      onChange={(e) =>
-                        setLocForm({ ...locForm, country: e.target.value.toUpperCase() })
-                      }
-                      placeholder="GM"
-                      maxLength={2}
-                    />
+                      onChange={(e) => setLocForm({ ...locForm, country: e.target.value })}
+                    >
+                      <option value="">Choose a country</option>
+                      {(ref?.countries ?? []).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {countryLabel(c)}
+                        </option>
+                      ))}
+                      {locForm.country &&
+                        !(ref?.countries ?? []).some((c) => c.code === locForm.country) && (
+                          <option value={locForm.country}>{locForm.country}</option>
+                        )}
+                    </select>
                   </div>
                   <div>
                     <label htmlFor="loc-tz">Time zone</label>
-                    <input
+                    <select
                       id="loc-tz"
-                      list="org-tz-list"
                       value={locForm.timezone}
                       onChange={(e) => setLocForm({ ...locForm, timezone: e.target.value })}
-                      placeholder="Africa/Banjul"
-                      maxLength={64}
-                    />
+                    >
+                      <option value="">Choose a time zone</option>
+                      {(ref?.timezones ?? []).map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                      {locForm.timezone && !(ref?.timezones ?? []).includes(locForm.timezone) && (
+                        <option value={locForm.timezone}>{locForm.timezone}</option>
+                      )}
+                    </select>
                   </div>
                 </div>
                 <div className="row" style={{ gap: 8 }}>
@@ -1299,29 +1290,39 @@ export default function OrganizationPage() {
                       id="ent-country"
                       value={entityForm.country}
                       onChange={(e) => setEntityForm({ ...entityForm, country: e.target.value })}
+                      required
                     >
-                      <option value="">Not set</option>
-                      {COUNTRIES.map(([code, name]) => (
-                        <option key={code} value={code}>
-                          {name} ({code})
+                      <option value="">Choose a country</option>
+                      {(ref?.countries ?? []).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {countryLabel(c)}
                         </option>
                       ))}
-                      {entityForm.country && !COUNTRIES.some(([c]) => c === entityForm.country) && (
-                        <option value={entityForm.country}>{entityForm.country}</option>
-                      )}
+                      {entityForm.country &&
+                        !(ref?.countries ?? []).some((c) => c.code === entityForm.country) && (
+                          <option value={entityForm.country}>{entityForm.country}</option>
+                        )}
                     </select>
                   </div>
                   <div>
                     <label htmlFor="ent-currency">Currency</label>
-                    <input
+                    <select
                       id="ent-currency"
                       value={entityForm.currency}
-                      onChange={(e) =>
-                        setEntityForm({ ...entityForm, currency: e.target.value.toUpperCase() })
-                      }
-                      placeholder="USD"
-                      maxLength={3}
-                    />
+                      onChange={(e) => setEntityForm({ ...entityForm, currency: e.target.value })}
+                      required
+                    >
+                      <option value="">Choose a currency</option>
+                      {(ref?.currencies ?? []).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {currencyLabel(c)}
+                        </option>
+                      ))}
+                      {entityForm.currency &&
+                        !(ref?.currencies ?? []).some((c) => c.code === entityForm.currency) && (
+                          <option value={entityForm.currency}>{entityForm.currency}</option>
+                        )}
+                    </select>
                   </div>
                   <div>
                     <label htmlFor="ent-fy">Fiscal year starts</label>
@@ -1377,14 +1378,23 @@ export default function OrganizationPage() {
                   </div>
                   <div>
                     <label htmlFor="ent-tz">Time zone</label>
-                    <input
+                    <select
                       id="ent-tz"
-                      list="org-tz-list"
                       value={entityForm.timezone}
                       onChange={(e) => setEntityForm({ ...entityForm, timezone: e.target.value })}
-                      placeholder="UTC"
-                      maxLength={64}
-                    />
+                      required
+                    >
+                      <option value="">Choose a time zone</option>
+                      {(ref?.timezones ?? []).map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                      {entityForm.timezone &&
+                        !(ref?.timezones ?? []).includes(entityForm.timezone) && (
+                          <option value={entityForm.timezone}>{entityForm.timezone}</option>
+                        )}
+                    </select>
                   </div>
                 </div>
                 <div>

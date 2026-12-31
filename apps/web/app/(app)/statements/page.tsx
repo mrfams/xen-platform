@@ -1,14 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatMoney as money } from "../../../lib/money";
 import { api, userActionFor, type PartyStatement } from "../../../lib/api";
-
-function money(cents: number | undefined): string {
-  return (Number(cents ?? 0) / 100).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 // A statement for one customer: opening balance, every invoice, payment and
 // credit note in the range, then the closing balance. Read only.
@@ -130,7 +124,7 @@ export default function StatementsPage() {
           <div className="table-wrap">
             <table>
               <caption className="muted" style={{ textAlign: "left", paddingBottom: 6 }}>
-                Opening balance {money(data.opening_cents)} {data.currency}
+                Opening balance {money(data.opening_cents, data.currency)}
               </caption>
               <thead>
                 <tr>
@@ -163,9 +157,9 @@ export default function StatementsPage() {
                     </td>
                     <td>{l.number}</td>
                     <td>{l.due_date ?? ""}</td>
-                    <td>{l.debit_cents ? money(l.debit_cents) : ""}</td>
-                    <td>{l.credit_cents ? money(l.credit_cents) : ""}</td>
-                    <td>{money(l.balance_cents)}</td>
+                    <td>{l.debit_cents ? money(l.debit_cents, data.currency) : ""}</td>
+                    <td>{l.credit_cents ? money(l.credit_cents, data.currency) : ""}</td>
+                    <td>{money(l.balance_cents, data.currency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -175,13 +169,13 @@ export default function StatementsPage() {
                     <b>Closing balance</b>
                   </td>
                   <td>
-                    <b>{money(data.total_debit_cents)}</b>
+                    <b>{money(data.total_debit_cents, data.currency)}</b>
                   </td>
                   <td>
-                    <b>{money(data.total_credit_cents)}</b>
+                    <b>{money(data.total_credit_cents, data.currency)}</b>
                   </td>
                   <td>
-                    <b>{money(data.closing_cents)}</b>
+                    <b>{money(data.closing_cents, data.currency)}</b>
                   </td>
                 </tr>
               </tfoot>

@@ -13,6 +13,8 @@ import {
   type TenantLifecycle,
 } from "../../../lib/api";
 import { moneyFmt } from "../../../lib/ui";
+import { numberToMinor, amountStep } from "../../../lib/money";
+import { currencyLabel, useReference } from "../../../lib/reference";
 import { API_URL } from "../../../lib/api";
 import { useTheme, type ThemeMode } from "../../../lib/theme";
 import ConfirmDialog from "../../../lib/dialog";
@@ -129,10 +131,11 @@ export default function Settings() {
   const [whForm, setWhForm] = useState({ url: "", events: "payroll.posted" });
 
   // Rules & connections
+  const { ref, error: refError } = useReference();
   const [banks, setBanks] = useState<any[]>([]);
   const [rulesText, setRulesText] = useState("");
   const [bankOpen, setBankOpen] = useState(false);
-  const [bankForm, setBankForm] = useState({ code: "", name: "", currency: "USD", opening: "" });
+  const [bankForm, setBankForm] = useState({ code: "", name: "", currency: "", opening: "" });
   const [connError, setConnError] = useState("");
 
   // Agent rules
@@ -284,10 +287,10 @@ export default function Settings() {
         code: bankForm.code.trim(),
         name: bankForm.name.trim(),
         entity_code: "main",
-        currency: bankForm.currency.trim().toUpperCase() || "USD",
-        opening_cents: Math.round(Number(bankForm.opening || "0") * 100),
+        currency: bankForm.currency.trim().toUpperCase() || tenant?.currency || "",
+        opening_cents: numberToMinor(bankForm.opening || "0", bankForm.currency || undefined),
       });
-      setBankForm({ code: "", name: "", currency: "USD", opening: "" });
+      setBankForm({ code: "", name: "", currency: tenant?.currency || "", opening: "" });
       setBankOpen(false);
       setBanks(await api.bankAccounts());
     }, "Bank account saved.");
@@ -534,7 +537,15 @@ export default function Settings() {
                 <button
                   type="button"
                   className="ghost btn-sm"
-                  onClick={() => setBankOpen((v) => !v)}
+                  onClick={() => {
+                    if (!bankOpen) {
+                      setBankForm((f) => ({
+                        ...f,
+                        currency: f.currency || tenant?.currency || "",
+                      }));
+                    }
+                    setBankOpen((v) => !v);
+                  }}
                 >
                   {bankOpen ? "Cancel" : "Add bank account"}
                 </button>
@@ -582,19 +593,30 @@ export default function Settings() {
                     </div>
                     <div>
                       <label htmlFor="bank-cur">Currency</label>
-                      <input
+                      <select
                         id="bank-cur"
                         value={bankForm.currency}
                         onChange={(e) => setBankForm({ ...bankForm, currency: e.target.value })}
-                        placeholder="USD"
-                      />
+                      >
+                        <option value="">Choose a currency</option>
+                        {(ref?.currencies ?? []).map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {currencyLabel(c)}
+                          </option>
+                        ))}
+                        {bankForm.currency &&
+                          !(ref?.currencies ?? []).some((c) => c.code === bankForm.currency) && (
+                            <option value={bankForm.currency}>{bankForm.currency}</option>
+                          )}
+                      </select>
+                      {refError && <p className="acc-note">{refError}</p>}
                     </div>
                     <div>
                       <label htmlFor="bank-open">Opening balance</label>
                       <input
                         id="bank-open"
                         type="number"
-                        step="0.01"
+                        step={amountStep(bankForm.currency || undefined)}
                         value={bankForm.opening}
                         onChange={(e) => setBankForm({ ...bankForm, opening: e.target.value })}
                         placeholder="0.00"

@@ -1,15 +1,9 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { formatMoney as money } from "../../../lib/money";
 import { api, userActionFor, type VatFiling } from "../../../lib/api";
 import { askConfirm, askReason } from "../../../lib/dialog";
-
-function money(cents: number | undefined): string {
-  return (Number(cents ?? 0) / 100).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 // VAT returns: save a draft from the VAT report for a range, then file it with
 // the tax office reference. A filed return keeps its numbers for good.

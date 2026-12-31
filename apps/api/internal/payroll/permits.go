@@ -8,6 +8,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // ---------- Tax groups and permit gate (P3.2, P3.3) ----------
@@ -158,6 +159,10 @@ func (s *Service) CreatePermit(ctx context.Context, in PermitInput) (PermitView,
 	}
 	if in.IssuedOn != "" && in.ExpiresOn != "" && in.ExpiresOn < in.IssuedOn {
 		return PermitView{}, httpx.BadRequest("expires_on must not be before issued_on")
+	}
+	var cerr error
+	if in.IssuingCountry, cerr = refdata.CheckCountry(in.IssuingCountry, true); cerr != nil {
+		return PermitView{}, httpx.BadRequest(cerr.Error())
 	}
 	out := PermitView{EmployeeID: in.EmployeeID, DocType: dt, DocNumber: in.DocNumber,
 		IssuingCountry: in.IssuingCountry, Status: st, IssuedOn: in.IssuedOn, ExpiresOn: in.ExpiresOn}

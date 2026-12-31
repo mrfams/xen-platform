@@ -11,6 +11,7 @@ import (
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
 	"flow/api/internal/outbox"
+	"flow/api/internal/refdata"
 )
 
 // Phase 3: bill due alerts. One outbox email per bill, sent to the
@@ -204,11 +205,13 @@ func importPartyRow(ctx context.Context, tx pgx.Tx, tid, kind, name, email, taxI
 	if strings.TrimSpace(name) == "" {
 		return "name required"
 	}
+	currency = refdata.NormalizeCurrency(currency)
 	if currency == "" {
 		_ = tx.QueryRow(ctx, `select coalesce(nullif(currency,''),'USD') from tenants where id=$1`, tid).Scan(&currency)
-		if currency == "" {
-			currency = "USD"
-		}
+	}
+	var cerr error
+	if currency, cerr = refdata.CheckCurrency(currency, false); cerr != nil {
+		return cerr.Error()
 	}
 	if _, err := tx.Exec(ctx, `
 		insert into parties (tenant_id, kind, name, email, tax_id, address, terms_days, currency)

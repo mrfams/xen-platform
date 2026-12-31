@@ -8,6 +8,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // Phase 1 organization structure. All codes are data owned by the tenant.
@@ -51,6 +52,17 @@ type EntityView struct {
 	Active                 bool   `json:"active"`
 }
 
+func entityHasFinancialActivity(ctx context.Context, tx pgx.Tx, tenantID string) (bool, error) {
+	var used bool
+	err := tx.QueryRow(ctx, `
+		select exists(select 1 from invoices where tenant_id=$1)
+		    or exists(select 1 from bills where tenant_id=$1)
+		    or exists(select 1 from journals where tenant_id=$1)
+		    or exists(select 1 from pay_runs where tenant_id=$1)
+		    or exists(select 1 from payments where tenant_id=$1)`, tenantID).Scan(&used)
+	return used, err
+}
+
 func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView, error) {
 	if err := httpx.RequirePermission(ctx, "org.update"); err != nil {
 		return EntityView{}, err
@@ -70,9 +82,10 @@ func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView,
 	if in.FiscalYearStartMonth < 1 || in.FiscalYearStartMonth > 12 {
 		return EntityView{}, httpx.BadRequest("fiscal year start month must be between 1 and 12")
 	}
-	in.Country = strings.ToUpper(strings.TrimSpace(in.Country))
+	in.Country = refdata.NormalizeCountry(in.Country)
 	in.Region = strings.TrimSpace(in.Region)
-	in.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
+	in.Currency = refdata.NormalizeCurrency(in.Currency)
+	in.Timezone = refdata.NormalizeTimezone(in.Timezone)
 	if in.Country == "" || in.Currency == "" || in.Timezone == "" {
 		var tCountry, tCurrency, tTZ string
 		_ = s.tenant(ctx, func(tx pgx.Tx) error {
@@ -88,11 +101,37 @@ func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView,
 			in.Timezone = tTZ
 		}
 	}
+	if in.Timezone == "" {
+		in.Timezone = "UTC"
+	}
+	var cerr error
+	if in.Country, cerr = refdata.CheckCountry(in.Country, false); cerr != nil {
+		return EntityView{}, httpx.BadRequest(cerr.Error())
+	}
+	if in.Currency, cerr = refdata.CheckCurrency(in.Currency, false); cerr != nil {
+		return EntityView{}, httpx.BadRequest(cerr.Error())
+	}
+	if in.Timezone, cerr = refdata.CheckTimezone(in.Timezone, false); cerr != nil {
+		return EntityView{}, httpx.BadRequest(cerr.Error())
+	}
 	if in.LegalName == "" {
 		in.LegalName = in.Name
 	}
 	var out EntityView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		if in.Code == "MAIN" {
+			used, qerr := entityHasFinancialActivity(ctx, tx, httpx.TenantID(ctx))
+			if qerr != nil {
+				return qerr
+			}
+			if used {
+				var cur string
+				_ = tx.QueryRow(ctx, `select coalesce(currency,'') from tenants where id=$1`, httpx.TenantID(ctx)).Scan(&cur)
+				if refdata.NormalizeCurrency(cur) != "" && refdata.NormalizeCurrency(cur) != in.Currency {
+					return httpx.Conflict("base currency cannot be changed after money records exist. Create a new organization or contact support.")
+				}
+			}
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into legal_entities (tenant_id, code, name, legal_name, registration_number, tax_id, address, timezone,
 			  country, region, currency, fiscal_year_start_month, parent_id, elimination_account_code, bank_details)
@@ -107,6 +146,12 @@ func (s *Service) CreateEntity(ctx context.Context, in EntityInput) (EntityView,
 			in.ParentID, in.EliminationAccountCode, in.BankDetails).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
+		}
+		if in.Code == "MAIN" {
+			if _, err := tx.Exec(ctx, `update tenants set country=$2, currency=$3, timezone=$4 where id=$1`,
+				httpx.TenantID(ctx), in.Country, in.Currency, in.Timezone); err != nil {
+				return err
+			}
 		}
 		out = EntityView{ID: out.ID, Code: in.Code, Name: in.Name, LegalName: in.LegalName,
 			RegistrationNumber: in.RegistrationNumber, TaxID: in.TaxID, Address: in.Address,
@@ -142,13 +187,43 @@ func (s *Service) UpdateEntity(ctx context.Context, id string, in EntityInput) (
 	if legalName == "" {
 		legalName = name
 	}
-	country := strings.ToUpper(strings.TrimSpace(in.Country))
-	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
+	country, cerr := refdata.CheckCountry(in.Country, false)
+	if cerr != nil {
+		return EntityView{}, httpx.BadRequest(cerr.Error())
+	}
+	currency, cerr := refdata.CheckCurrency(in.Currency, false)
+	if cerr != nil {
+		return EntityView{}, httpx.BadRequest(cerr.Error())
+	}
+	timezone, cerr := refdata.CheckTimezone(in.Timezone, false)
+	if cerr != nil {
+		return EntityView{}, httpx.BadRequest(cerr.Error())
+	}
 	if in.ParentID == id {
 		return EntityView{}, httpx.BadRequest("a legal entity cannot be its own parent")
 	}
 	var out EntityView
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var code string
+		if qerr := tx.QueryRow(ctx, `select code from legal_entities where id=$1 and tenant_id=$2`, id, httpx.TenantID(ctx)).Scan(&code); qerr != nil {
+			if qerr.Error() == "no rows in result set" {
+				return httpx.NotFound("legal entity not found")
+			}
+			return qerr
+		}
+		if code == "MAIN" {
+			var cur string
+			_ = tx.QueryRow(ctx, `select coalesce(currency,'') from tenants where id=$1`, httpx.TenantID(ctx)).Scan(&cur)
+			if refdata.NormalizeCurrency(cur) != "" && refdata.NormalizeCurrency(cur) != currency {
+				used, qerr := entityHasFinancialActivity(ctx, tx, httpx.TenantID(ctx))
+				if qerr != nil {
+					return qerr
+				}
+				if used {
+					return httpx.Conflict("base currency cannot be changed after money records exist. Create a new organization or contact support.")
+				}
+			}
+		}
 		if in.ParentID != "" {
 			cur := in.ParentID
 			for cur != "" {
@@ -171,7 +246,7 @@ func (s *Service) UpdateEntity(ctx context.Context, id string, in EntityInput) (
 			  country, currency, fiscal_year_start_month, coalesce(parent_id::text,''),
 			  elimination_account_code, bank_details, active`,
 			id, httpx.TenantID(ctx), name, legalName, strings.TrimSpace(in.RegistrationNumber), strings.TrimSpace(in.TaxID),
-			strings.TrimSpace(in.Address), strings.TrimSpace(in.Timezone), country, currency, in.FiscalYearStartMonth,
+			strings.TrimSpace(in.Address), timezone, country, currency, in.FiscalYearStartMonth,
 			in.ParentID, in.EliminationAccountCode, in.BankDetails).
 			Scan(&out.ID, &out.Code, &out.Name, &out.LegalName, &out.RegistrationNumber, &out.TaxID,
 				&out.Address, &out.Timezone, &out.Country, &out.Currency, &out.FiscalYearStartMonth,
@@ -181,6 +256,12 @@ func (s *Service) UpdateEntity(ctx context.Context, id string, in EntityInput) (
 				return httpx.NotFound("legal entity not found")
 			}
 			return qerr
+		}
+		if code == "MAIN" {
+			if _, err := tx.Exec(ctx, `update tenants set country=$2, currency=$3, timezone=$4 where id=$1`,
+				httpx.TenantID(ctx), country, currency, timezone); err != nil {
+				return err
+			}
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "entity.update", "legal_entity", id, nil,
 			map[string]any{"name": name, "country": country, "currency": currency})

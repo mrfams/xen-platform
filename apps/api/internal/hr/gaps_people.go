@@ -10,6 +10,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // People coverage: onboarding plans and assets, recruitment channels and
@@ -905,6 +906,10 @@ func (s *Service) RequestCrossBorder(ctx context.Context, employeeID, country, p
 	}
 	if employeeID == "" || strings.TrimSpace(country) == "" {
 		return "", httpx.BadRequest("employee_id and country required")
+	}
+	country, cerr := refdata.CheckCountry(country, false)
+	if cerr != nil {
+		return "", httpx.BadRequest(cerr.Error())
 	}
 	if strings.TrimSpace(permitRef) == "" || permitExpiry == "" {
 		return "", httpx.BadRequest("a work permit reference and expiry are required for a cross-border change")

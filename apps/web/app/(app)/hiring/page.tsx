@@ -4,9 +4,11 @@
 // draft -> pending approval -> approved -> sent -> accepted/declined -> hired.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { hrApi, userActionFor } from "../../../lib/api";
+import { api, hrApi, userActionFor } from "../../../lib/api";
+import { currencyLabel, useReference } from "../../../lib/reference";
 import { askConfirm } from "../../../lib/dialog";
 import { badgeClass, moneyFmt } from "../../../lib/ui";
+import { numberToMinor, amountStep } from "../../../lib/money";
 
 type Tab = "jobs" | "candidates" | "offers";
 
@@ -18,6 +20,7 @@ const NEXT_STAGES: Record<string, string[]> = {
 };
 
 export default function HiringPage() {
+  const { ref, error: refError } = useReference();
   const [tab, setTab] = useState<Tab>("jobs");
   const [jobs, setJobs] = useState<any[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
@@ -38,21 +41,23 @@ export default function HiringPage() {
   const [ivWho, setIvWho] = useState("");
   const [offerCand, setOfferCand] = useState("");
   const [offerAnnual, setOfferAnnual] = useState("");
-  const [offerCurrency, setOfferCurrency] = useState("USD");
+  const [offerCurrency, setOfferCurrency] = useState("");
   const [offerStart, setOfferStart] = useState("");
   const [offerType, setOfferType] = useState("permanent");
 
   async function load() {
     setError("");
     try {
-      const [j, c, o] = await Promise.all([
+      const [j, c, o, org] = await Promise.all([
         hrApi.jobs(),
         hrApi.candidates(jobFilter),
         hrApi.offers(),
+        api.organization().catch(() => null),
       ]);
       setJobs(j ?? []);
       setCandidates(c ?? []);
       setOffers(o ?? []);
+      if (org?.currency) setOfferCurrency((cur) => cur || org.currency);
     } catch (e: any) {
       setError(userActionFor(e));
     }
@@ -132,14 +137,14 @@ export default function HiringPage() {
 
   async function createOffer(e: React.FormEvent) {
     e.preventDefault();
-    const cents = Math.round(Number(offerAnnual) * 100);
+    const cents = numberToMinor(offerAnnual, offerCurrency);
     await run(
       "offer",
       async () => {
         await hrApi.createOffer({
           candidate_id: offerCand,
           annual_cents: Number.isFinite(cents) ? cents : 0,
-          currency: offerCurrency.trim() || "USD",
+          currency: offerCurrency.trim(),
           start_date: offerStart,
           contract_type_code: offerType,
         });
@@ -464,7 +469,7 @@ export default function HiringPage() {
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
+                    step={amountStep(offerCurrency)}
                     value={offerAnnual}
                     onChange={(e) => setOfferAnnual(e.target.value)}
                     required
@@ -472,11 +477,23 @@ export default function HiringPage() {
                 </div>
                 <div>
                   <label>Currency</label>
-                  <input
+                  <select
                     value={offerCurrency}
                     onChange={(e) => setOfferCurrency(e.target.value)}
-                    maxLength={8}
-                  />
+                    required
+                  >
+                    <option value="">Choose a currency</option>
+                    {(ref?.currencies ?? []).map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {currencyLabel(c)}
+                      </option>
+                    ))}
+                    {offerCurrency &&
+                      !(ref?.currencies ?? []).some((c) => c.code === offerCurrency) && (
+                        <option value={offerCurrency}>{offerCurrency}</option>
+                      )}
+                  </select>
+                  {refError && <p className="acc-note">{refError}</p>}
                 </div>
                 <div>
                   <label>Start date</label>
@@ -532,9 +549,7 @@ export default function HiringPage() {
                           <b>{o.candidate_name || o.candidate_id}</b>
                         </td>
                         <td>{o.job_title || "—"}</td>
-                        <td>
-                          {moneyFmt(o.annual_cents ?? 0)} {o.currency || ""} / year
-                        </td>
+                        <td>{moneyFmt(o.annual_cents ?? 0, o.currency)} / year</td>
                         <td>{o.start_date || "—"}</td>
                         <td>
                           <span className={`badge ${badgeClass(o.status)}`}>{o.status}</span>

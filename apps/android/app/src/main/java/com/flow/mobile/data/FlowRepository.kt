@@ -334,6 +334,8 @@ class FlowRepository(
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
 
+    suspend fun reference(): ReferenceData = api.get("/v1/reference", ReferenceData.serializer())
+
     suspend fun createOrganization(
         name: String,
         orgType: String,

@@ -217,7 +217,7 @@ func bearer(r *http.Request) string {
 // it has no active organization membership (for example after removal or
 // before accepting an invitation).
 func allowedWithoutOrg(method, path string) bool {
-	if path == "/v1/me" || path == "/v1/tenants" || path == "/v1/me/profile" {
+	if path == "/v1/me" || path == "/v1/tenants" || path == "/v1/me/profile" || path == "/v1/reference" {
 		return true
 	}
 	// Listing companies and restoring a paused one work without an active

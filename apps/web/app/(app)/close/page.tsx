@@ -1,14 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatMoney as money } from "../../../lib/money";
 import Link from "next/link";
 import { api, userActionFor, type CloseChecklist } from "../../../lib/api";
 import ConfirmDialog from "../../../lib/dialog";
-
-function money(cents: number | undefined): string {
-  const v = Number(cents ?? 0) / 100;
-  return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
 
 function pct(v: number | null | undefined): string {
   if (v === null || v === undefined) return "new";

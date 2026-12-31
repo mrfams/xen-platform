@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +57,7 @@ import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.InvitationView
 import com.flow.mobile.data.MemberView
 import com.flow.mobile.data.OrgView
+import com.flow.mobile.data.ReferenceData
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
@@ -103,6 +107,54 @@ private fun ScreenTop(
 
 private val inviteRoles = listOf("admin" to "Admin", "manager" to "Manager", "member" to "Member", "viewer" to "Viewer")
 
+@Composable
+private fun RefPickerField(
+    label: String,
+    value: String,
+    options: List<Pair<String, String>>,
+    enabled: Boolean,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val shown = options.firstOrNull { it.first == value }?.second ?: value
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        OutlinedButton(
+            onClick = { open = true },
+            enabled = enabled && options.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                shown.ifBlank { "Choose $label" },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                    items(options) { option ->
+                        TextButton(
+                            onClick = { onPick(option.first); open = false },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(option.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+        )
+    }
+}
+
 /** Create an organization for the signed-in account. Used after signup and from Me. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,22 +174,42 @@ fun OrgSetupScreen(
     var location by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var ref by remember { mutableStateOf<ReferenceData?>(null) }
+    var refError by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        try {
+            val r = app.repository.reference()
+            ref = r
+            if (r.timezones.isNotEmpty() && timezone !in r.timezones) {
+                timezone = if ("UTC" in r.timezones) "UTC" else r.timezones.first()
+            }
+        } catch (_: Exception) {
+            refError = "Could not load the country and currency lists. Check your connection and try again."
+        }
+    }
+
+    val countryOptions = (ref?.countries ?: emptyList()).sortedBy { it.name }.map { it.code to "${it.name} (${it.code})" }
+    val currencyOptions = (ref?.currencies ?: emptyList()).sortedBy { it.code }.map { it.code to "${it.code} — ${it.name}" }
+    val zoneOptions = (ref?.timezones ?: emptyList()).map { it to it }
 
     fun submit() {
         if (busy) return
         error = ""
         if (name.trim().isBlank()) { error = "Enter the organization name."; return }
-        if (country.isNotBlank() && country.trim().length != 2) { error = "Country code must be 2 letters, for example GM or US."; return }
-        if (currency.isNotBlank() && currency.trim().length != 3) { error = "Currency code must be 3 letters, for example GMD or USD."; return }
+        if (ref == null) { error = refError.ifBlank { "Loading the country and currency lists. Try again." }; return }
+        if (country.isBlank()) { error = "Choose a country."; return }
+        if (currency.isBlank()) { error = "Choose a currency."; return }
+        if (timezone.isBlank()) { error = "Choose a time zone."; return }
         busy = true
         scope.launch {
             try {
                 app.repository.createOrganization(
                     name = name,
                     orgType = orgType,
-                    country = country.ifBlank { "US" },
-                    currency = currency.ifBlank { "USD" },
-                    timezone = timezone.ifBlank { "UTC" },
+                    country = country.trim().uppercase(),
+                    currency = currency.trim().uppercase(),
+                    timezone = timezone.trim(),
                     location = location,
                 )
                 val me = app.repository.me()
@@ -180,8 +252,8 @@ fun OrgSetupScreen(
             Spacer(Modifier.height(18.dp))
         }
 
-        if (error.isNotBlank()) {
-            ErrorBanner(error)
+        if (error.isNotBlank() || refError.isNotBlank()) {
+            ErrorBanner(error.ifBlank { refError })
             Spacer(Modifier.height(12.dp))
         }
 
@@ -202,31 +274,34 @@ fun OrgSetupScreen(
                 enabled = !busy,
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowTextField(
-                    value = country,
-                    onValueChange = { country = it.filter { ch -> ch.isLetter() }.take(2); error = "" },
-                    label = "Country code",
-                    placeholder = "US",
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                )
-                FlowTextField(
-                    value = currency,
-                    onValueChange = { currency = it.filter { ch -> ch.isLetter() }.take(3); error = "" },
-                    label = "Currency code",
-                    placeholder = "USD",
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            FlowTextField(
-                value = timezone,
-                onValueChange = { timezone = it; error = "" },
-                label = "Time zone",
-                placeholder = "UTC",
+            RefPickerField(
+                label = "Country",
+                value = country,
+                options = countryOptions,
                 enabled = !busy,
+                onPick = { code ->
+                    val oldDefault = ref?.countries?.firstOrNull { it.code == country }?.default_currency.orEmpty()
+                    val newDefault = ref?.countries?.firstOrNull { it.code == code }?.default_currency.orEmpty()
+                    if (currency.isBlank() || currency == oldDefault) currency = newDefault
+                    country = code
+                    error = ""
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+            RefPickerField(
+                label = "Currency",
+                value = currency,
+                options = currencyOptions,
+                enabled = !busy,
+                onPick = { currency = it; error = "" },
+            )
+            Spacer(Modifier.height(12.dp))
+            RefPickerField(
+                label = "Time zone",
+                value = timezone,
+                options = zoneOptions,
+                enabled = !busy,
+                onPick = { timezone = it; error = "" },
             )
             Spacer(Modifier.height(12.dp))
             FlowTextField(
@@ -576,6 +651,8 @@ fun OrganizationScreen(
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var ref by remember { mutableStateOf<ReferenceData?>(null) }
+    var refError by remember { mutableStateOf("") }
 
     var name by remember { mutableStateOf("") }
     var legalName by remember { mutableStateOf("") }
@@ -611,12 +688,24 @@ fun OrganizationScreen(
         }
     }
 
-    LaunchedEffect(Unit) { load() }
+    fun loadRef() {
+        scope.launch {
+            try { ref = repo.reference(); refError = "" } catch (_: Exception) {
+                refError = "Could not load the country, currency, and time-zone lists. Pull to refresh."
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { load(); loadRef() }
+
+    val countryOptions = (ref?.countries ?: emptyList()).sortedBy { it.name }.map { it.code to "${it.name} (${it.code})" }
+    val currencyOptions = (ref?.currencies ?: emptyList()).sortedBy { it.code }.map { it.code to "${it.code} — ${it.name}" }
+    val zoneOptions = (ref?.timezones ?: emptyList()).map { it to it }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        ScreenTop(title = "Organization", subtitle = "Company profile and billing identity", onBack = onBack, onRefresh = { load() }, refreshing = refreshing)
+        ScreenTop(title = "Organization", subtitle = "Company profile and billing identity", onBack = onBack, onRefresh = { load(); loadRef() }, refreshing = refreshing)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (error.isNotBlank()) ErrorBanner(error, onRetry = { load() })
+            if (error.isNotBlank() || refError.isNotBlank()) ErrorBanner(error.ifBlank { refError }, onRetry = { load(); loadRef() })
             if (notice.isNotBlank()) {
                 FlowCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -641,12 +730,34 @@ fun OrganizationScreen(
                     Spacer(Modifier.height(12.dp))
                     FlowTextField(value = orgType, onValueChange = { orgType = it }, label = "Organization type", enabled = !saving)
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FlowTextField(value = country, onValueChange = { country = it.filter { ch -> ch.isLetter() }.take(2) }, label = "Country", enabled = !saving, modifier = Modifier.weight(1f))
-                        FlowTextField(value = currency, onValueChange = { currency = it.filter { ch -> ch.isLetter() }.take(3) }, label = "Currency", enabled = !saving, modifier = Modifier.weight(1f))
-                    }
+                    RefPickerField(
+                        label = "Country",
+                        value = country,
+                        options = countryOptions,
+                        enabled = !saving,
+                        onPick = { code ->
+                            val oldDefault = ref?.countries?.firstOrNull { it.code == country }?.default_currency.orEmpty()
+                            val newDefault = ref?.countries?.firstOrNull { it.code == code }?.default_currency.orEmpty()
+                            if (currency.isBlank() || currency == oldDefault) currency = newDefault
+                            country = code
+                        },
+                    )
                     Spacer(Modifier.height(12.dp))
-                    FlowTextField(value = timezone, onValueChange = { timezone = it }, label = "Time zone", enabled = !saving)
+                    RefPickerField(
+                        label = "Currency",
+                        value = currency,
+                        options = currencyOptions,
+                        enabled = !saving,
+                        onPick = { currency = it },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    RefPickerField(
+                        label = "Time zone",
+                        value = timezone,
+                        options = zoneOptions,
+                        enabled = !saving,
+                        onPick = { timezone = it },
+                    )
                     Spacer(Modifier.height(12.dp))
                     FlowTextField(value = location, onValueChange = { location = it }, label = "Location", enabled = !saving)
                     Spacer(Modifier.height(12.dp))
@@ -662,8 +773,9 @@ fun OrganizationScreen(
                     enabled = !saving,
                     onClick = {
                         if (name.trim().isBlank()) { error = "Organization name is required."; return@FlowButton }
-                        if (country.trim().length != 2) { error = "Country must be a two-letter code."; return@FlowButton }
-                        if (currency.trim().length != 3) { error = "Currency must be a three-letter code."; return@FlowButton }
+                        if (country.isBlank()) { error = "Choose a country."; return@FlowButton }
+                        if (currency.isBlank()) { error = "Choose a currency."; return@FlowButton }
+                        if (timezone.isBlank()) { error = "Choose a time zone."; return@FlowButton }
                         saving = true
                         error = ""
                         scope.launch {

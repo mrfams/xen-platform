@@ -15,6 +15,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // Platform coverage: history, import/export, integration, backup/restore,
@@ -176,10 +177,25 @@ func (s *Service) ImportHR(ctx context.Context, kind, externalSystem, idempotenc
 					_ = fail(i, "duplicate entity code "+code)
 					continue
 				}
-				country := strings.ToUpper(clean["country"])
-				currency := strings.ToUpper(clean["currency"])
+				country := refdata.NormalizeCountry(clean["country"])
+				currency := refdata.NormalizeCurrency(clean["currency"])
 				if country == "" || currency == "" {
 					_ = tx.QueryRow(ctx, `select country, currency from tenants where id=$1`, tid).Scan(&country, &currency)
+				}
+				var cerr error
+				if country, cerr = refdata.CheckCountry(country, false); cerr != nil {
+					if strict {
+						return httpx.BadRequest(fmt.Sprintf("row %d: %s", i+1, cerr.Error()))
+					}
+					_ = fail(i, cerr.Error())
+					continue
+				}
+				if currency, cerr = refdata.CheckCurrency(currency, false); cerr != nil {
+					if strict {
+						return httpx.BadRequest(fmt.Sprintf("row %d: %s", i+1, cerr.Error()))
+					}
+					_ = fail(i, cerr.Error())
+					continue
 				}
 				if externalSystem != "" && clean["external_id"] != "" {
 					if mapped, ok := s.findExternalMapping(ctx, tx, externalSystem, "entities", clean["external_id"]); ok {

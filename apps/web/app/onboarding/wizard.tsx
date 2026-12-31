@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { agentApi } from "../../lib/api";
+import { loadReference, useReference } from "../../lib/reference";
 import { IconCheck, IconSend } from "../../lib/icons";
 
 // The start is a conversation, not a form. Flow writes one short question,
@@ -10,76 +11,12 @@ import { IconCheck, IconSend } from "../../lib/icons";
 // line so the options never trap you. Answers fold into one quiet line and
 // Flow asks the next thing. Only the parts the user asked for get asked.
 
-// Country and currency lists come from the browser itself, so no country
-// is missing and nobody types a code by hand.
-const COUNTRY_CURRENCY: Record<string, string> = {
-  US: "USD",
-  GB: "GBP",
-  KE: "KES",
-  GM: "GMD",
-  NG: "NGN",
-  GH: "GHS",
-  ZA: "ZAR",
-  TZ: "TZS",
-  UG: "UGX",
-  RW: "RWF",
-  ET: "ETB",
-  EG: "EGP",
-  DE: "EUR",
-  FR: "EUR",
-  IE: "EUR",
-  NL: "EUR",
-  ES: "EUR",
-  IT: "EUR",
-  SE: "SEK",
-  CH: "CHF",
-  CA: "CAD",
-  AU: "AUD",
-  IN: "INR",
-  AE: "AED",
-  SG: "SGD",
-  JP: "JPY",
-  BR: "BRL",
-  MX: "MXN",
-};
-
-type NamedCode = { code: string; name: string };
 type Opt = { v: string; label: string; note?: string };
 type Q =
   | { id: string; ask: string; kind: "multi" | "pick"; opts: Opt[]; other: string }
   | { id: string; ask: string; kind: "text"; field: string; hint: string }
   | { id: string; ask: string; kind: "place" }
   | { id: string; ask: string; kind: "summary" };
-
-function allCountries(): NamedCode[] {
-  try {
-    const region = new Intl.DisplayNames(["en"], { type: "region" });
-    const list: NamedCode[] = [];
-    for (let a = 65; a <= 90; a++) {
-      for (let b = 65; b <= 90; b++) {
-        const code = String.fromCharCode(a, b);
-        const name = region.of(code);
-        if (name && name !== code) list.push({ code, name });
-      }
-    }
-    if (list.length > 100) return list.sort((x, y) => x.name.localeCompare(y.name));
-  } catch {
-    /* fall through */
-  }
-  return Object.keys(COUNTRY_CURRENCY).map((code) => ({ code, name: code }));
-}
-
-function allCurrencies(): NamedCode[] {
-  try {
-    const cur = new Intl.DisplayNames(["en"], { type: "currency" });
-    const codes: string[] = (Intl as any).supportedValuesOf?.("currency") ?? [];
-    const list = codes.map((code) => ({ code, name: cur.of(code) ?? code }));
-    if (list.length > 100) return list.sort((a, b) => a.code.localeCompare(b.code));
-  } catch {
-    /* fall through */
-  }
-  return [...new Set(Object.values(COUNTRY_CURRENCY))].map((code) => ({ code, name: code }));
-}
 
 const WHO: Opt[] = [
   { v: "myself", label: "Myself" },
@@ -232,14 +169,19 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
   const [reask, setReask] = useState<string>("");
   const [loadError, setLoadError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  const countries = useMemo(allCountries, []);
-  const currencies = useMemo(allCurrencies, []);
+  const { ref, error: refError } = useReference();
+  const countries = ref?.countries ?? [];
+  const currencies = ref?.currencies ?? [];
 
   function reload() {
     setLoadError("");
     (async () => {
       try {
-        let onb = await agentApi.onboarding();
+        const [refLocal, onb0] = await Promise.all([
+          loadReference().catch(() => null),
+          agentApi.onboarding(),
+        ]);
+        let onb = onb0;
         let a = onb?.answers ?? {};
         // A new organization sends its name, country, and money in the URL.
         // Fill only the answers that are still empty, so a return visit keeps
@@ -253,10 +195,10 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
           if (name && !a.legal_name) seed.legal_name = name;
           if (country && !a.country) {
             seed.country = country;
-            const found = allCountries().find((c) => c.code === country);
+            const found = (refLocal?.countries ?? []).find((c) => c.code === country);
             if (found) seed.country_name = found.name;
             if (!a.currency) {
-              const cur = currency || COUNTRY_CURRENCY[country];
+              const cur = currency || found?.default_currency;
               if (cur) seed.currency = cur;
             }
           } else if (currency && !a.currency) {
@@ -701,6 +643,7 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
 
             {q.kind === "place" && (
               <div className="co-card">
+                {refError && <p className="error">{refError}</p>}
                 {!moneyMode ? (
                   <>
                     <div className="co-typed co-typed-first">
@@ -725,20 +668,19 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
                             key={c.code}
                             type="button"
                             className="co-opt co-opt-tight"
-                            onClick={() =>
+                            onClick={() => {
+                              const keep =
+                                answers.currency && answers.country ? answers.currency : "";
                               void save({
                                 country: c.code,
                                 country_name: c.name,
-                                currency:
-                                  answers.currency && answers.country
-                                    ? answers.currency
-                                    : (COUNTRY_CURRENCY[c.code] ?? answers.currency ?? "USD"),
-                              })
-                            }
+                                currency: keep || c.default_currency || "",
+                              });
+                            }}
                           >
                             <span style={{ flex: 1 }}>{c.name}</span>
-                            {COUNTRY_CURRENCY[c.code] && (
-                              <span className="co-note">{COUNTRY_CURRENCY[c.code]}</span>
+                            {c.default_currency && (
+                              <span className="co-note">{c.default_currency}</span>
                             )}
                           </button>
                         ))}

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { userActionFor, agentApi, api, clearSession, redirectToSignIn, token } from "../../lib/api";
+import { setMoneyCurrency } from "../../lib/money";
+import { loadReference, setCurrencyMinorUnits } from "../../lib/reference";
 import { useTheme, type ThemeMode } from "../../lib/theme";
 import { DialogHost } from "../../lib/dialog";
 import { fetchWaiting, WAITING_EVENT } from "../../lib/waiting";
@@ -220,6 +222,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState("");
   const [orgs, setOrgs] = useState<any[]>([]);
   const [activeOrgId, setActiveOrgId] = useState("");
+  const [moneyReady, setMoneyReady] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const [switchingOrg, setSwitchingOrg] = useState("");
   const counts = useBadges();
@@ -305,12 +308,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             setRole(cur.role ?? "");
             setActiveOrgId(cur.tenant_id);
             localStorage.setItem("flow_tenant", cur.tenant_id);
+            setMoneyCurrency(cur.currency);
           }
         })
         .catch(() => {});
     }
     window.addEventListener("flow-org-changed", onOrgChanged);
     return () => window.removeEventListener("flow-org-changed", onOrgChanged);
+  }, []);
+
+  useEffect(() => {
+    loadReference()
+      .then((d) => setCurrencyMinorUnits(d.currencies))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -414,12 +424,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             Array.isArray(list) && list.some((o: any) => (o.status ?? "active") !== "active");
           const target = paused ? "/restore" : "/organizations/new";
           if (window.location.pathname !== target) router.replace(target);
+          setMoneyReady(true);
           return null;
         }
         setTenantName(m.organization?.name ?? "");
         setRole(m.role ?? "");
         setActiveOrgId(m.tenant_id ?? "");
         localStorage.setItem("flow_tenant", m.tenant_id ?? "");
+        setMoneyCurrency(m.organization?.currency);
         return api.tenants();
       })
       .then((t) => {
@@ -435,9 +447,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             setRole(cur.role ?? "");
             setActiveOrgId(cur.tenant_id);
             localStorage.setItem("flow_tenant", cur.tenant_id);
+            setMoneyCurrency(cur.currency);
           }
         }
         loadConvs();
+        setMoneyReady(true);
       })
       .catch((e: any) => {
         if (e?.status === 401) {
@@ -445,6 +459,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           return;
         }
         loadConvs();
+        setMoneyReady(true);
       });
     const t = setInterval(loadConvs, 60000);
     return () => {
@@ -873,11 +888,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </button>
         {isBare ? (
           <main className="chat-main" id="main" tabIndex={-1}>
-            {children}
+            {moneyReady ? children : <div className="rec-empty">Loading your workspace…</div>}
           </main>
         ) : (
           <main className="main" id="main" tabIndex={-1}>
-            <div className="pane-inner">{children}</div>
+            <div className="pane-inner">
+              {moneyReady ? children : <div className="rec-empty">Loading your workspace…</div>}
+            </div>
           </main>
         )}
       </div>

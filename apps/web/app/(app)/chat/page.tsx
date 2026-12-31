@@ -7,6 +7,7 @@ import { agentApi, streamChatTurn, type AgentChat, type AgentPending } from "../
 import { humanKey } from "../../../lib/ui";
 import { PlanCard, PlanFromText } from "../../../lib/cards";
 import { Steps } from "../../../lib/timeline";
+import { minorToPlain } from "../../../lib/money";
 import { GenUIRenderer } from "../../../lib/genui";
 import ArtifactPanel from "../../../lib/artifact";
 import {
@@ -711,7 +712,7 @@ function ChatInner() {
                 {typeof v === "object"
                   ? JSON.stringify(v).slice(0, 80)
                   : k.endsWith("_cents") && typeof v === "number"
-                    ? `${(v / 100).toFixed(2)}`
+                    ? `${minorToPlain(v)}`
                     : String(v)}
               </span>
             </div>

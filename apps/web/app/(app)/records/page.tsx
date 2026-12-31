@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, userActionFor } from "../../../lib/api";
 import { badgeClass, moneyFmt } from "../../../lib/ui";
+import { minorToPlain } from "../../../lib/money";
 import { IconSearch } from "../../../lib/icons";
 
 type TabId = "people" | "invoices" | "bills" | "payruns" | "journals";
@@ -155,7 +156,7 @@ export default function RecordsPage() {
       ...shown.map((r) =>
         cols.map((c) => {
           const v = c.get(r);
-          return c.money && typeof v === "number" ? (v / 100).toFixed(2) : String(v ?? "");
+          return c.money && typeof v === "number" ? minorToPlain(v, r?.currency) : String(v ?? "");
         }),
       ),
     ];

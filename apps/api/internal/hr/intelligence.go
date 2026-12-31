@@ -11,6 +11,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/refdata"
 )
 
 // Phase 6: policy versions, HR reports, proactive monitors, agent
@@ -390,8 +391,13 @@ func (s *Service) CreateCountryRule(ctx context.Context, in CountryRuleInput) (s
 	if err := noAgent(ctx); err != nil {
 		return "", err
 	}
-	if len(in.CountryCode) != 2 || strings.TrimSpace(in.Topic) == "" || strings.TrimSpace(in.Title) == "" {
-		return "", httpx.BadRequest("country_code (2 letters), topic and title required")
+	countryCode, cerr := refdata.CheckCountry(in.CountryCode, false)
+	if cerr != nil {
+		return "", httpx.BadRequest(cerr.Error())
+	}
+	in.CountryCode = countryCode
+	if strings.TrimSpace(in.Topic) == "" || strings.TrimSpace(in.Title) == "" {
+		return "", httpx.BadRequest("country_code, topic and title required")
 	}
 	if !countryTopics[in.Topic] {
 		return "", httpx.BadRequest("topic must be one of the known topics")

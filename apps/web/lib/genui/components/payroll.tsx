@@ -13,11 +13,8 @@ function card(title: string, children: React.ReactNode) {
   );
 }
 
-const money = (v: any) =>
-  typeof v === "number"
-    ? "$" +
-      (v / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : v;
+import { formatMoney } from "../../money";
+const money = (v: any) => (typeof v === "number" ? formatMoney(v) : v);
 
 export function PayrollSummary({ gross, tax, deductions, net, employerCost }: any) {
   const rows = [

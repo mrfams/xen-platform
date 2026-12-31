@@ -572,6 +572,12 @@ export const api = {
   createOrganization: (b: Partial<Org> & { name: string }) =>
     request<Org>("/v1/organizations", { method: "POST", body: JSON.stringify(b) }),
   organization: () => request<Org>("/v1/organization"),
+  reference: () =>
+    request<{
+      countries: { code: string; name: string; default_currency?: string }[];
+      currencies: { code: string; name: string; minor_units: number }[];
+      timezones: string[];
+    }>("/v1/reference"),
   updateOrganization: (b: Partial<Org>) =>
     request<Org>("/v1/organization", { method: "PATCH", body: JSON.stringify(b) }),
   orgStructure: () => request<any>("/v1/organization/structure"),
@@ -697,7 +703,14 @@ export const api = {
     request(`/v1/api-keys/${id}/revoke`, { method: "POST", body: "{}" }),
   tenants: () =>
     request<
-      Array<{ tenant_id: string; name: string; role: string; org_type?: string; active?: boolean }>
+      Array<{
+        tenant_id: string;
+        name: string;
+        role: string;
+        org_type?: string;
+        active?: boolean;
+        currency?: string;
+      }>
     >("/v1/tenants"),
   installUSPack: () => request("/v1/packs/us/install", { method: "POST", body: "{}" }),
   employees: (q = "") =>
@@ -1430,10 +1443,10 @@ export const hrApi = {
   },
 };
 
-export function money(cents: number): string {
-  const sign = cents < 0 ? "-" : "";
-  const a = Math.abs(Math.round(cents));
-  return `${sign}${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")}`;
+import { formatMoney } from "./money";
+
+export function money(cents: number, currency?: string | null): string {
+  return formatMoney(cents, currency);
 }
 
 export function saveSession(out: AuthOut) {
