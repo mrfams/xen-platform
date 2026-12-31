@@ -82,17 +82,13 @@ object Formats {
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
         val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
         val divisor = java.math.BigDecimal.TEN.pow(digits)
-        val nf = NumberFormat.getCurrencyInstance(Locale.US)
-        if (cur != null) {
-            nf.currency = cur
-            nf.minimumFractionDigits = digits
-            nf.maximumFractionDigits = digits
-            return nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
-        }
-        nf.minimumFractionDigits = digits
-        nf.maximumFractionDigits = digits
-        val num = nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
-        return if (code.isNotBlank()) "$code $num" else num
+        val numFmt = NumberFormat.getNumberInstance(Locale.US)
+        numFmt.minimumFractionDigits = digits
+        numFmt.maximumFractionDigits = digits
+        val amount = numFmt.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
+        if (cur == null) return if (code.isNotBlank()) "$code $amount" else amount
+        val symbol = cur.getSymbol(Locale.US)
+        return if (symbol == code) "$code $amount" else "$symbol$amount"
     }
 
     fun minorFromMajor(value: String, currencyCode: String?): Long {
