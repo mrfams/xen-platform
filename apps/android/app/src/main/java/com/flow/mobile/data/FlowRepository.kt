@@ -533,7 +533,7 @@ class FlowRepository(
         try { json.decodeFromString(ListSerializer(VATFiling.serializer()), api.request("GET", "/v1/vat-filings")) } catch (_: Exception) { emptyList() }
 
     suspend fun createVATFiling(from: String, to: String, note: String = ""): VATFiling =
-        json.decodeFromString(VATFiling.serializer(), api.post("/v1/vat-filings", buildJsonObject { put("from", from); put("to", to); if (note.isNotBlank()) put("note", note) }.toString()))
+        json.decodeFromString(VATFiling.serializer(), api.request("POST", "/v1/vat-filings", buildJsonObject { put("from", from); put("to", to); if (note.isNotBlank()) put("note", note) }.toString()))
 
     suspend fun fileVATFiling(id: String, reference: String = "") {
         api.postUnit("/v1/vat-filings/${enc(id)}/file", buildJsonObject { if (reference.isNotBlank()) put("reference", reference) }.toString())
@@ -546,7 +546,7 @@ class FlowRepository(
     suspend fun lockPeriod(id: String) { api.postUnit("/v1/periods/${enc(id)}/lock") }
     suspend fun reopenPeriod(id: String, reason: String = "") { api.postUnit("/v1/periods/${enc(id)}/reopen", buildJsonObject { put("reason", reason) }.toString()) }
     suspend fun periodChecklist(id: String, lock: Boolean = false, force: Boolean = false): String =
-        try { api.post("/v1/periods/${enc(id)}/checklist", buildJsonObject { put("lock", lock); put("force", force) }.toString()) } catch (_: Exception) { "" }
+        try { api.request("POST", "/v1/periods/${enc(id)}/checklist", buildJsonObject { put("lock", lock); put("force", force) }.toString()) } catch (_: Exception) { "" }
 
     // ---------- bank accounts ----------
     suspend fun bankAccounts(): List<BankAccount> =
@@ -580,10 +580,10 @@ class FlowRepository(
         try { json.decodeFromString(ListSerializer(Connector.serializer()), api.request("GET", "/v1/connectors")) } catch (_: Exception) { emptyList() }
 
     // ---------- invoices create ----------
-    suspend fun createInvoiceRaw(body: String): String = api.post("/v1/invoices", body)
+    suspend fun createInvoiceRaw(body: String): String = api.request("POST", "/v1/invoices", body)
 
     // ---------- bills create ----------
-    suspend fun createBillRaw(body: String): String = api.post("/v1/bills", body)
+    suspend fun createBillRaw(body: String): String = api.request("POST", "/v1/bills", body)
 
     // ---------- organizations, members, invitations ----------
 
