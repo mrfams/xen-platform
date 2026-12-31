@@ -60,7 +60,7 @@ jobs:
       - name: Unit tests and Android lint
         env:
           JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
-        run: ./gradlew testDebugUnitTest lintDebug --console=plain --no-daemon
+        run: ./gradlew testDebugUnitTest lintDebug --console=plain --no-daemon || (echo '---TEST RESULTS---'; cat apps/android/app/build/test-results/testDebugUnitTest/*.xml; exit 1)
 
       - name: Build debug APK
         env:
