@@ -32,6 +32,8 @@ import com.flow.mobile.ui.screens.BillsScreen
 import com.flow.mobile.ui.screens.EmployeesScreen
 import com.flow.mobile.ui.screens.InvoicesScreen
 import com.flow.mobile.ui.screens.PayRunsScreen
+import com.flow.mobile.ui.screens.ExpensesScreen
+import com.flow.mobile.ui.screens.LeaveTeamScreen
 import com.flow.mobile.ui.screens.TaxProfileScreen
 import com.flow.mobile.ui.screens.JournalsScreen
 import com.flow.mobile.ui.screens.ReportsScreen
@@ -107,6 +109,8 @@ private fun SignedInNav(app: AppContainer) {
                 onOpenJournals = { nav.navigate("journals") },
                 onOpenReports = { nav.navigate("reports") },
                 onOpenPayRuns = { nav.navigate("payruns") },
+                onOpenExpenses = { nav.navigate("expenses") },
+                onOpenLeaveTeam = { nav.navigate("leaveteam") },
                 onOpenOrganization = { nav.navigate("organization") },
                 onOpenNewOrg = { nav.navigate("new-org") },
             )
@@ -169,6 +173,12 @@ private fun SignedInNav(app: AppContainer) {
         }
         composable("payruns") {
             PayRunsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("expenses") {
+            ExpensesScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("leaveteam") {
+            LeaveTeamScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("organization") {
             OrganizationScreen(

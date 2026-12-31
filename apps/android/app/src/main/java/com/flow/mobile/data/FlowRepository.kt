@@ -500,6 +500,24 @@ class FlowRepository(
     suspend fun postPayRun(id: String) { api.postUnit("/v1/pay-runs/${enc(id)}/post") }
     suspend fun voidPayRun(id: String) { api.postUnit("/v1/pay-runs/${enc(id)}/void") }
 
+    // ---------- expenses ----------
+    suspend fun expenses(): List<Expense> =
+        try { json.decodeFromString(ListSerializer(Expense.serializer()), api.request("GET", "/v1/expenses")) } catch (_: Exception) { emptyList() }
+
+    suspend fun approveExpense(id: String) { api.postUnit("/v1/expenses/${enc(id)}/approve") }
+    suspend fun payExpense(id: String, date: String, method: String = "bank", bankCode: String = "") {
+        val body = buildJsonObject {
+            put("date", date); put("method", method); if (bankCode.isNotBlank()) put("bank_account_code", bankCode)
+        }.toString()
+        api.postUnit("/v1/expenses/${enc(id)}/pay", body)
+    }
+
+    // ---------- leave (team) ----------
+    suspend fun leaveRequests(status: String = ""): List<LeaveRequest> =
+        try { json.decodeFromString(ListSerializer(LeaveRequest.serializer()), api.request("GET", "/v1/leave-requests?status=${enc(status)}")) } catch (_: Exception) { emptyList() }
+
+    suspend fun decideLeave(id: String, approve: Boolean) { api.postUnit("/v1/leave-requests/${enc(id)}/decide", buildJsonObject { put("approve", approve) }.toString()) }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())

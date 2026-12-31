@@ -73,6 +73,8 @@ fun MainShell(
     onOpenJournals: () -> Unit = {},
     onOpenReports: () -> Unit = {},
     onOpenPayRuns: () -> Unit = {},
+    onOpenExpenses: () -> Unit = {},
+    onOpenLeaveTeam: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -194,6 +196,8 @@ fun MainShell(
                 onOpenJournals = onOpenJournals,
                 onOpenReports = onOpenReports,
                 onOpenPayRuns = onOpenPayRuns,
+                onOpenExpenses = onOpenExpenses,
+                onOpenLeaveTeam = onOpenLeaveTeam,
                 onOpenOrganization = onOpenOrganization,
                 onOpenNewOrg = onOpenNewOrg,
             )

@@ -89,6 +89,8 @@ fun MeScreen(
     onOpenJournals: () -> Unit = {},
     onOpenReports: () -> Unit = {},
     onOpenPayRuns: () -> Unit = {},
+    onOpenExpenses: () -> Unit = {},
+    onOpenLeaveTeam: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -229,6 +231,10 @@ fun MeScreen(
                     MenuRow("Reports", "Trial balance and more") { onOpenReports() }
                     DividerLine()
                     MenuRow("Pay runs", "Calculate, approve, and post") { onOpenPayRuns() }
+                    DividerLine()
+                    MenuRow("Expenses", "Expense claims") { onOpenExpenses() }
+                    DividerLine()
+                    MenuRow("Team leave", "Approve or reject requests") { onOpenLeaveTeam() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

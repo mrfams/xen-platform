@@ -237,6 +237,18 @@ data class TrialBalance(
 )
 
 @Serializable
+data class Expense(
+    val id: String = "",
+    val number: String = "",
+    val claimant_name: String = "",
+    val status: String = "",
+    val claim_date: String = "",
+    val net_cents: Long = 0,
+    val tax_cents: Long = 0,
+    val total_cents: Long = 0,
+)
+
+@Serializable
 data class TaxProfile(
     val employee_id: String = "",
     val fed_exempt: Boolean = false,
