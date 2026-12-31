@@ -234,7 +234,7 @@ func (e *env) runContractScenarioChecks(tid, owner, token, country, currency str
 	start = len(failures)
 	code, amd, raw = e.api(token, "POST", "/v1/contracts/"+baseID+"/amend", map[string]any{
 		"effective_from": "2026-11-01", "changes": map[string]any{"title": "Doc Version 2"},
-		"summary":        "supersedes v1",
+		"summary": "supersedes v1",
 	})
 	if code != 201 {
 		fail("HR-ORG-6096 amend status=%d body=%s; want 201", code, raw)
@@ -262,7 +262,7 @@ func (e *env) runContractScenarioChecks(tid, owner, token, country, currency str
 		ent2ID := jstr(ent2, "id")
 		code, amd, _ := e.api(token, "POST", "/v1/contracts/"+baseID+"/amend", map[string]any{
 			"effective_from": "2026-12-01", "changes": map[string]any{"title": "Entity Mismatch"},
-			"entity_id":      ent2ID,
+			"entity_id": ent2ID,
 		})
 		if code == 201 {
 			aid := jstr(amd, "id")

@@ -13,6 +13,7 @@ import (
 // It runs the same checks against two orgs:
 //   - org A: a pack country (GM / GMD)
 //   - org B: a non-pack country (FR / EUR) with its own currency and rates
+//
 // A scenario is proven only if both orgs pass.
 func (e *env) auditOrgStructure() error {
 	orgs := []struct {

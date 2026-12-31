@@ -810,7 +810,10 @@ func life027(h *H) Res {
 	r.note("Title before due date=%q; after due date=%q; employment title=%q", empBefore.JobTitle, empAfter.JobTitle, b3Str(h, tid, uid, `select job_title from employments where tenant_id=$1 and employee_id=$2 order by created_at limit 1`, []any{tid, e.ID}))
 	// Payroll periods.
 	h.installPack(tid, uid, "gm/2026")
-	for _, p := range []struct{ ps, pe string; want int64 }{{"2026-02-01", "2026-02-28", 5000000}, {"2026-05-01", "2026-05-31", 5500000}, {"2026-08-01", "2026-08-31", 6000000}} {
+	for _, p := range []struct {
+		ps, pe string
+		want   int64
+	}{{"2026-02-01", "2026-02-28", 5000000}, {"2026-05-01", "2026-05-31", 5500000}, {"2026-08-01", "2026-08-31", 6000000}} {
 		run, _ := b2Run(h, tid, uid, p.ps, p.pe, p.pe)
 		l := b2Line(run, e.ID)
 		r.note("%s..%s gross=%d (want %d)", p.ps, p.pe, l.GrossCents, p.want)

@@ -16,7 +16,7 @@ func Enqueue(ctx context.Context, tx pgx.Tx, tenantID, kind string, payload any,
 	}
 	_, err = tx.Exec(ctx, `
 		insert into outbox (tenant_id, kind, payload, idempotency_key)
-		values ($1, $2, $3, nullif($4,''))
+		values (nullif($1,'')::uuid, $2, $3, nullif($4,''))
 		on conflict (tenant_id, idempotency_key) where idempotency_key is not null do nothing`,
 		tenantID, kind, b, idempotencyKey)
 	return err
@@ -62,15 +62,47 @@ func MarkSent(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
-// MarkRetry backs the row off. After 5 tries it goes dead.
+// Backoff returns the wait before the next try for a failed row.
+// Waits grow: 1m, 5m, 30m, 2h (and stay at 2h if ever replayed).
+func Backoff(attempts int) time.Duration {
+	switch {
+	case attempts <= 1:
+		return time.Minute
+	case attempts == 2:
+		return 5 * time.Minute
+	case attempts == 3:
+		return 30 * time.Minute
+	default:
+		return 2 * time.Hour
+	}
+}
+
+// MarkRetry backs the row off with growing waits. After 5 tries it goes dead
+// so it can be inspected and replayed with ReplayDead.
 func MarkRetry(ctx context.Context, tx pgx.Tx, id, errText string) error {
-	delay := time.Minute
+	var attempts int
+	if err := tx.QueryRow(ctx, `select attempts from outbox where id=$1 for update`, id).Scan(&attempts); err != nil {
+		return err
+	}
+	delay := Backoff(attempts + 1)
 	_, err := tx.Exec(ctx, `
 		update outbox
 		set attempts = attempts + 1,
 		    status = case when attempts + 1 >= 5 then 'dead' else 'pending' end,
-		    available_at = now() + ($2::interval),
+		    available_at = now() + ($2 * interval '1 second'),
 		    last_error = $3
-		where id = $1`, id, delay, errText)
+		where id = $1`, id, int(delay.Seconds()), errText)
 	return err
+}
+
+// ReplayDead moves dead-letter rows back to pending with a fresh attempt count.
+func ReplayDead(ctx context.Context, tx pgx.Tx) (int64, error) {
+	ct, err := tx.Exec(ctx, `
+		update outbox
+		set status = 'pending', attempts = 0, available_at = now(), last_error = null
+		where status = 'dead'`)
+	if err != nil {
+		return 0, err
+	}
+	return ct.RowsAffected(), nil
 }

@@ -46,9 +46,9 @@ func VerifyTOTP(secret, code string) bool {
 	if err != nil {
 		return false
 	}
-	now := uint64(time.Now().Unix() / 30)
+	now := time.Now().Unix() / 30
 	for _, d := range []int64{-1, 0, 1} {
-		c := int64(now) + int64(d)
+		c := now + d
 		if c < 0 {
 			continue
 		}

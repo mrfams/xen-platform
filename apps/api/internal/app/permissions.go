@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"flow/api/internal/httpx"
+	"flow/api/internal/sessioncache"
 )
 
 // PermissionDef is one granular action an organization can grant.
@@ -177,6 +178,7 @@ func seedOrganizationTx(ctx context.Context, tx pgx.Tx, tenantID, orgName, count
 		{"5045", "Cost of Goods Sold", "expense", "debit"},
 		{"5048", "Loss on Disposal", "expense", "debit"},
 		{"5050", "FX Loss", "expense", "debit"},
+		{"5055", "Bad Debt Expense", "expense", "debit"},
 	}
 	for _, a := range defaultAccounts {
 		if _, err := tx.Exec(ctx, `
@@ -195,6 +197,13 @@ func seedOrganizationTx(ctx context.Context, tx pgx.Tx, tenantID, orgName, count
 func (s *Service) EffectivePermissions(ctx context.Context, tenantID, userID, role string) ([]string, int, error) {
 	if tenantID == "" {
 		return nil, 0, nil
+	}
+	// Hot read: the same person calls many routes per page load. A short
+	// cache skips the three permission queries; a role change clears it.
+	if s.Sessions != nil {
+		if p, ok := s.Sessions.GetPerms(ctx, tenantID, userID, role); ok {
+			return p.List, p.Rank, nil
+		}
 	}
 	var perms []string
 	rank := DefaultRoleMap[role].Rank
@@ -259,6 +268,9 @@ func (s *Service) EffectivePermissions(ctx context.Context, tenantID, userID, ro
 	})
 	if perms == nil {
 		perms = []string{}
+	}
+	if err == nil && s.Sessions != nil {
+		_ = s.Sessions.PutPerms(ctx, tenantID, userID, role, sessioncache.Perms{List: perms, Rank: rank})
 	}
 	return perms, rank, err
 }

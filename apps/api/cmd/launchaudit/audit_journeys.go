@@ -300,7 +300,7 @@ func (e *env) auditJourneyNoPackMonth() error {
 					"statutory": true, "name": tc.code + " " + suffix, "side": side, "base": "gross",
 					"order": order, "slot": map[string]string{"worker": "federal", "employer": "futa"}[side],
 					"account_code": map[string]string{"worker": "2100", "employer": "5020"}[side],
-					"tax_group": "resident",
+					"tax_group":    "resident",
 				},
 			})
 			if code != http.StatusCreated {

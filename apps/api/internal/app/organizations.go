@@ -392,6 +392,9 @@ func (s *Service) CreateOrganization(ctx context.Context, in OrgCreateInput) (Or
 	if err != nil {
 		return OrgView{}, err
 	}
+	if s.Sessions != nil && hash != "" {
+		s.Sessions.Forget(ctx, hash)
+	}
 	return out, nil
 }
 
@@ -447,6 +450,11 @@ func (s *Service) SwitchOrg(ctx context.Context, tenantID string) (OrgView, stri
 	})
 	if err != nil {
 		return OrgView{}, "", err
+	}
+	// The cached session still names the old organization. Drop it so the
+	// next request uses the new one on every replica.
+	if s.Sessions != nil {
+		s.Sessions.Forget(ctx, hash)
 	}
 	return out, role, nil
 }

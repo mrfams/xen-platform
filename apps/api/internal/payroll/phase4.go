@@ -165,14 +165,14 @@ func (s *Service) ListPensionSchemes(ctx context.Context) ([]PensionSchemeInput,
 }
 
 type PensionEnrollmentInput struct {
-	EmployeeID         string `json:"employee_id"`
-	SchemeID           string `json:"scheme_id,omitempty"`
-	SchemeCode         string `json:"scheme_code,omitempty"`
-	EmployeeBPS        *int   `json:"employee_bps,omitempty"`
-	EmployerBPS        *int   `json:"employer_bps,omitempty"`
-	SalarySacrifice    *bool  `json:"salary_sacrifice,omitempty"`
-	EffectiveFrom      string `json:"effective_from"`
-	Status             string `json:"status,omitempty"`
+	EmployeeID      string `json:"employee_id"`
+	SchemeID        string `json:"scheme_id,omitempty"`
+	SchemeCode      string `json:"scheme_code,omitempty"`
+	EmployeeBPS     *int   `json:"employee_bps,omitempty"`
+	EmployerBPS     *int   `json:"employer_bps,omitempty"`
+	SalarySacrifice *bool  `json:"salary_sacrifice,omitempty"`
+	EffectiveFrom   string `json:"effective_from"`
+	Status          string `json:"status,omitempty"`
 }
 
 func (s *Service) CreatePensionEnrollment(ctx context.Context, in PensionEnrollmentInput) (string, error) {
@@ -432,11 +432,11 @@ func (s *Service) LoanBalance(ctx context.Context, loanID string) (map[string]an
 // ---------- Statutory leave kinds ----------
 
 type StatutoryKindInput struct {
-	Country  string `json:"country"`
-	Code     string `json:"code"`
-	Label    string `json:"label,omitempty"`
-	TaxRule  string `json:"tax_rule,omitempty"`
-	Active   *bool  `json:"active,omitempty"`
+	Country string `json:"country"`
+	Code    string `json:"code"`
+	Label   string `json:"label,omitempty"`
+	TaxRule string `json:"tax_rule,omitempty"`
+	Active  *bool  `json:"active,omitempty"`
 }
 
 func (s *Service) CreateStatutoryKind(ctx context.Context, in StatutoryKindInput) (string, error) {
@@ -487,14 +487,14 @@ func (s *Service) ListStatutoryKinds(ctx context.Context) ([]StatutoryKindInput,
 // ---------- Equity events ----------
 
 type EquityEventInput struct {
-	EmployeeID    string `json:"employee_id"`
-	Code          string `json:"code"`
-	Kind          string `json:"kind,omitempty"`
-	Shares        int64  `json:"shares,omitempty"`
-	PriceCents    int64  `json:"price_cents,omitempty"`
-	VestValueCents int64 `json:"vest_value_cents"`
-	EffectiveDate string `json:"effective_date"`
-	TaxRule       string `json:"tax_rule,omitempty"`
+	EmployeeID     string `json:"employee_id"`
+	Code           string `json:"code"`
+	Kind           string `json:"kind,omitempty"`
+	Shares         int64  `json:"shares,omitempty"`
+	PriceCents     int64  `json:"price_cents,omitempty"`
+	VestValueCents int64  `json:"vest_value_cents"`
+	EffectiveDate  string `json:"effective_date"`
+	TaxRule        string `json:"tax_rule,omitempty"`
 }
 
 func (s *Service) CreateEquityEvent(ctx context.Context, in EquityEventInput) (string, error) {
@@ -781,17 +781,17 @@ func (s *Service) RunSplits(ctx context.Context, runID string) (map[string][]Spl
 // ---------- Reports (must tie to journals and tax sums) ----------
 
 type CostRow struct {
-	EntityCode string `json:"entity_code"`
-	CCCode     string `json:"cost_center_code"`
-	ProjectCode string `json:"project_code"`
-	GrossCents int64  `json:"gross_cents"`
-	EmployerCents int64 `json:"employer_cost_cents"`
-	NetCents   int64  `json:"net_cents"`
-	FederalCents int64 `json:"federal_tax_cents"`
-	FicaCents  int64  `json:"fica_cents"`
-	StateCents int64  `json:"state_tax_cents"`
-	GarnCents  int64  `json:"garnishment_cents"`
-	Lines      int    `json:"lines"`
+	EntityCode    string `json:"entity_code"`
+	CCCode        string `json:"cost_center_code"`
+	ProjectCode   string `json:"project_code"`
+	GrossCents    int64  `json:"gross_cents"`
+	EmployerCents int64  `json:"employer_cost_cents"`
+	NetCents      int64  `json:"net_cents"`
+	FederalCents  int64  `json:"federal_tax_cents"`
+	FicaCents     int64  `json:"fica_cents"`
+	StateCents    int64  `json:"state_tax_cents"`
+	GarnCents     int64  `json:"garnishment_cents"`
+	Lines         int    `json:"lines"`
 }
 
 // PayrollCostReport sums pay lines (calculated..paid, reversal pairs
@@ -836,10 +836,10 @@ func (s *Service) PayrollCostReport(ctx context.Context, entityCode, ccCode, pro
 }
 
 type RemitRow struct {
-	Code       string `json:"code,omitempty"`
-	Creditor   string `json:"creditor,omitempty"`
-	Cents      int64  `json:"cents"`
-	Count      int    `json:"count"`
+	Code     string `json:"code,omitempty"`
+	Creditor string `json:"creditor,omitempty"`
+	Cents    int64  `json:"cents"`
+	Count    int    `json:"count"`
 }
 
 // TaxRemittanceReport returns per-year totals by tax column; it must

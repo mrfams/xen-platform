@@ -150,6 +150,43 @@ func (s *Service) ClosePeriod(ctx context.Context, id string) error {
 	})
 }
 
+// ReopenPeriod returns a locked period to open so a correction can be posted.
+// It needs a written reason and writes it to the audit log, because reports
+// that were already sent may change. A person still makes the correction.
+func (s *Service) ReopenPeriod(ctx context.Context, id, reason string) error {
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return err
+	}
+	reason = strings.TrimSpace(reason)
+	if len(reason) < 5 {
+		return httpx.BadRequest("write a reason of at least 5 characters to reopen a locked period")
+	}
+	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var status string
+		qerr := tx.QueryRow(ctx, `select status from periods where id=$1 and tenant_id=$2`, id, httpx.TenantID(ctx)).Scan(&status)
+		if qerr != nil {
+			return httpx.NotFound("period not found")
+		}
+		if status == "open" {
+			return httpx.Conflict("period is already open")
+		}
+		tag, err := tx.Exec(ctx, `
+			update periods set status='open' where id=$1 and tenant_id=$2 and status in ('locked','closed')`,
+			id, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.Conflict("period not locked")
+		}
+		return audit.Write(ctx, tx, httpx.TenantID(ctx), "period.reopen", "period", id,
+			map[string]any{"status": status}, map[string]any{"status": "open", "reason": reason})
+	})
+}
+
 // ---------- Journals ----------
 
 type JournalLineInput struct {
@@ -193,29 +230,39 @@ func periodLocked(ctx context.Context, tx pgx.Tx, tenantID, date string) (bool, 
 	return false, periodID, nil
 }
 
-// PostJournal creates and posts a balanced journal. The balance check runs
-// inside the transaction; an unbalanced journal cannot commit.
-func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourceID, idem string, lines []JournalLineInput) (string, string, error) {
-	if httpx.ActorType(ctx) == "agent" {
-		return "", "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
-	}
+// validateJournalLines is the one rule set every posting path uses. It runs
+// before any write, so an unbalanced or malformed journal never reaches the
+// database. It is pure, so the rule breaks are easy to test.
+func validateJournalLines(lines []JournalLineInput) (int64, int64, error) {
 	if len(lines) < 2 {
-		return "", "", httpx.BadRequest("journal needs at least 2 lines")
+		return 0, 0, httpx.BadRequest("journal needs at least 2 lines")
 	}
 	var td, tc int64
 	for _, l := range lines {
 		td += l.DebitCents
 		tc += l.CreditCents
 		if (l.DebitCents == 0) == (l.CreditCents == 0) {
-			return "", "", httpx.BadRequest("each line needs exactly one of debit or credit, non-zero")
+			return 0, 0, httpx.BadRequest("each line needs exactly one of debit or credit, non-zero")
 		}
 	}
 	if td != tc {
-		return "", "", httpx.Unprocessable(fmt.Sprintf("journal unbalanced: debits %d credits %d", td, tc))
+		return 0, 0, httpx.Unprocessable(fmt.Sprintf("journal unbalanced: debits %d credits %d", td, tc))
+	}
+	return td, tc, nil
+}
+
+// PostJournal creates and posts a balanced journal. The balance check runs
+// inside the transaction; an unbalanced journal cannot commit.
+func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourceID, idem string, lines []JournalLineInput) (string, string, error) {
+	if httpx.ActorType(ctx) == "agent" {
+		return "", "", httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it.")
+	}
+	td, _, err := validateJournalLines(lines)
+	if err != nil {
+		return "", "", err
 	}
 	tenantID := httpx.TenantID(ctx)
 	var journalID, number string
-	var err error
 	retryNumber := errors.New("journal number collision")
 	for attempt := 0; attempt < 25; attempt++ {
 		journalID, number = "", ""
@@ -270,6 +317,9 @@ func (s *Service) PostJournal(ctx context.Context, date, memo, sourceType, sourc
 		if !errors.Is(err, retryNumber) {
 			break
 		}
+	}
+	if err == nil && s.Store != nil {
+		_, _ = s.EnqueueWebhookEvent(ctx, "journal.posted", map[string]any{"journal_id": journalID, "number": number})
 	}
 	return journalID, number, err
 }
@@ -534,6 +584,12 @@ func (s *Service) CreateInvoiceParty(ctx context.Context, number, customer, emai
 			return err
 		})
 	}
+	if s.Store != nil {
+		_, _, total := docTotal(lines)
+		_, _ = s.EnqueueWebhookEvent(ctx, "invoice.created", map[string]any{
+			"invoice_id": invID, "number": number, "customer_name": customer, "total_cents": total,
+		})
+	}
 	return invID, nil
 }
 
@@ -760,7 +816,7 @@ func (s *Service) Aging(ctx context.Context, kind string, asOf string) (map[stri
 				from (
 				  select i2.id, i2.due_date,
 				    (select coalesce(sum(il.quantity*il.unit_cents),0)::bigint + coalesce(sum(il.tax_cents),0) from invoice_lines il where il.invoice_id=i2.id) as total,
-				    (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i2.id and p.kind='invoice_payment') as paid,
+				    (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i2.id and p.kind in ('invoice_payment','write_off')) as paid,
 				    (select coalesce(sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents),0) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=i2.id and cn.status='issued') as credited
 				  from invoices i2 where i2.tenant_id=$1 and i2.status in ('sent','partial')
 				) i

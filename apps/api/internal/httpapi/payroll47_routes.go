@@ -143,7 +143,7 @@ func (s *Server) payroll47(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			Scheme        string                        `json:"scheme"`
+			Scheme        string                      `json:"scheme"`
 			Confirmations []payroll.ConfirmationInput `json:"confirmations"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
@@ -277,106 +277,240 @@ func (s *Server) payroll47(mux *http.ServeMux) {
 	q := func(r *http.Request) (string, string) { return r.URL.Query().Get("from"), r.URL.Query().Get("to") }
 	_ = report
 	mux.HandleFunc("GET /v1/reports/payroll-cost/location", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		from, to := q(r); out, err := s.Payroll.PayrollCostByLocation(r.Context(), from, to)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		from, to := q(r)
+		out, err := s.Payroll.PayrollCostByLocation(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/reports/overtime-cost", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		from, to := q(r); out, err := s.Payroll.OvertimeCostReport(r.Context(), from, to)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		from, to := q(r)
+		out, err := s.Payroll.OvertimeCostReport(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/reports/allowance-breakdown", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		from, to := q(r); out, err := s.Payroll.AllowanceBreakdownReport(r.Context(), from, to)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		from, to := q(r)
+		out, err := s.Payroll.AllowanceBreakdownReport(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/reports/salary-distribution", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		from, to := q(r); out, err := s.Payroll.SalaryDistributionReport(r.Context(), from, to)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		from, to := q(r)
+		out, err := s.Payroll.SalaryDistributionReport(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/reports/payroll-trend", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		from, to := q(r); out, err := s.Payroll.PayrollTrendReport(r.Context(), from, to)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		from, to := q(r)
+		out, err := s.Payroll.PayrollTrendReport(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/reports/budget-vs-actual", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		from, to := q(r); out, err := s.Payroll.BudgetVsActualReport(r.Context(), from, to)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		from, to := q(r)
+		out, err := s.Payroll.BudgetVsActualReport(r.Context(), from, to)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/payroll/filing-calendar", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		year := parseYearParam(w, r); out, err := s.Payroll.FilingCalendarReport(r.Context(), year)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		year := parseYearParam(w, r)
+		out, err := s.Payroll.FilingCalendarReport(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/payroll/obligations", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
-		year := parseYearParam(w, r); out, err := s.Payroll.OutstandingObligationsReport(r.Context(), year)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		year := parseYearParam(w, r)
+		out, err := s.Payroll.OutstandingObligationsReport(r.Context(), year)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 
 	// Eligibility attributes (7), leave catalog (9), structure targets (5).
 	mux.HandleFunc("POST /v1/payroll/attributes", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in payroll.AttributeInput
-		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		out, err := s.Payroll.SetAttribute(r.Context(), in)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/payroll/attributes", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "manager"); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		emp := r.URL.Query().Get("employee_id")
 		if emp == "" {
-			httpx.WriteError(w, httpx.BadRequest("employee_id required")); return
+			httpx.WriteError(w, httpx.BadRequest("employee_id required"))
+			return
 		}
 		on := r.URL.Query().Get("on")
-		if on == "" { on = time.Now().UTC().Format("2006-01-02") }
+		if on == "" {
+			on = time.Now().UTC().Format("2006-01-02")
+		}
 		out, err := s.Payroll.AttributesForPeriod(r.Context(), emp, on)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/payroll/leave-types", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "admin"); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in payroll.LeaveTypeInput
-		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
-		if err := s.Payroll.UpsertLeaveType(r.Context(), in); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Payroll.UpsertLeaveType(r.Context(), in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "saved"})
 	})
 	mux.HandleFunc("GET /v1/payroll/leave-types", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Payroll.ListLeaveTypes(r.Context())
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/payroll/structure-targets", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "admin"); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in payroll.StructureTargetInput
-		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
-		if err := s.Payroll.AssignStructureToTarget(r.Context(), in); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.Payroll.AssignStructureToTarget(r.Context(), in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "saved"})
 	})
 
 	// Approval limits + retention (14, 21): admin settings.
 	mux.HandleFunc("GET /v1/payroll/approval-limits", func(w http.ResponseWriter, r *http.Request) {
 		oout, err := s.Payroll.GetApprovalLimits(r.Context())
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, oout)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, oout)
 	})
 	mux.HandleFunc("POST /v1/payroll/approval-limits", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "admin"); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in payroll.ApprovalLimitsInput
-		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		out, err := s.Payroll.SetApprovalLimits(r.Context(), in)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/payroll/retention", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Payroll.GetRetention(r.Context())
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/payroll/retention", func(w http.ResponseWriter, r *http.Request) {
-		if err := httpx.RequireRole(r.Context(), "admin"); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in payroll.RetentionInput
-		if err := httpx.DecodeJSON(r, &in); err != nil { httpx.WriteError(w, err); return }
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		out, err := s.Payroll.SetRetention(r.Context(), in)
-		if err != nil { httpx.WriteError(w, err); return }; httpx.WriteJSON(w, 200, out)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 }
 

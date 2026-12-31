@@ -80,8 +80,8 @@ func (s *Service) logCaseAccess(ctx context.Context, tx pgx.Tx, caseID, action s
 }
 
 type CaseInput struct {
-	Kind       string `json:"kind"`
-	Title      string `json:"title"`
+	Kind             string `json:"kind"`
+	Title            string `json:"title"`
 	Detail           string `json:"detail"`
 	EmployeeID       string `json:"employee_id"`
 	DueOn            string `json:"due_on"`
@@ -201,7 +201,7 @@ func (s *Service) ListCases(ctx context.Context, employeeID, status string) ([]m
 			}
 			m := make(map[string]any, len(fds))
 			for i, fd := range fds {
-				m[string(fd.Name)] = vals[i]
+				m[fd.Name] = vals[i]
 			}
 			out = append(out, m)
 		}
@@ -273,7 +273,7 @@ func (s *Service) GetCase(ctx context.Context, id string) (map[string]any, error
 				return err
 			}
 			for i, fd := range fds {
-				m[string(fd.Name)] = vals[i]
+				m[fd.Name] = vals[i]
 			}
 		}
 		rows.Close()
@@ -292,7 +292,7 @@ func (s *Service) GetCase(ctx context.Context, id string) (map[string]any, error
 			}
 			em := make(map[string]any, len(efds))
 			for i, fd := range efds {
-				em[string(fd.Name)] = vals[i]
+				em[fd.Name] = vals[i]
 			}
 			events = append(events, em)
 		}
@@ -418,7 +418,7 @@ func (s *Service) CaseAccessLog(ctx context.Context, caseID string) ([]map[strin
 			}
 			m := make(map[string]any, len(fds))
 			for i, fd := range fds {
-				m[string(fd.Name)] = vals[i]
+				m[fd.Name] = vals[i]
 			}
 			out = append(out, m)
 		}

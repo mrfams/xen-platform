@@ -15,6 +15,8 @@ const steps = [
   { num: 6, name: 'Coverage gates', cmd: 'node tools/coverage-gate.mjs' },
   { num: 7, name: 'Release gates', cmd: 'node tools/release-gate.mjs' },
   { num: 8, name: 'Continuous', cmd: 'node tools/continuous.mjs' },
+  { num: 9, name: 'Capability audit', cmd: 'node tools/capability-audit.mjs' },
+  { num: 10, name: 'Capability audit gate', cmd: 'node tools/capability-audit-gate.mjs' },
 ];
 
 let allPass = true;
@@ -54,5 +56,5 @@ for (const step of steps) {
   }
 }
 
-console.log(allPass ? '=== ALL 8 STEPS COMPLETE ===' : '=== SOME STEPS FAILED ===');
+console.log(allPass ? '=== ALL STEPS COMPLETE ===' : '=== SOME STEPS FAILED ===');
 process.exit(allPass ? 0 : 1);

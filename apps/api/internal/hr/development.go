@@ -672,12 +672,12 @@ func (s *Service) HireFromOffer(ctx context.Context, offerID, legalEntityID stri
 // ---------- performance criteria ----------
 
 type CriterionInput struct {
-	Code       string `json:"code"`
-	Name       string `json:"name"`
-	Guidance   string `json:"guidance"`
-	Weight     int    `json:"weight"`
-	SortOrder  int    `json:"sort_order"`
-	CycleID    string `json:"cycle_id"`
+	Code      string `json:"code"`
+	Name      string `json:"name"`
+	Guidance  string `json:"guidance"`
+	Weight    int    `json:"weight"`
+	SortOrder int    `json:"sort_order"`
+	CycleID   string `json:"cycle_id"`
 }
 
 func (s *Service) UpsertCriterion(ctx context.Context, in CriterionInput) error {

@@ -13,12 +13,12 @@ import (
 // reason recorded so nothing fails silently.
 
 type Condition struct {
-	Attr string `json:"attr,omitempty"` // employee attribute key
-	Op   string `json:"op,omitempty"`   // eq|ne|gt|gte|lt|lte|in|exists
-	Value string `json:"value,omitempty"`
-	All  []Condition `json:"all,omitempty"` // AND group
-	Any  []Condition `json:"any,omitempty"` // OR group
-	Not  *Condition  `json:"not,omitempty"`
+	Attr  string      `json:"attr,omitempty"` // employee attribute key
+	Op    string      `json:"op,omitempty"`   // eq|ne|gt|gte|lt|lte|in|exists
+	Value string      `json:"value,omitempty"`
+	All   []Condition `json:"all,omitempty"` // AND group
+	Any   []Condition `json:"any,omitempty"` // OR group
+	Not   *Condition  `json:"not,omitempty"`
 }
 
 type ConditionResult struct {

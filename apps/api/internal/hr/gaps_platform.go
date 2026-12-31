@@ -689,6 +689,10 @@ func (s *Service) SendNotification(ctx context.Context, in NotificationInput) (s
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "hr.notify", "hr_notification", id, nil,
 			map[string]any{"kind": in.Kind, "subject": in.Subject})
 	})
+	if err == nil && s.Push != nil && in.RecipientUserID != "" && id != "" {
+		// Push is best effort: the in-app row above is the source of truth.
+		_ = s.Push.NotifyUser(ctx, httpx.TenantID(ctx), in.RecipientUserID, strings.TrimSpace(in.Subject), in.Body)
+	}
 	return id, err
 }
 
@@ -1375,7 +1379,7 @@ func (s *Service) CompleteDataSubjectRequest(ctx context.Context, id, response s
 					}
 					m := map[string]any{}
 					for i, fd := range fds {
-						m[string(fd.Name)] = vals[i]
+						m[fd.Name] = vals[i]
 					}
 					records = append(records, m)
 				}

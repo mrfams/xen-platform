@@ -10,17 +10,17 @@ func baseInput() CalcInput {
 	pk, _ := pack.LoadPack("us/2024")
 	p := pack.USPack{Federal: pack.FederalRule{Expression: pk.Lines[0].Expression}, FICA: pack.FICARule{Expression: pk.Lines[1].Expression}, FUTA: pack.FUTARule{Expression: pk.Lines[2].Expression}}
 	return CalcInput{
-		Kind:                     "salary",
-		AmountCents:              6000000, // $60,000 a year
-		FTEHundredths:            100,
-		Freq:                     "monthly",
-		StartDate:                "2024-01-01",
-		PeriodStart:              "2024-02-01",
-		PeriodEnd:                "2024-02-29",
-		OvertimeMultiplierX100:   150,
-		FedExpr:                  p.Federal.Expression,
-		FicaExpr:                 p.FICA.Expression,
-		FutaExpr:                 p.FUTA.Expression,
+		Kind:                   "salary",
+		AmountCents:            6000000, // $60,000 a year
+		FTEHundredths:          100,
+		Freq:                   "monthly",
+		StartDate:              "2024-01-01",
+		PeriodStart:            "2024-02-01",
+		PeriodEnd:              "2024-02-29",
+		OvertimeMultiplierX100: 150,
+		FedExpr:                p.Federal.Expression,
+		FicaExpr:               p.FICA.Expression,
+		FutaExpr:               p.FUTA.Expression,
 	}
 }
 
@@ -76,8 +76,8 @@ func TestHourlyOvertime(t *testing.T) {
 	in.Kind = "hourly"
 	in.AmountCents = 2500 // $25.00 an hour
 	in.HasTime = true
-	in.RegularHoursHundredths = 8000   // 80 hours
-	in.OvertimeHoursHundredths = 1000  // 10 hours at 1.5x
+	in.RegularHoursHundredths = 8000  // 80 hours
+	in.OvertimeHoursHundredths = 1000 // 10 hours at 1.5x
 	in.OvertimeMultiplierX100 = 150
 	checkLine(t, "hourly overtime", in, 237500, 11967, 18169, 207364)
 	line, err := calcLine(in)
@@ -91,9 +91,9 @@ func TestHourlyOvertime(t *testing.T) {
 
 func TestPretaxAndBonus(t *testing.T) {
 	in := baseInput()
-	in.AdjEarning = 100000   // $1,000 bonus in this period
-	in.AdjPretax = 20000     // $200 pretax, lowers taxable pay
-	in.AdjDeduction = 5000   // $50 after-tax deduction
+	in.AdjEarning = 100000 // $1,000 bonus in this period
+	in.AdjPretax = 20000   // $200 pretax, lowers taxable pay
+	in.AdjDeduction = 5000 // $50 after-tax deduction
 	checkLine(t, "pretax and bonus", in, 600000, 59608, 44370, 471022)
 	line, err := calcLine(in)
 	if err != nil {

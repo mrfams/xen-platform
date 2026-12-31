@@ -7,9 +7,9 @@ import (
 )
 
 type ticketAccess struct {
-	ID, Number, Status, Priority string
+	ID, Number, Status, Priority               string
 	TenantID, AssigneeID, TeamID, DepartmentID *string
-	CreatedBy *string
+	CreatedBy                                  *string
 }
 
 func (s *Server) loadTicket(r *http.Request, id string) (*ticketAccess, bool) {

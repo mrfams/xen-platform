@@ -138,11 +138,11 @@ func textPDF(title string, lines []string) []byte {
 // ---------- Cost reports by department and category (P6.2) ----------
 
 type DimCostRow struct {
-	Dimension string `json:"dimension"`
-	GrossCents int64  `json:"gross_cents"`
-	EmployerCents int64 `json:"employer_cost_cents"`
-	NetCents   int64  `json:"net_cents"`
-	Lines      int    `json:"lines"`
+	Dimension     string `json:"dimension"`
+	GrossCents    int64  `json:"gross_cents"`
+	EmployerCents int64  `json:"employer_cost_cents"`
+	NetCents      int64  `json:"net_cents"`
+	Lines         int    `json:"lines"`
 }
 
 // PayrollCostByDepartment groups posted-period lines by the snapshot
@@ -200,11 +200,11 @@ func (s *Service) costByDimension(ctx context.Context, q, from, to string) ([]Di
 // accountant verifies them. Flow never claims a filing it has not made.
 
 type FilingStatusRow struct {
-	PackKey   string `json:"pack_key"`
-	Status    string `json:"status"` // draft|export_only
-	Filing    string `json:"filing"` // export_only (never "verified filing" from code alone)
-	Note      string `json:"note"`
-	RemitCents int64 `json:"remittance_cents"`
+	PackKey    string `json:"pack_key"`
+	Status     string `json:"status"` // draft|export_only
+	Filing     string `json:"filing"` // export_only (never "verified filing" from code alone)
+	Note       string `json:"note"`
+	RemitCents int64  `json:"remittance_cents"`
 }
 
 func (s *Service) FilingStatus(ctx context.Context, year int) ([]FilingStatusRow, error) {

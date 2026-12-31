@@ -20,15 +20,15 @@ import (
 // The unpaid part of a partial payment stays visible for retry.
 
 type PaymentBatchView struct {
-	ID           string `json:"id"`
-	PayRunID     string `json:"pay_run_id"`
-	Scheme       string `json:"scheme"`
-	LineCount    int    `json:"line_count"`
-	TotalCents   int64  `json:"total_cents"`
-	FailedCents  int64  `json:"failed_cents"`
-	ContentHash  string `json:"content_hash"`
-	Status       string `json:"status"`
-	CreatedAt    string `json:"created_at"`
+	ID          string `json:"id"`
+	PayRunID    string `json:"pay_run_id"`
+	Scheme      string `json:"scheme"`
+	LineCount   int    `json:"line_count"`
+	TotalCents  int64  `json:"total_cents"`
+	FailedCents int64  `json:"failed_cents"`
+	ContentHash string `json:"content_hash"`
+	Status      string `json:"status"`
+	CreatedAt   string `json:"created_at"`
 }
 
 type ConfirmationInput struct {
@@ -39,18 +39,18 @@ type ConfirmationInput struct {
 }
 
 type ConfirmationView struct {
-	ID           string `json:"id"`
-	PayRunID     string `json:"pay_run_id"`
-	EmployeeID   string `json:"employee_id"`
-	LineID       string `json:"pay_run_line_id,omitempty"`
-	Scheme       string `json:"scheme"`
-	AmountCents  int64  `json:"amount_cents"`
-	PaidCents    int64  `json:"paid_cents"`
-	UnpaidCents  int64  `json:"unpaid_cents"`
-	Status       string `json:"status"`
-	Reference    string `json:"reference"`
-	ConfirmedAt  string `json:"confirmed_at,omitempty"`
-	CreatedAt    string `json:"created_at"`
+	ID          string `json:"id"`
+	PayRunID    string `json:"pay_run_id"`
+	EmployeeID  string `json:"employee_id"`
+	LineID      string `json:"pay_run_line_id,omitempty"`
+	Scheme      string `json:"scheme"`
+	AmountCents int64  `json:"amount_cents"`
+	PaidCents   int64  `json:"paid_cents"`
+	UnpaidCents int64  `json:"unpaid_cents"`
+	Status      string `json:"status"`
+	Reference   string `json:"reference"`
+	ConfirmedAt string `json:"confirmed_at,omitempty"`
+	CreatedAt   string `json:"created_at"`
 }
 
 // confirmationStatus derives the status from paid vs due amounts.
@@ -219,6 +219,9 @@ func (s *Service) ListConfirmations(ctx context.Context, runID string) ([]Confir
 // change only), with the retry reference noted in the reason log
 // via the confirmation row created by the caller.
 func (s *Service) ResolvePaymentFailure(ctx context.Context, runID, employeeID string) error {
+	if !isUUIDText(runID) || !isUUIDText(employeeID) {
+		return httpx.BadRequest("employee_id must be a valid employee id")
+	}
 	tenantID := httpx.TenantID(ctx)
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		ct, err := tx.Exec(ctx, `
@@ -233,6 +236,28 @@ func (s *Service) ResolvePaymentFailure(ctx context.Context, runID, employeeID s
 		}
 		return audit.Write(ctx, tx, tenantID, "payroll.payment_failure.resolve", "pay_run", runID, nil, map[string]any{"employee_id": employeeID})
 	})
+}
+
+// isUUIDText reports whether s is a canonical 8-4-4-4-12 hex UUID, so bad
+// input returns 400 instead of a database cast error.
+func isUUIDText(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // ---------- Bank accounts: default first (15) ----------

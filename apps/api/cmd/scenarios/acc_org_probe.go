@@ -155,7 +155,7 @@ func accOrgProbeBatch(h *H, batch int, p *payOrgProbe) {
 	p.set("a.tenant", td2 == 0 && tc2 == 0 && len(tb2) == 0 && len(otherAccts) == 0, "second tenant trial balance rows=%d debit=%d credit=%d accounts=%d", len(tb2), td2, tc2, len(otherAccts))
 
 	// N. Integration, import, alerts and backup
-	whID, whErr := h.acct.CreateWebhook(ctx, accounting.WebhookInput{URL: "https://example.test/hook", Events: []string{"journal.posted"}, Secret: "s"})
+	whID, _, whErr := h.acct.CreateWebhook(ctx, accounting.WebhookInput{URL: "https://example.test/hook", Events: []string{"journal.posted"}, Secret: "scenario-secret-1234"})
 	_, whListErr := h.acct.ListWebhooks(ctx)
 	enq, enqErr := h.acct.EnqueueWebhookEvent(ctx, "journal.posted", map[string]any{"batch": batch})
 	_, delErr := h.acct.ListWebhookDeliveries(ctx, 10)

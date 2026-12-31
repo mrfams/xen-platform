@@ -234,7 +234,7 @@ func TestPayslipBodyText(t *testing.T) {
 		FederalCents: 43467, FICACents: 38250, NetCents: 418283, EmployerCents: 41250}
 	bd := map[string]any{
 		"tax_group_warning": "residence document expired; resident rate used",
-		"statutory_lines": []any{map[string]any{"pack_key": "us/2024", "code": "us_federal"}},
+		"statutory_lines":   []any{map[string]any{"pack_key": "us/2024", "code": "us_federal"}},
 	}
 	body := payslipBodyText(run, l, bd)
 	for _, want := range []string{"Payslip for Ada Lovelace", "Gross pay: 500000",
@@ -273,10 +273,10 @@ func TestTextPDFWellFormed(t *testing.T) {
 func TestAnomalyChecks(t *testing.T) {
 	lines := []LineView{
 		{EmployeeID: "e1", Name: "Ada", GrossCents: 500000, NetCents: 418283},
-		{EmployeeID: "e2", Name: "Bob", GrossCents: 500000, NetCents: 200000},  // -52% vs prior
-		{EmployeeID: "e3", Name: "Cid", GrossCents: 100000, NetCents: -1000},   // negative
-		{EmployeeID: "e1", Name: "Ada", GrossCents: 500000, NetCents: 418283},  // duplicate
-		{EmployeeID: "e4", Name: "Dee", GrossCents: 0, NetCents: 0},            // no pay
+		{EmployeeID: "e2", Name: "Bob", GrossCents: 500000, NetCents: 200000}, // -52% vs prior
+		{EmployeeID: "e3", Name: "Cid", GrossCents: 100000, NetCents: -1000},  // negative
+		{EmployeeID: "e1", Name: "Ada", GrossCents: 500000, NetCents: 418283}, // duplicate
+		{EmployeeID: "e4", Name: "Dee", GrossCents: 0, NetCents: 0},           // no pay
 	}
 	prior := map[string]int64{"e1": 418283, "e2": 418283}
 	warnings := map[string]string{"e1": "residence document expired; resident rate used"}

@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"flow/api/internal/accounting"
+	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
 	"flow/api/internal/pack"
 )
@@ -21,6 +23,10 @@ func (s *Server) phase6(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/imports/csv", func(w http.ResponseWriter, r *http.Request) {
 		if httpx.ActorType(r.Context()) == "agent" {
 			hx(w, httpx.Forbidden("the agent cannot import data. A person must do it."))
+			return
+		}
+		if !s.featureAllowed(r.Context(), "imports.csv") {
+			hx(w, featureOff("imports.csv"))
 			return
 		}
 		if err := s.Acct.GuardModule(r.Context(), "accounting", true); err != nil {
@@ -63,12 +69,12 @@ func (s *Server) phase6(mux *http.ServeMux) {
 			hx(w, err)
 			return
 		}
-		id, err := s.Acct.CreateWebhook(r.Context(), in)
+		id, secret, err := s.Acct.CreateWebhook(r.Context(), in)
 		if err != nil {
 			hx(w, err)
 			return
 		}
-		hx2(w, 201, map[string]string{"id": id})
+		hx2(w, 201, map[string]string{"id": id, "secret": secret})
 	})
 	mux.HandleFunc("GET /v1/webhooks", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.Acct.GuardModule(r.Context(), "accounting", false); err != nil {
@@ -95,7 +101,26 @@ func (s *Server) phase6(mux *http.ServeMux) {
 		}
 		hx2(w, 200, out)
 	})
+	mux.HandleFunc("POST /v1/webhooks/deliveries/{id}/replay", func(w http.ResponseWriter, r *http.Request) {
+		if !s.featureAllowed(r.Context(), "webhooks.outbound") {
+			hx(w, featureOff("webhooks.outbound"))
+			return
+		}
+		if err := s.Acct.GuardModule(r.Context(), "accounting", true); err != nil {
+			hx(w, err)
+			return
+		}
+		if err := s.Acct.ReplayDelivery(r.Context(), r.PathValue("id")); err != nil {
+			hx(w, err)
+			return
+		}
+		hx2(w, 200, map[string]string{"status": "queued"})
+	})
 	mux.HandleFunc("POST /v1/webhooks/{event}/test", func(w http.ResponseWriter, r *http.Request) {
+		if !s.featureAllowed(r.Context(), "webhooks.outbound") {
+			hx(w, featureOff("webhooks.outbound"))
+			return
+		}
 		if err := s.Acct.GuardModule(r.Context(), "accounting", true); err != nil {
 			hx(w, err)
 			return
@@ -199,7 +224,8 @@ func (s *Server) phase6(mux *http.ServeMux) {
 			return
 		}
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
-			pk, _ := pack.LoadPack("gm/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+			pk, _ := pack.LoadPack("gm/2026")
+			return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
 		})
 		if err != nil {
 			hx(w, err)
@@ -216,7 +242,8 @@ func (s *Server) phase6(mux *http.ServeMux) {
 			return
 		}
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
-			pk, _ := pack.LoadPack("ke/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+			pk, _ := pack.LoadPack("ke/2026")
+			return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
 		})
 		if err != nil {
 			hx(w, err)
@@ -231,7 +258,8 @@ func (s *Server) phase6(mux *http.ServeMux) {
 			return
 		}
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
-			pk, _ := pack.LoadPack("tz/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+			pk, _ := pack.LoadPack("tz/2026")
+			return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
 		})
 		if err != nil {
 			hx(w, err)
@@ -246,7 +274,8 @@ func (s *Server) phase6(mux *http.ServeMux) {
 			return
 		}
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
-			pk, _ := pack.LoadPack("ng/2026"); return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
+			pk, _ := pack.LoadPack("ng/2026")
+			return pack.InstallPack(r.Context(), tx, httpx.TenantID(r.Context()), pk)
 		})
 		if err != nil {
 			hx(w, err)
@@ -302,32 +331,114 @@ func (s *Server) phase6(mux *http.ServeMux) {
 		cw.Flush()
 	})
 
-	// Field-level audit report (admin): recent audit rows as CSV.
+	// Customer statement: opening balance, every movement, closing balance,
+	// as JSON or as a CSV the company can send with an email.
+	statement := func(w http.ResponseWriter, r *http.Request, partyID string) (accounting.PartyStatement, bool) {
+		var out accounting.PartyStatement
+		if err := httpx.RequirePermission(r.Context(), "finance.read"); err != nil {
+			hx(w, err)
+			return out, false
+		}
+		q := r.URL.Query()
+		st, err := s.Acct.PartyStatement(r.Context(), partyID, q.Get("from"), q.Get("to"))
+		if err != nil {
+			hx(w, err)
+			return out, false
+		}
+		return st, true
+	}
+	mux.HandleFunc("GET /v1/parties/{id}/statement", func(w http.ResponseWriter, r *http.Request) {
+		st, ok := statement(w, r, r.PathValue("id"))
+		if !ok {
+			return
+		}
+		hx2(w, 200, st)
+	})
+	mux.HandleFunc("GET /v1/exports/party-statement.csv", func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("party_id")
+		if id == "" {
+			hx(w, httpx.BadRequest("party_id is required"))
+			return
+		}
+		st, ok := statement(w, r, id)
+		if !ok {
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", "attachment; filename=statement.csv")
+		cw := csv.NewWriter(w)
+		_ = cw.Write([]string{"Statement", st.PartyName})
+		_ = cw.Write([]string{"From", st.From, "To", st.To, "Currency", st.Currency})
+		_ = cw.Write([]string{"Opening balance", strconv.FormatInt(st.OpeningCents, 10)})
+		_ = cw.Write([]string{"date", "kind", "number", "due_date", "debit_cents", "credit_cents", "balance_cents"})
+		for _, l := range st.Lines {
+			_ = cw.Write([]string{l.Date, l.Kind, l.Number, l.DueDate,
+				strconv.FormatInt(l.Debit, 10), strconv.FormatInt(l.Credit, 10), strconv.FormatInt(l.Balance, 10)})
+		}
+		_ = cw.Write([]string{"Closing balance", strconv.FormatInt(st.ClosingCents, 10)})
+		cw.Flush()
+	})
+
+	// Audit log export (admin): CSV with an optional date range. The export
+	// itself is written to the audit log, with the exact range and row count.
 	mux.HandleFunc("GET /v1/audit-report.csv", func(w http.ResponseWriter, r *http.Request) {
 		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
 			hx(w, err)
 			return
 		}
+		from := strings.TrimSpace(r.URL.Query().Get("from"))
+		to := strings.TrimSpace(r.URL.Query().Get("to"))
+		if from != "" {
+			if _, err := time.Parse("2006-01-02", from); err != nil {
+				hx(w, httpx.BadRequest("from must be a date like 2026-01-31"))
+				return
+			}
+		}
+		if to != "" {
+			if _, err := time.Parse("2006-01-02", to); err != nil {
+				hx(w, httpx.BadRequest("to must be a date like 2026-01-31"))
+				return
+			}
+		}
 		limit, _ := httpx.ParsePagination(r)
-		var lines []string
+		if limit <= 0 || limit > 50000 {
+			limit = 5000
+		}
+		tid := httpx.TenantID(r.Context())
+		var lines [][]string
 		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
 			rows, err := tx.Query(r.Context(), `
-				select coalesce(action,''), coalesce(entity_type,''), coalesce(entity_id::text,''),
-				       coalesce(actor_type,''), created_at::text
-				from audit_log where tenant_id=$1 order by created_at desc limit $2`,
-				httpx.TenantID(r.Context()), limit)
+				select a.id, a.created_at::text, coalesce(a.actor_type,''),
+				       coalesce(u.email,''), coalesce(a.action,''),
+				       coalesce(a.entity_type,''), coalesce(a.entity_id,''),
+				       coalesce(a.request_id,'')
+				from audit_log a
+				left join users u on u.id = a.actor_id
+				where a.tenant_id=$1
+				  and (nullif($2::text,'') is null or a.created_at >= $2::date)
+				  and (nullif($3::text,'') is null or a.created_at < ($3::date + 1))
+				order by a.created_at desc, a.id desc limit $4`,
+				tid, from, to, limit)
 			if err != nil {
 				return err
 			}
 			defer rows.Close()
 			for rows.Next() {
-				var action, etype, eid, actor, created string
-				if err := rows.Scan(&action, &etype, &eid, &actor, &created); err != nil {
+				var id int64
+				var created, actor, email, action, etype, eid, reqID string
+				if err := rows.Scan(&id, &created, &actor, &email, &action, &etype, &eid, &reqID); err != nil {
 					return err
 				}
-				lines = append(lines, strings.Join([]string{action, etype, eid, actor, created}, ","))
+				lines = append(lines, []string{
+					strconv.FormatInt(id, 10), created, actor, email, action, etype, eid, reqID,
+				})
 			}
-			return rows.Err()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			return audit.Write(r.Context(), tx, tid, "audit.export", "audit_log", tid,
+				map[string]any{"from": from, "to": to},
+				map[string]any{"rows": len(lines)})
 		})
 		if err != nil {
 			hx(w, err)
@@ -335,13 +446,30 @@ func (s *Server) phase6(mux *http.ServeMux) {
 		}
 		w.Header().Set("Content-Type", "text/csv")
 		w.Header().Set("Content-Disposition", "attachment; filename=audit-report.csv")
-		w.WriteHeader(200)
-		_, _ = w.Write([]byte("action,entity_type,entity_id,actor_type,created_at\n"))
+		cw := csv.NewWriter(w)
+		_ = cw.Write([]string{"id", "created_at", "actor_type", "actor_email", "action", "entity_type", "entity_id", "request_id"})
 		for _, l := range lines {
-			_, _ = w.Write([]byte(l + "\n"))
+			_ = cw.Write(l)
 		}
+		cw.Flush()
+	})
+
+	// Month-end close checklist: read-only view of what still needs a person
+	// before the period can be locked. The lock itself stays on
+	// POST /v1/periods/{id}/lock and needs a fresh authenticator code.
+	mux.HandleFunc("GET /v1/close/checklist", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequirePermission(r.Context(), "finance.read"); err != nil {
+			hx(w, err)
+			return
+		}
+		out, err := s.Acct.CloseChecklist(r.Context(), r.URL.Query().Get("as_of"))
+		if err != nil {
+			hx(w, err)
+			return
+		}
+		hx2(w, 200, out)
 	})
 }
 
-func hx(w http.ResponseWriter, err error) { httpx.WriteError(w, err) }
+func hx(w http.ResponseWriter, err error)          { httpx.WriteError(w, err) }
 func hx2(w http.ResponseWriter, status int, v any) { httpx.WriteJSON(w, status, v) }

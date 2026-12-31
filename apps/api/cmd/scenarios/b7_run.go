@@ -17,25 +17,25 @@ func b7Scenarios() []scenario {
 }
 
 var b7GapMap = map[string]string{
-	"A. Supplier Management and Accounts Payable Setup": "Supplier master capability is limited to name/contact/tax/terms/currency/credit fields; no branch/location records, bank-account verification, suspend/inactive lifecycle, duplicate review workflow or supplier statements exist.",
-	"B. Supplier Bills and Purchase Invoices": "Bill support covers draft creation, approval, posting, payment and basic tax/PO links; no bill edit-after-post, recurring bill, accrual, multi-currency, duplicate detection, OCR capture or supplier-portal submission workflow exists.",
-	"C. Purchase Order Matching and Supplier Invoice Controls": "Procurement/GRN/three-way match APIs exist, but tolerance rules, override approvals, mismatch holds and automated bill controls are not implemented in the AP bill-posting workflow.",
-	"D. Accounts Payable Posting and Liability Accuracy": "AP posting uses a simple expense/AP journal; there is no per-line cost object validation, FX/currency posting, supplier control reconciliation, aged liability lock or reversal workflow beyond generic journal reversal.",
-	"E. Supplier Payments and Payment Allocation": "Supplier payments support simple full/partial allocation against one bill; no multi-bill allocation UI/workflow, payment approval limits, bank-file generation, FX payment, advance/prepayment or payment reversal workflow exists.",
-	"F. Payment Runs and Cash Disbursement": "Payment runs can be drafted and executed, but no approval limits, dual approval, bank-file export, failed-payment handling, cancellation/reversal or cash-forecast controls exist.",
-	"G. Supplier Credit Notes, Returns and Adjustments": "Supplier credit notes/returns and purchase adjustments are not modelled; only customer credit notes exist.",
-	"H. Customer Management and Accounts Receivable": "Customer master uses the shared party fields; no customer hierarchy, branches/contacts, sales-credit scoring, suspend/merge workflow or customer-portal management exists.",
-	"I. Customer Invoicing": "Customer invoicing covers draft creation, send/posting, tax lines and credit notes; no credit-limit/hold enforcement, invoice editing, recurring/scheduled invoices, delivery notes, e-invoicing submission or multi-currency invoice posting exists.",
-	"J. Customer Receipts and Payment Allocation": "Receipts allocate against one invoice only; no one-to-many/many-to-one allocation, unapplied cash, payment reversal, bank-feed matching, overpayment credit or merchant-fee handling exists.",
-	"K. Customer Credit Notes, Refunds and Adjustments": "Customer credit notes exist, but no refund workflow, partial credit approval, exchange/return links, write-off/credit balance transfer or customer adjustment control exists.",
-	"L. Customer Statements, Ageing and Collections": "Aging report is available, but no customer statements, dunning letters, collection queue, promise-to-pay, dispute linkage or automated reminders exist.",
-	"M. Bad Debts, Write-Offs and Recoveries": "Bad-debt write-off, recovery, provision/allowance and approval-workflow capabilities are not implemented.",
-	"N. Expenses and Employee Reimbursements": "Expense claims support create/approve/pay but no policy limits, receipt OCR, per-diem/mileage, multi-currency, partial approval, reimbursement batching or duplicate-claim detection exists.",
-	"O. Cash Management and Petty Cash": "No petty-cash float, cash count, imprest reimbursement, cash-drawer or cash-position subsystem exists; only basic bank reconciliation records exist.",
-	"P. Bank Feeds and Automated Transaction Matching": "Bank-feed import and basic reconciliation exist, but automated rule-based matching, duplicate-feed detection, tolerance rules, multi-currency/FX fees and exception workflows are not implemented.",
-	"Q. Transaction-Level Tax Handling": "Basic tax codes and tax computation exist, but no jurisdiction rules, exempt/reverse-charge workflows, VAT returns, withholding, tax exemptions, tax-point rules or multi-currency tax handling exists.",
-	"R. Disputes, Exceptions and Special Transaction Cases": "No dispute case management, invoice/bill rejection workflow, duplicate-payment recovery, special adjustment approval or exception queue exists.",
-	"S. Accounting Agent and Autonomous Operations": "No accounting agent runtime exists; agent actors are blocked from posting, sending invoices, payments and closing periods, but no proposal/review/explanation/audit workflow exists.",
+	"A. Supplier Management and Accounts Payable Setup":         "Supplier master capability is limited to name/contact/tax/terms/currency/credit fields; no branch/location records, bank-account verification, suspend/inactive lifecycle, duplicate review workflow or supplier statements exist.",
+	"B. Supplier Bills and Purchase Invoices":                   "Bill support covers draft creation, approval, posting, payment and basic tax/PO links; no bill edit-after-post, recurring bill, accrual, multi-currency, duplicate detection, OCR capture or supplier-portal submission workflow exists.",
+	"C. Purchase Order Matching and Supplier Invoice Controls":  "Procurement/GRN/three-way match APIs exist, but tolerance rules, override approvals, mismatch holds and automated bill controls are not implemented in the AP bill-posting workflow.",
+	"D. Accounts Payable Posting and Liability Accuracy":        "AP posting uses a simple expense/AP journal; there is no per-line cost object validation, FX/currency posting, supplier control reconciliation, aged liability lock or reversal workflow beyond generic journal reversal.",
+	"E. Supplier Payments and Payment Allocation":               "Supplier payments support simple full/partial allocation against one bill; no multi-bill allocation UI/workflow, payment approval limits, bank-file generation, FX payment, advance/prepayment or payment reversal workflow exists.",
+	"F. Payment Runs and Cash Disbursement":                     "Payment runs can be drafted and executed, but no approval limits, dual approval, bank-file export, failed-payment handling, cancellation/reversal or cash-forecast controls exist.",
+	"G. Supplier Credit Notes, Returns and Adjustments":         "Supplier credit notes/returns and purchase adjustments are not modelled; only customer credit notes exist.",
+	"H. Customer Management and Accounts Receivable":            "Customer master uses the shared party fields; no customer hierarchy, branches/contacts, sales-credit scoring, suspend/merge workflow or customer-portal management exists.",
+	"I. Customer Invoicing":                                     "Customer invoicing covers draft creation, send/posting, tax lines and credit notes; no credit-limit/hold enforcement, invoice editing, recurring/scheduled invoices, delivery notes, e-invoicing submission or multi-currency invoice posting exists.",
+	"J. Customer Receipts and Payment Allocation":               "Receipts allocate against one invoice only; no one-to-many/many-to-one allocation, unapplied cash, payment reversal, bank-feed matching, overpayment credit or merchant-fee handling exists.",
+	"K. Customer Credit Notes, Refunds and Adjustments":         "Customer credit notes exist, but no refund workflow, partial credit approval, exchange/return links, write-off/credit balance transfer or customer adjustment control exists.",
+	"L. Customer Statements, Ageing and Collections":            "Aging report is available, but no customer statements, dunning letters, collection queue, promise-to-pay, dispute linkage or automated reminders exist.",
+	"M. Bad Debts, Write-Offs and Recoveries":                   "Bad-debt write-off, recovery, provision/allowance and approval-workflow capabilities are not implemented.",
+	"N. Expenses and Employee Reimbursements":                   "Expense claims support create/approve/pay but no policy limits, receipt OCR, per-diem/mileage, multi-currency, partial approval, reimbursement batching or duplicate-claim detection exists.",
+	"O. Cash Management and Petty Cash":                         "No petty-cash float, cash count, imprest reimbursement, cash-drawer or cash-position subsystem exists; only basic bank reconciliation records exist.",
+	"P. Bank Feeds and Automated Transaction Matching":          "Bank-feed import and basic reconciliation exist, but automated rule-based matching, duplicate-feed detection, tolerance rules, multi-currency/FX fees and exception workflows are not implemented.",
+	"Q. Transaction-Level Tax Handling":                         "Basic tax codes and tax computation exist, but no jurisdiction rules, exempt/reverse-charge workflows, VAT returns, withholding, tax exemptions, tax-point rules or multi-currency tax handling exists.",
+	"R. Disputes, Exceptions and Special Transaction Cases":     "No dispute case management, invoice/bill rejection workflow, duplicate-payment recovery, special adjustment approval or exception queue exists.",
+	"S. Accounting Agent and Autonomous Operations":             "No accounting agent runtime exists; agent actors are blocked from posting, sending invoices, payments and closing periods, but no proposal/review/explanation/audit workflow exists.",
 	"T. Cross-Module, Multi-Organisation and Extreme Scenarios": "Cross-module AP/AR/procurement/payroll integration and multi-organisation intercompany settlement workflows are not implemented end-to-end; only tenant isolation, consolidated trial balance and generic journals exist.",
 }
 
@@ -68,13 +68,15 @@ func b7Run(h *H, sp B7Spec) Res {
 		b7Tax(h, &r, sp, tid, uid, n)
 	case "CASE":
 		r.note("Dispute/exception scenario %s: accounting tables show no dispute/case workflow fields; no exception queue action exists", sp.ID)
-		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	case "AG":
 		b7Agent(h, &r, sp, tid, uid, n)
 	case "XAP":
 		b7XAP(h, &r, sp, tid, uid, n)
 	default:
-		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 	return r
 }
@@ -114,7 +116,8 @@ func b7AP(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 		cols := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name='parties' and column_name in ('branch','location','parent_party_id')`)
 		_, err := h.acct.CreateParty(ctx, accounting.PartyInput{Kind: "vendor", Name: "Multi Location Supplier", Address: "Banjul"})
 		r.note("Supplier created err=%v; branch/location columns=%d (no multiple delivery/billing location support)", opsBoolErr(err), cols)
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	case 4:
 		p, err := h.acct.CreateParty(ctx, accounting.PartyInput{Kind: "vendor", Name: "Terms Supplier", TermsDays: 45})
 		td := b3Num(h, tid, uid, `select terms_days from parties where tenant_id=$1 and id=$2`, tid, p.ID)
@@ -249,7 +252,8 @@ func b7AP(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 	default:
 		_, _ = b7Bill(h, tid, uid, line5000)
 		r.note("AP scenario %s: bills=%d; required AP capability is not implemented beyond basic bill create/approve/post/pay", sp.ID, accCount(h, tid, uid, "bills"))
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 }
 
@@ -409,7 +413,8 @@ func b7AR(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 	default:
 		_, _ = mkInv(true)
 		r.note("AR scenario %s: invoices=%d; required AR capability is not implemented beyond basic customer/invoice/payment/credit-note/aging", sp.ID, accCount(h, tid, uid, "invoices"))
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 }
 
@@ -455,14 +460,16 @@ func b7EXP(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 		}
 	default:
 		r.note("Expense scenario %s: no policy-limit/receipt-OCR/per-diem/multi-currency/partial-approval/reimbursement-batch capability exists beyond create/approve/pay", sp.ID)
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 }
 
 func b7Cash(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 	tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('petty_cash','cash_counts','cash_drawers','imprest_floats')`)
 	r.note("Petty cash/cash-management scenario %s: dedicated cash tables=%d; only generic bank reconciliation/cash accounts exist", sp.ID, tabs)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", b7SectionGap(sp.Section))
 }
 
 func b7Bank(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
@@ -478,7 +485,8 @@ func b7Bank(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 		return
 	}
 	r.note("Bank feed scenario %s: bank statement/reconciliation tables exist; automated rule matching, duplicate feed detection, tolerance, FX fee and exception workflow are not implemented", sp.ID)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", b7SectionGap(sp.Section))
 }
 
 func b7Tax(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
@@ -507,7 +515,8 @@ func b7Tax(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 		}
 	default:
 		r.note("Tax scenario %s: basic tax code calc exists; jurisdiction rules, exemptions, VAT returns, withholding, reverse charge and multi-currency tax are not implemented", sp.ID)
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 }
 
@@ -535,7 +544,8 @@ func b7Agent(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 		}
 	default:
 		r.note("Agent scenario %s: accounting agent backend workflows (proposal/review/explanation/audit) are not implemented; agent posting/invoice/payment actions are blocked by guards", sp.ID)
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 }
 
@@ -556,6 +566,7 @@ func b7XAP(h *H, r *Res, sp B7Spec, tid, uid string, n int) {
 		}
 	default:
 		r.note("Cross-module/multi-organisation scenario %s: no end-to-end AP/AR/procurement/payroll integration or intercompany settlement workflow exists; tenant isolation and generic journals are available", sp.ID)
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", b7SectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b7SectionGap(sp.Section))
 	}
 }

@@ -4,39 +4,62 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config holds runtime settings. Values come from the environment only.
 type Config struct {
-	Env               string
-	Port              string
-	AppURL            string
-	DatabaseURL       string
-	RunMigrations     bool
-	JWTSecret         string
-	ResendAPIKey      string
-	EmailFrom         string
-	TriggerSecretKey  string
-	OIDCSecret        string
-	FilingEnabled     bool
+	Env                      string
+	Port                     string
+	AppURL                   string
+	AllowedOrigins           string
+	DatabaseURL              string
+	RunMigrations            bool
+	JWTSecret                string
+	ResendAPIKey             string
+	EmailFrom                string
+	TriggerSecretKey         string
+	OIDCSecret               string
+	OIDCIssuer               string
+	OIDCClientID             string
+	OIDCClientSecret         string
+	OIDCRedirectURL          string
+	InternalSecret           string
+	UpstashURL               string
+	UpstashToken             string
+	SentryDSN                string
+	SentryRelease            string
+	FilingEnabled            bool
+	MFARequiredForPrivileged bool
 }
 
 // Load reads the environment and returns a Config.
 // It fails when a required value is missing.
 func Load() (Config, error) {
 	c := Config{
-		Env:               getenv("ENV", "development"),
-		Port:              getenv("PORT", "8080"),
-		AppURL:            getenv("APP_URL", "http://localhost:3000"),
-		DatabaseURL:       os.Getenv("DATABASE_URL"),
-		RunMigrations:     getbool("RUN_MIGRATIONS", false),
-		JWTSecret:         os.Getenv("JWT_SECRET"),
-		ResendAPIKey:      os.Getenv("RESEND_API_KEY"),
-		EmailFrom:         getenv("EMAIL_FROM", "no-reply@example.com"),
-		TriggerSecretKey:  os.Getenv("TRIGGER_SECRET_KEY"),
-		OIDCSecret:        os.Getenv("FLOW_OIDC_SECRET"),
-		FilingEnabled:     getbool("FLOW_FILING_ENABLED", false),
+		Env:              getenv("ENV", "development"),
+		Port:             getenv("PORT", "8080"),
+		AppURL:           getenv("APP_URL", "http://localhost:3000"),
+		AllowedOrigins:   getenv("CORS_ALLOWED_ORIGINS", ""),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		RunMigrations:    getbool("RUN_MIGRATIONS", false),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		ResendAPIKey:     os.Getenv("RESEND_API_KEY"),
+		EmailFrom:        getenv("EMAIL_FROM", "no-reply@example.com"),
+		TriggerSecretKey: os.Getenv("TRIGGER_SECRET_KEY"),
+		OIDCSecret:       os.Getenv("FLOW_OIDC_SECRET"),
+		OIDCIssuer:       strings.TrimRight(strings.TrimSpace(os.Getenv("FLOW_OIDC_ISSUER")), "/"),
+		OIDCClientID:     strings.TrimSpace(os.Getenv("FLOW_OIDC_CLIENT_ID")),
+		OIDCClientSecret: strings.TrimSpace(os.Getenv("FLOW_OIDC_CLIENT_SECRET")),
+		OIDCRedirectURL:  strings.TrimSpace(os.Getenv("FLOW_OIDC_REDIRECT_URL")),
+		InternalSecret:   os.Getenv("FLOW_INTERNAL_SECRET"),
+		UpstashURL:       os.Getenv("UPSTASH_REDIS_REST_URL"),
+		UpstashToken:     os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
+		SentryDSN:        os.Getenv("SENTRY_DSN"),
+		SentryRelease:    getenv("SENTRY_RELEASE", "flow-api@dev"),
+		FilingEnabled:    getbool("FLOW_FILING_ENABLED", false),
 	}
+	c.MFARequiredForPrivileged = getbool("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", c.Env == "production")
 
 	if c.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -44,8 +67,54 @@ func Load() (Config, error) {
 	if c.Env == "production" && len(c.JWTSecret) < 32 {
 		return Config{}, fmt.Errorf("JWT_SECRET must be at least 32 characters in production")
 	}
+	if c.Env == "production" && len(c.InternalSecret) < 32 {
+		return Config{}, fmt.Errorf("FLOW_INTERNAL_SECRET must be at least 32 characters in production")
+	}
+	if c.Env == "production" {
+		// Distributed rate limits are required in production: an in-process
+		// map breaks with more than one API replica and resets on deploy.
+		if c.UpstashURL == "" || c.UpstashToken == "" {
+			return Config{}, fmt.Errorf("UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production")
+		}
+		// Private webhook targets are a local test option only.
+		if os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE") == "1" {
+			return Config{}, fmt.Errorf("FLOW_WEBHOOK_ALLOW_PRIVATE must not be set in production")
+		}
+		// Strict CORS: no wildcard and no localhost origins in production.
+		for _, o := range splitOrigins(c.AllowedOrigins) {
+			lower := lowerTrim(o)
+			if lower == "*" || containsLocalhost(lower) {
+				return Config{}, fmt.Errorf("CORS_ALLOWED_ORIGINS cannot include %q in production", o)
+			}
+		}
+		if a := lowerTrim(c.AppURL); a == "*" || containsLocalhost(a) {
+			return Config{}, fmt.Errorf("APP_URL cannot be a wildcard or localhost in production")
+		}
+	}
+	// Real OIDC sign-in: all three settings are needed together.
+	if c.OIDCIssuer != "" || c.OIDCClientID != "" || c.OIDCRedirectURL != "" {
+		if c.OIDCIssuer == "" || c.OIDCClientID == "" || c.OIDCClientSecret == "" || c.OIDCRedirectURL == "" {
+			return Config{}, fmt.Errorf("FLOW_OIDC_ISSUER, FLOW_OIDC_CLIENT_ID, FLOW_OIDC_CLIENT_SECRET and FLOW_OIDC_REDIRECT_URL must be set together")
+		}
+	}
 
 	return c, nil
+}
+
+func splitOrigins(v string) []string {
+	out := []string{}
+	for _, o := range strings.Split(v, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+func lowerTrim(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
+
+func containsLocalhost(v string) bool {
+	return strings.Contains(v, "localhost") || strings.Contains(v, "127.0.0.1") || strings.Contains(v, "0.0.0.0")
 }
 
 func getenv(key, fallback string) string {

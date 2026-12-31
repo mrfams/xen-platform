@@ -16,23 +16,33 @@ import (
 // TaxProfileView is the per-person tax exemption profile API shape.
 // True means this worker pays zero of that tax; other workers unchanged.
 type TaxProfileView struct {
-	EmployeeID  string `json:"employee_id"`
-	FedExempt   bool   `json:"fed_exempt"`
-	FicaExempt  bool   `json:"fica_exempt"`
-	StateExempt bool   `json:"state_exempt"`
-	FutaExempt  bool   `json:"futa_exempt"`
+	EmployeeID            string `json:"employee_id"`
+	FedExempt             bool   `json:"fed_exempt"`
+	FicaExempt            bool   `json:"fica_exempt"`
+	StateExempt           bool   `json:"state_exempt"`
+	FutaExempt            bool   `json:"futa_exempt"`
+	FilingStatus          string `json:"filing_status"`
+	Allowances            int    `json:"allowances"`
+	ExtraWithholdingCents int64  `json:"extra_withholding_cents"`
+	StateCode             string `json:"state_code"`
+	GuaranteedNetCents    int64  `json:"guaranteed_net_cents"`
 }
 
 type TaxProfileInput struct {
-	FedExempt   bool `json:"fed_exempt"`
-	FicaExempt  bool `json:"fica_exempt"`
-	StateExempt bool `json:"state_exempt"`
-	FutaExempt  bool `json:"futa_exempt"`
+	FedExempt             bool   `json:"fed_exempt"`
+	FicaExempt            bool   `json:"fica_exempt"`
+	StateExempt           bool   `json:"state_exempt"`
+	FutaExempt            bool   `json:"futa_exempt"`
+	FilingStatus          string `json:"filing_status"`
+	Allowances            int    `json:"allowances"`
+	ExtraWithholdingCents int64  `json:"extra_withholding_cents"`
+	StateCode             string `json:"state_code"`
+	GuaranteedNetCents    int64  `json:"guaranteed_net_cents"`
 }
 
 // GetTaxProfile returns the profile for one employee. No row = all false.
 func (s *Service) GetTaxProfile(ctx context.Context, employeeID string) (TaxProfileView, error) {
-	out := TaxProfileView{EmployeeID: employeeID}
+	out := TaxProfileView{EmployeeID: employeeID, FilingStatus: "single"}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists(select 1 from employees where id=$1 and tenant_id=$2)`,
@@ -43,9 +53,11 @@ func (s *Service) GetTaxProfile(ctx context.Context, employeeID string) (TaxProf
 			return httpx.NotFound("employee not found")
 		}
 		err := tx.QueryRow(ctx, `
-			select fed_exempt, fica_exempt, state_exempt, futa_exempt
+			select fed_exempt, fica_exempt, state_exempt, futa_exempt,
+			       filing_status, allowances, extra_withholding_cents, state_code, guaranteed_net_cents
 			from employee_tax_profiles where tenant_id=$1 and employee_id=$2`,
-			httpx.TenantID(ctx), employeeID).Scan(&out.FedExempt, &out.FicaExempt, &out.StateExempt, &out.FutaExempt)
+			httpx.TenantID(ctx), employeeID).Scan(&out.FedExempt, &out.FicaExempt, &out.StateExempt, &out.FutaExempt,
+			&out.FilingStatus, &out.Allowances, &out.ExtraWithholdingCents, &out.StateCode, &out.GuaranteedNetCents)
 		if err == pgx.ErrNoRows {
 			return nil
 		}
@@ -60,8 +72,28 @@ func (s *Service) SetTaxProfile(ctx context.Context, employeeID string, in TaxPr
 	if err := httpx.RequireRole(ctx, "manager"); err != nil {
 		return TaxProfileView{}, err
 	}
+	filing := in.FilingStatus
+	switch filing {
+	case "":
+		filing = "single"
+	case "single", "married_joint", "married_separate", "head":
+	default:
+		return TaxProfileView{}, httpx.BadRequest("filing_status must be single, married_joint, married_separate or head")
+	}
+	if in.Allowances < 0 || in.Allowances > 20 {
+		return TaxProfileView{}, httpx.BadRequest("allowances must be between 0 and 20")
+	}
+	if in.ExtraWithholdingCents < 0 || in.GuaranteedNetCents < 0 {
+		return TaxProfileView{}, httpx.BadRequest("extra_withholding_cents and guaranteed_net_cents cannot be negative")
+	}
+	stateCode := strings.ToUpper(strings.TrimSpace(in.StateCode))
+	if len(stateCode) > 10 {
+		return TaxProfileView{}, httpx.BadRequest("state_code is too long")
+	}
 	out := TaxProfileView{EmployeeID: employeeID, FedExempt: in.FedExempt,
-		FicaExempt: in.FicaExempt, StateExempt: in.StateExempt, FutaExempt: in.FutaExempt}
+		FicaExempt: in.FicaExempt, StateExempt: in.StateExempt, FutaExempt: in.FutaExempt,
+		FilingStatus: filing, Allowances: in.Allowances, ExtraWithholdingCents: in.ExtraWithholdingCents,
+		StateCode: stateCode, GuaranteedNetCents: in.GuaranteedNetCents}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists(select 1 from employees where id=$1 and tenant_id=$2)`,
@@ -72,18 +104,26 @@ func (s *Service) SetTaxProfile(ctx context.Context, employeeID string, in TaxPr
 			return httpx.NotFound("employee not found")
 		}
 		_, err := tx.Exec(ctx, `
-			insert into employee_tax_profiles (tenant_id, employee_id, fed_exempt, fica_exempt, state_exempt, futa_exempt)
-			values ($1,$2,$3,$4,$5,$6)
+			insert into employee_tax_profiles (tenant_id, employee_id, fed_exempt, fica_exempt, state_exempt, futa_exempt,
+			                                   filing_status, allowances, extra_withholding_cents, state_code, guaranteed_net_cents)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 			on conflict (tenant_id, employee_id) do update set
 			  fed_exempt=excluded.fed_exempt, fica_exempt=excluded.fica_exempt,
-			  state_exempt=excluded.state_exempt, futa_exempt=excluded.futa_exempt`,
-			httpx.TenantID(ctx), employeeID, in.FedExempt, in.FicaExempt, in.StateExempt, in.FutaExempt)
+			  state_exempt=excluded.state_exempt, futa_exempt=excluded.futa_exempt,
+			  filing_status=excluded.filing_status, allowances=excluded.allowances,
+			  extra_withholding_cents=excluded.extra_withholding_cents, state_code=excluded.state_code,
+			  guaranteed_net_cents=excluded.guaranteed_net_cents`,
+			httpx.TenantID(ctx), employeeID, in.FedExempt, in.FicaExempt, in.StateExempt, in.FutaExempt,
+			filing, in.Allowances, in.ExtraWithholdingCents, stateCode, in.GuaranteedNetCents)
 		if err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.tax_profile.set", "employee", employeeID, nil,
 			map[string]any{"fed_exempt": in.FedExempt, "fica_exempt": in.FicaExempt,
-				"state_exempt": in.StateExempt, "futa_exempt": in.FutaExempt})
+				"state_exempt": in.StateExempt, "futa_exempt": in.FutaExempt,
+				"filing_status": filing, "allowances": in.Allowances,
+				"extra_withholding_cents": in.ExtraWithholdingCents, "state_code": stateCode,
+				"guaranteed_net_cents": in.GuaranteedNetCents})
 	})
 	return out, err
 }

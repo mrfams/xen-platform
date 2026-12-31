@@ -14,6 +14,7 @@ import (
 	"flow/api/internal/auth"
 	"flow/api/internal/httpx"
 	"flow/api/internal/outbox"
+	"flow/api/internal/quota"
 )
 
 type InvitationView struct {
@@ -142,6 +143,10 @@ func (s *Service) createInvitation(ctx context.Context, in InviteInput) (Invitat
 			return err
 		} else if !ok {
 			return httpx.BadRequest("role not found")
+		}
+		// Quota: refuse when one more person would pass the member cap.
+		if err := quota.CheckMembers(ctx, tx, tid, 1); err != nil {
+			return err
 		}
 		var orgName, inviterName string
 		_ = tx.QueryRow(ctx, `select name from tenants where id=$1`, tid).Scan(&orgName)
@@ -310,15 +315,15 @@ func (s *Service) RevokeInvitation(ctx context.Context, id string) error {
 // InvitationPreview is the public view of an invitation token. It does not
 // reveal the token hash or any member list.
 type InvitationPreview struct {
-	OrgName      string `json:"org_name"`
-	OrgType      string `json:"org_type"`
-	Email        string `json:"email,omitempty"`
-	Kind         string `json:"kind"`
-	RoleKey      string `json:"role_key"`
-	RoleLabel    string `json:"role_label"`
-	Status       string `json:"status"`
-	ExpiresAt    string `json:"expires_at"`
-	AccountExists bool  `json:"account_exists"`
+	OrgName       string `json:"org_name"`
+	OrgType       string `json:"org_type"`
+	Email         string `json:"email,omitempty"`
+	Kind          string `json:"kind"`
+	RoleKey       string `json:"role_key"`
+	RoleLabel     string `json:"role_label"`
+	Status        string `json:"status"`
+	ExpiresAt     string `json:"expires_at"`
+	AccountExists bool   `json:"account_exists"`
 }
 
 func (s *Service) lookupInviteTx(ctx context.Context, tx pgx.Tx, token string) (id, tenantID, email, kind, role, status, orgName, orgType, roleLabel, expires string, maxUses, uses int, err error) {
@@ -509,6 +514,10 @@ func (s *Service) AcceptInvitation(ctx context.Context, token, bearerToken, name
 				return err
 			}
 		} else {
+			// Quota: a join is one more person in the company.
+			if err := quota.CheckMembers(ctx, tx, tenantID, 1); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `insert into memberships (tenant_id, user_id, role, status) values ($1,$2,$3,'active')`, tenantID, uid, role); err != nil {
 				return err
 			}
@@ -547,6 +556,9 @@ func (s *Service) AcceptInvitation(ctx context.Context, token, bearerToken, name
 		} else if bearerToken != "" {
 			if err := setSessionFamilyTenant(ctx, tx, uid, auth.HashToken(bearerToken), tenantID); err != nil {
 				return err
+			}
+			if s.Sessions != nil {
+				s.Sessions.Forget(ctx, auth.HashToken(bearerToken))
 			}
 		}
 		_ = rolesLabel

@@ -95,6 +95,16 @@ func HashToken(raw string) string {
 	return hex.EncodeToString(h[:])
 }
 
+// NewSCIMToken returns a raw SCIM bearer token (shown once) and its hash.
+func NewSCIMToken() (raw, hash string, err error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", "", err
+	}
+	raw = "flow_scim_" + hex.EncodeToString(b)
+	return raw, HashToken(raw), nil
+}
+
 // NewAPIKey returns a raw API key (shown once) and its hash.
 func NewAPIKey() (raw, hash string, err error) {
 	b := make([]byte, 32)

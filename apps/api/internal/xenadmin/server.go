@@ -2,7 +2,6 @@ package xenadmin
 
 import (
 	"context"
-	"io"
 	"crypto/rand"
 	"crypto/sha256"
 	"embed"
@@ -10,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"

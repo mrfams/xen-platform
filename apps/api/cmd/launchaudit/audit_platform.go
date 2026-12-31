@@ -97,7 +97,7 @@ func (e *env) auditPlatform() error {
 		do("publish policy version", adminToken, "POST", "/v1/policies/"+polID+"/versions/"+verID+"/publish", map[string]any{}, http.StatusOK)
 		do("acknowledge policy version", memberToken, "POST", "/v1/policies/"+polID+"/versions/"+verID+"/acknowledge", map[string]any{}, http.StatusOK)
 	}
-			do("applicable policy", token, "GET", "/v1/policies/"+polID+"/applicable?employee_id="+emp2, nil, http.StatusOK)
+	do("applicable policy", token, "GET", "/v1/policies/"+polID+"/applicable?employee_id="+emp2, nil, http.StatusOK)
 	do("policy acknowledge", memberToken, "POST", "/v1/policies/"+polID+"/acknowledge", map[string]any{}, http.StatusOK)
 	do("policy report", token, "GET", "/v1/policies/"+polID+"/report", nil, http.StatusOK)
 

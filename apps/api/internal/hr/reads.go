@@ -32,7 +32,7 @@ func (s *Service) rows(ctx context.Context, sql string, args ...any) ([]map[stri
 			}
 			m := make(map[string]any, len(fds))
 			for i, fd := range fds {
-				m[string(fd.Name)] = jsonSafeValue(vals[i])
+				m[fd.Name] = jsonSafeValue(vals[i])
 			}
 			out = append(out, m)
 		}

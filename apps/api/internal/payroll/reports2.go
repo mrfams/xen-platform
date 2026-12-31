@@ -14,12 +14,12 @@ import (
 // cents. Report rows never recompute a paid run.
 
 type TrendRow struct {
-	Month        string `json:"month"`
-	GrossCents   int64  `json:"gross_cents"`
-	EmployerCents int64 `json:"employer_cost_cents"`
-	NetCents     int64  `json:"net_cents"`
-	Lines        int    `json:"lines"`
-	Headcount    int    `json:"headcount"`
+	Month         string `json:"month"`
+	GrossCents    int64  `json:"gross_cents"`
+	EmployerCents int64  `json:"employer_cost_cents"`
+	NetCents      int64  `json:"net_cents"`
+	Lines         int    `json:"lines"`
+	Headcount     int    `json:"headcount"`
 }
 
 type BudgetRow struct {
@@ -31,12 +31,12 @@ type BudgetRow struct {
 }
 
 type FilingCalendarRow struct {
-	PackKey     string `json:"pack_key"`
-	Filing      string `json:"filing"`
-	FromDate    string `json:"from_date"`
-	ToDate      string `json:"to_date"`
-	RemitCents  int64  `json:"remittance_cents"`
-	Note        string `json:"note"`
+	PackKey    string `json:"pack_key"`
+	Filing     string `json:"filing"`
+	FromDate   string `json:"from_date"`
+	ToDate     string `json:"to_date"`
+	RemitCents int64  `json:"remittance_cents"`
+	Note       string `json:"note"`
 }
 
 type ObligationRow struct {

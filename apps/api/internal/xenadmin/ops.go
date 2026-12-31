@@ -11,12 +11,12 @@ import (
 )
 
 type serviceCheckResult struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Status   string `json:"status"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Status    string `json:"status"`
 	OldStatus string `json:"old_status"`
-	Version  string `json:"version"`
-	Error    string `json:"error"`
+	Version   string `json:"version"`
+	Error     string `json:"error"`
 }
 
 func probeService(ctx context.Context, endpoint string) (status, version, errMsg string) {

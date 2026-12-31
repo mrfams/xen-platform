@@ -32,24 +32,24 @@ func (s *Service) tenant(ctx context.Context, fn func(pgx.Tx) error) error {
 
 // LineView is one calculated employee line.
 type LineView struct {
-	ID            string `json:"line_id,omitempty"`
-	EmployeeID    string `json:"employee_id"`
-	Name          string `json:"name"`
-	DepartmentID  string `json:"department_id,omitempty"`
-	EntityID      string `json:"entity_id,omitempty"`
-	CostCenterID  string `json:"cost_center_id,omitempty"`
-	ProjectID     string `json:"project_id,omitempty"`
-	PositionID    string `json:"position_id,omitempty"`
-	GrossCents    int64  `json:"gross_cents"`
-	PretaxCents   int64  `json:"pretax_cents"`
-	FederalCents  int64  `json:"federal_tax_cents"`
-	StateCents    int64  `json:"state_tax_cents"`
-	FICACents     int64  `json:"fica_cents"`
-	OtherCents    int64  `json:"other_deductions_cents"`
-	GarnishmentCents int64 `json:"garnishment_cents"`
-	EmployerCents int64  `json:"employer_cost_cents"`
-	NetCents      int64  `json:"net_cents"`
-	Breakdown     any    `json:"breakdown,omitempty"`
+	ID               string `json:"line_id,omitempty"`
+	EmployeeID       string `json:"employee_id"`
+	Name             string `json:"name"`
+	DepartmentID     string `json:"department_id,omitempty"`
+	EntityID         string `json:"entity_id,omitempty"`
+	CostCenterID     string `json:"cost_center_id,omitempty"`
+	ProjectID        string `json:"project_id,omitempty"`
+	PositionID       string `json:"position_id,omitempty"`
+	GrossCents       int64  `json:"gross_cents"`
+	PretaxCents      int64  `json:"pretax_cents"`
+	FederalCents     int64  `json:"federal_tax_cents"`
+	StateCents       int64  `json:"state_tax_cents"`
+	FICACents        int64  `json:"fica_cents"`
+	OtherCents       int64  `json:"other_deductions_cents"`
+	GarnishmentCents int64  `json:"garnishment_cents"`
+	EmployerCents    int64  `json:"employer_cost_cents"`
+	NetCents         int64  `json:"net_cents"`
+	Breakdown        any    `json:"breakdown,omitempty"`
 }
 
 type RunView struct {
@@ -119,25 +119,25 @@ func (s *Service) CreateRunForGroup(ctx context.Context, label, periodStart, per
 // Old fixed slots (Fed/Fica/State/FutaExpr) are derived from lines for
 // legacy callers and tests; new runs pass Lines directly.
 type StatutoryLine struct {
-	Code       string
-	Expression string
-	Side       string // worker|employer|both
-	Base       string // taxable|gross ("" = taxable)
-	Order      int
-	Cumulative bool
-	Slot       string // federal|state|fica|futa|"" (legacy column parity)
-	ExemptFlag string // fed_exempt|fica_exempt|state_exempt|futa_exempt|""
-	AccountCode string
-	PackKey    string
-	PackVersion string // e.g. gm-2026@v1 (catalog label)
-	PackVersionID string
-	RuleVersion   int // rule_versions.version used for this line
-	RuleVersionID string
-	Country    string
-	TaxGroup   string
+	Code                     string
+	Expression               string
+	Side                     string // worker|employer|both
+	Base                     string // taxable|gross ("" = taxable)
+	Order                    int
+	Cumulative               bool
+	Slot                     string // federal|state|fica|futa|"" (legacy column parity)
+	ExemptFlag               string // fed_exempt|fica_exempt|state_exempt|futa_exempt|""
+	AccountCode              string
+	PackKey                  string
+	PackVersion              string // e.g. gm-2026@v1 (catalog label)
+	PackVersionID            string
+	RuleVersion              int // rule_versions.version used for this line
+	RuleVersionID            string
+	Country                  string
+	TaxGroup                 string
 	TrailingEmployerShareBPS int64
-	BeforeTax bool // worker line taken before income tax (lowers taxable): Kenya NSSF/SHIF/AHL
-	MirrorEmployer bool // legacy: worker social amount also counts in employer total (US/UK/GM parity)
+	BeforeTax                bool // worker line taken before income tax (lowers taxable): Kenya NSSF/SHIF/AHL
+	MirrorEmployer           bool // legacy: worker social amount also counts in employer total (US/UK/GM parity)
 	// Condition is an optional pack eligibility rule over employee
 	// attributes (spec section 10). Nil = always applies. When the
 	// condition does not match, the line amount is zero and the
@@ -163,18 +163,18 @@ func (l StatutoryLine) Exempt(in CalcInput) bool {
 // CalcInput is everything calcLine needs for one employee. All tax numbers
 // stay in rules; this struct carries only facts and rule expressions.
 type CalcInput struct {
-	Kind       string // salary | hourly
-	AmountCents int64 // annual salary cents, or hourly rate cents
-	HoursScheduledHundredths int64 // terms hours_per_period, 0 = unset
-	FTEHundredths int64 // 100 = full time
-	Freq       string
-	StartDate  string
-	EndDate    string // "" = still employed
-	PeriodStart string
-	PeriodEnd   string
+	Kind                     string // salary | hourly
+	AmountCents              int64  // annual salary cents, or hourly rate cents
+	HoursScheduledHundredths int64  // terms hours_per_period, 0 = unset
+	FTEHundredths            int64  // 100 = full time
+	Freq                     string
+	StartDate                string
+	EndDate                  string // "" = still employed
+	PeriodStart              string
+	PeriodEnd                string
 
-	HasTime             bool
-	RegularHoursHundredths int64
+	HasTime                 bool
+	RegularHoursHundredths  int64
 	OvertimeHoursHundredths int64
 	OvertimeMultiplierX100  int64 // 150 = 1.5x
 
@@ -182,22 +182,22 @@ type CalcInput struct {
 	// hourly staff when no clocked time entries exist. Kinds split the
 	// same way as time entries: overtime at the overtime rate, every
 	// other kind at the regular rate.
-	HasShifts              bool
-	ShiftRegularHundredths int64
+	HasShifts               bool
+	ShiftRegularHundredths  int64
 	ShiftOvertimeHundredths int64
 
-	AdjEarning   int64
-	AdjPretax    int64
-	AdjDeduction int64
-	AdjEmployer  int64
-	UnpaidDays   int // approved unpaid leave days inside the worked window
-	UnpaidLeaveIDs []string // approved unpaid leave request ids used in this period
-	PaidLeaves   []PaidLeaveInput
-	KindOTHours  []KindOTEarn // night/weekend/on-call etc at own multipliers (rule data)
-	LateMinutes  int64        // clock late minutes past grace, this period
-	LateDeductBPS int64       // attendance rule bps of the hourly rate
-	ClockWorkedHundredths int64 // clocked work minutes in hundredths of hours, 0 = none
-	ClockOnCallCallouts int64 // clocked call-outs (kind on_call) in the period
+	AdjEarning            int64
+	AdjPretax             int64
+	AdjDeduction          int64
+	AdjEmployer           int64
+	UnpaidDays            int      // approved unpaid leave days inside the worked window
+	UnpaidLeaveIDs        []string // approved unpaid leave request ids used in this period
+	PaidLeaves            []PaidLeaveInput
+	KindOTHours           []KindOTEarn // night/weekend/on-call etc at own multipliers (rule data)
+	LateMinutes           int64        // clock late minutes past grace, this period
+	LateDeductBPS         int64        // attendance rule bps of the hourly rate
+	ClockWorkedHundredths int64        // clocked work minutes in hundredths of hours, 0 = none
+	ClockOnCallCallouts   int64        // clocked call-outs (kind on_call) in the period
 
 	// YTDTaxableBeforeCents is taxable pay already paid this calendar year,
 	// before this period. Rules use it for year caps (e.g. Social Security
@@ -243,8 +243,8 @@ type CalcInput struct {
 	// Lines is the generic statutory set (preferred). When set, it
 	// replaces the four fixed slots above. Slot fields still fill the
 	// legacy columns (federal_tax_cents etc.) for parity.
-	Lines []StatutoryLine
-	NoStatutory bool
+	Lines                  []StatutoryLine
+	NoStatutory            bool
 	SalarySegmentBaseCents int64
 	DaysWorked             int
 	// contractor withholding rule expression, "" = normal rules
@@ -257,6 +257,12 @@ type CalcInput struct {
 	FicaExempt  bool
 	StateExempt bool
 	FutaExempt  bool
+	// Worker withholding profile (employee_tax_profiles).
+	FilingStatus          string
+	Allowances            int64
+	ExtraWithholdingCents int64
+	StateCode             string
+	GuaranteedNetCents    int64 // per-period net floor paid as a non-taxable top-up (0 = off)
 	// CumFed makes the federal rule return tax due since the tax year
 	// start (UK PAYE); calcLine subtracts prior paid tax. CumFica is the
 	// same for the FICA slot; UK NIC is per-period, so it stays false.
@@ -267,32 +273,32 @@ type CalcInput struct {
 	PeriodNo int
 
 	// Complete-batch inputs. All amounts are facts; rates stay in rules.
-	RunType         string // regular|off_cycle|bonus|retro ("" = regular)
-	SupplementalBPS int64  // flat federal bps for off-cycle/bonus/retro, 0 = normal rules
-	NetFloorCents   int64  // rule net_pay_floor: garnishments never drive net below this
-	GarnFloorCents  int64  // rule garnishment_floor: protected disposable pay per period
-	RetroCents      int64  // retroactive earning adjustments (taxable this period)
-	Benefits        []BenefitInput
-	Components      []ComponentInput
-	TaxGroupWarning string
-	TaxGroup string
+	RunType            string // regular|off_cycle|bonus|retro ("" = regular)
+	SupplementalBPS    int64  // flat federal bps for off-cycle/bonus/retro, 0 = normal rules
+	NetFloorCents      int64  // rule net_pay_floor: garnishments never drive net below this
+	GarnFloorCents     int64  // rule garnishment_floor: protected disposable pay per period
+	RetroCents         int64  // retroactive earning adjustments (taxable this period)
+	Benefits           []BenefitInput
+	Components         []ComponentInput
+	TaxGroupWarning    string
+	TaxGroup           string
 	ComponentOverrides map[string]int64 // dated per-person overrides (audit rows)
-	Garnishments    []GarnInput
-	Pensions        []PensionInput
-	Loans           []LoanInput
+	Garnishments       []GarnInput
+	Pensions           []PensionInput
+	Loans              []LoanInput
 	// WorkerKind is data from employees.worker_type ("" = employee).
 	// ChangeDate/SettleDateCentsFloorCents: money floor for this line
 	// (minimum wage rule data, cents per worked hour worked-hundredths
 	// is in FloorCentsPerHour). 0 = no floor rule for this person.
-	WorkerKind              string
-	EmploymentID            string
-	LoanFloorCents          int64
-	FloorCentsPerHour       int64  // minimum-wage floor, cents per hour (rule data), 0 = none
-	FloorMode               string // topup|block|warn, "" = none
-	ContractorExpr          string // contractor withholding rule expression, "" = normal rules
-	EquityTaxCents          int64  // tax on equity vest events this period (sell-to-cover)
-	EquityVestCents         int64  // vest value this period
-	EquityCode              string
+	WorkerKind        string
+	EmploymentID      string
+	LoanFloorCents    int64
+	FloorCentsPerHour int64  // minimum-wage floor, cents per hour (rule data), 0 = none
+	FloorMode         string // topup|block|warn, "" = none
+	ContractorExpr    string // contractor withholding rule expression, "" = normal rules
+	EquityTaxCents    int64  // tax on equity vest events this period (sell-to-cover)
+	EquityVestCents   int64  // vest value this period
+	EquityCode        string
 }
 
 // PaidLeaveInput is one approved paid-leave type with its days inside
@@ -308,9 +314,9 @@ type PaidLeaveInput struct {
 
 // KindOTEarn is hours in one named kind at its own multiplier.
 type KindOTEarn struct {
-	Kind          string
+	Kind            string
 	HoursHundredths int64
-	MultX100      int64
+	MultX100        int64
 }
 
 // BenefitInput is one active benefit enrollment for the period.
@@ -331,16 +337,16 @@ type BenefitInput struct {
 
 // ComponentInput is one recurring pay component for the period.
 type ComponentInput struct {
-	Code        string
-	Kind        string // earning|pretax|deduction|employer_cost
-	CalcType    string // fixed|pct_gross|pct_base|formula
-	AmountCents int64
-	PctBPS      int64
-	TaxFree     bool // earning paid but excluded from taxable pay (data flag)
-	Expression  string // formula (rulcalc), from the definition
-	AccountCode string
-	Def         *ComponentDef
-	EmploymentID string
+	Code          string
+	Kind          string // earning|pretax|deduction|employer_cost
+	CalcType      string // fixed|pct_gross|pct_base|formula
+	AmountCents   int64
+	PctBPS        int64
+	TaxFree       bool   // earning paid but excluded from taxable pay (data flag)
+	Expression    string // formula (rulcalc), from the definition
+	AccountCode   string
+	Def           *ComponentDef
+	EmploymentID  string
 	EffectiveFrom string
 	EffectiveTo   string
 }
@@ -348,10 +354,10 @@ type ComponentInput struct {
 // PensionInput is one active pension enrollment, priced in calcLine.
 // SalarySacrifice means the employee share reduces taxable pay.
 type PensionInput struct {
-	Code            string
-	EmployeeBPS     int64
-	EmployerBPS     int64
-	SalarySacrifice bool
+	Code             string
+	EmployeeBPS      int64
+	EmployerBPS      int64
+	SalarySacrifice  bool
 	PensionableBasis string
 }
 
@@ -462,11 +468,11 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 		}
 		type empRow struct {
 			id, first, last, start, end, kind, hours, fte, freq string
-			workerKind, entityID, groupID, dob string
+			workerKind, entityID, groupID, dob                  string
 			deptID, posID, location, nationality                string
 			employmentID                                        string
 			hasInputs                                           bool
-			amount                                               int64
+			amount                                              int64
 		}
 		var emps []empRow
 		for rows.Next() {
@@ -514,10 +520,10 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				Kind: e.kind, AmountCents: e.amount, EmploymentID: e.employmentID,
 				HoursScheduledHundredths: parseHundredths(e.hours, 0),
 				FTEHundredths:            fteHundredths(e.fte),
-				Freq: e.freq, StartDate: e.start, EndDate: e.end,
+				Freq:                     e.freq, StartDate: e.start, EndDate: e.end,
 				PeriodStart: ps, PeriodEnd: pe,
 				OvertimeMultiplierX100: otMult,
-				FedExpr: fedExprForLines(statLines), Lines: statLines,
+				FedExpr:                fedExprForLines(statLines), Lines: statLines,
 				RunType: runType, SupplementalBPS: suppBPS, NetFloorCents: netFloor, GarnFloorCents: garnFloor,
 				WorkerKind: e.workerKind, FloorCentsPerHour: floorHour, FloorMode: floorMode, ContractorExpr: contractorExpr, LoanFloorCents: loanFloor, TenantHeadcount: headcount,
 				DaysWorked: 0,
@@ -536,14 +542,20 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 				grp, warn := TaxGroupFor(hv, he)
 				in.TaxGroup = grp
 				filtered, fwarn := FilterLinesByGroup(statLines, grp)
-				if warn != "" { in.TaxGroupWarning = warn }
-				if fwarn != "" && in.TaxGroupWarning == "" { in.TaxGroupWarning = fwarn }
+				if warn != "" {
+					in.TaxGroupWarning = warn
+				}
+				if fwarn != "" && in.TaxGroupWarning == "" {
+					in.TaxGroupWarning = fwarn
+				}
 				in.Lines = filtered
 			}
 			_ = tx.QueryRow(ctx, `
-				select fed_exempt, fica_exempt, state_exempt, futa_exempt
+				select fed_exempt, fica_exempt, state_exempt, futa_exempt,
+				       coalesce(nullif(filing_status,''),'single'), allowances, extra_withholding_cents, state_code, guaranteed_net_cents
 				from employee_tax_profiles where tenant_id=$1 and employee_id=$2`, tenantID, e.id).Scan(
-				&in.FedExempt, &in.FicaExempt, &in.StateExempt, &in.FutaExempt)
+				&in.FedExempt, &in.FicaExempt, &in.StateExempt, &in.FutaExempt,
+				&in.FilingStatus, &in.Allowances, &in.ExtraWithholdingCents, &in.StateCode, &in.GuaranteedNetCents)
 			// Effective-dated attribute facts for pack line
 			// conditions. Missing rows are fine: conditions then
 			// record "attribute missing" and the line is skipped.
@@ -621,7 +633,11 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 					  and effective_from <= $5::date and (effective_to is null or effective_to >= $4::date)
 					order by effective_from`, tenantID, e.id, e.employmentID, ps, pe)
 				if terr == nil {
-					type termSeg struct { amt int64; fte float64; from, to string }
+					type termSeg struct {
+						amt      int64
+						fte      float64
+						from, to string
+					}
 					var ts []termSeg
 					for trows.Next() {
 						var tg termSeg
@@ -636,7 +652,9 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 						if pDays > 0 {
 							for i, tg := range ts {
 								sFrom := tg.from
-								if sFrom < ps { sFrom = ps }
+								if sFrom < ps {
+									sFrom = ps
+								}
 								sTo := tg.to
 								if i+1 < len(ts) {
 									nextFrom := ts[i+1].from
@@ -646,12 +664,18 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 										sTo = nf.AddDate(0, 0, -1).Format("2006-01-02")
 									}
 								}
-								if sTo > pe || sTo == "" { sTo = pe }
-								if sTo < sFrom { continue }
-								if sFrom > ps || sTo < pe { clipped = true }
+								if sTo > pe || sTo == "" {
+									sTo = pe
+								}
+								if sTo < sFrom {
+									continue
+								}
+								if sFrom > ps || sTo < pe {
+									clipped = true
+								}
 								d := daysBetween(sFrom, sTo) + 1
 								pp := tg.amt / 12
-								pp = int64(float64(pp) * tg.fte + 0.5)
+								pp = int64(float64(pp)*tg.fte + 0.5)
 								segBase += pp * int64(d) / int64(pDays)
 								segCount++
 							}
@@ -687,9 +711,9 @@ func (s *Service) Calculate(ctx context.Context, runID string) (RunView, error) 
 			// has no clocked time entries (see calcLine priority order).
 			var sRegH, sOtH string
 			var scount int
-							// Base shift hours are regular only; named kinds pay
-				// through loadKindOT. Overtime kind stays here.
-				qerr = tx.QueryRow(ctx, `
+			// Base shift hours are regular only; named kinds pay
+			// through loadKindOT. Overtime kind stays here.
+			qerr = tx.QueryRow(ctx, `
 					select count(*),
 				       coalesce(sum(hours) filter (where kind = 'regular'),0)::text,
 				       coalesce(sum(hours) filter (where kind = 'overtime'),0)::text
@@ -1098,19 +1122,19 @@ func (s *Service) loadStatutoryLines(ctx context.Context, tx pgx.Tx, tenantID st
 		}
 		seen[code] = true
 		var prm struct {
-			Name        string `json:"name"`
-			Side        string `json:"side"`
-			Base        string `json:"base"`
-			Order       int    `json:"order"`
-			Cumulative  bool   `json:"cumulative"`
-			AccountCode string `json:"account_code"`
-			TaxGroup    string `json:"tax_group"`
-			Slot        string `json:"slot"`
-			ExemptFlag  string `json:"exempt_flag"`
-			PackKey     string `json:"pack_key"`
-			Trailing    int64  `json:"trailing_employer_share_bps"`
-			BeforeTax   bool   `json:"before_tax"`
-			Mirror      bool   `json:"mirror_employer"`
+			Name        string     `json:"name"`
+			Side        string     `json:"side"`
+			Base        string     `json:"base"`
+			Order       int        `json:"order"`
+			Cumulative  bool       `json:"cumulative"`
+			AccountCode string     `json:"account_code"`
+			TaxGroup    string     `json:"tax_group"`
+			Slot        string     `json:"slot"`
+			ExemptFlag  string     `json:"exempt_flag"`
+			PackKey     string     `json:"pack_key"`
+			Trailing    int64      `json:"trailing_employer_share_bps"`
+			BeforeTax   bool       `json:"before_tax"`
+			Mirror      bool       `json:"mirror_employer"`
 			Condition   *Condition `json:"condition"`
 		}
 		_ = json.Unmarshal([]byte(paramsJSON), &prm)
@@ -1138,7 +1162,10 @@ func (s *Service) loadStatutoryLines(ctx context.Context, tx pgx.Tx, tenantID st
 	}
 	// Legacy fallback: map old fixed rules by slot (parity for tenants
 	// installed before generic packs). Still data-driven, no calc change.
-	legacy := []struct{ code, slot, side, exempt string; cum bool }{}
+	legacy := []struct {
+		code, slot, side, exempt string
+		cum                      bool
+	}{}
 	_ = legacy
 	return nil, nil
 }
@@ -1766,10 +1793,10 @@ func paidToDate(ctx context.Context, tx pgx.Tx, tenantID, employeeID, periodStar
 // are the fallback so a tenant with no mapping rule still posts.
 func (s *Service) JournalMapping(ctx context.Context) (map[string]string, error) {
 	m := map[string]string{
-		"wages_expense":         "5010",
-		"employer_tax_expense":  "5020",
-		"wages_payable":         "2110",
-		"payroll_tax_payable":   "2100",
+		"wages_expense":        "5010",
+		"employer_tax_expense": "5020",
+		"wages_payable":        "2110",
+		"payroll_tax_payable":  "2100",
 	}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		_, params, _, err := s.Rules.ActiveExpression(ctx, tx, "payroll_journal_mapping")
@@ -1827,6 +1854,13 @@ func taxFreeBPS(lines []StatutoryLine) int64 {
 	return 765
 }
 
+func boolFloat(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func calcLine(in CalcInput) (LineView, error) {
 	// Engine facts join the attribute map for condition gates only
 	// (tenant-wide headcount). Employee attributes win on conflict.
@@ -1876,42 +1910,42 @@ func calcLine(in CalcInput) (LineView, error) {
 		base = 0 // off-cycle, bonus and retro runs pay only the amounts below
 	} else {
 		switch in.Kind {
-	case "hourly":
-		if in.HasTime {
-			regH = in.RegularHoursHundredths
-			otH = in.OvertimeHoursHundredths
-			base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH)) + overtimeCents(in.AmountCents, otH, in.OvertimeMultiplierX100)
-		} else if in.HasShifts {
-			// Planned hours from the roster. Prorated by worked days like
-			// the terms fallback, so a mid-period starter is not overpaid.
-			regH = in.ShiftRegularHundredths
-			otH = in.ShiftOvertimeHundredths
-			base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH)) + overtimeCents(in.AmountCents, otH, in.OvertimeMultiplierX100)
-			base = int64(money.Prorate(money.Cents(base), worked, periodDays))
-		} else {
-			if in.WorkerKind == "casual" {
-				regH = 0
-				base = 0
+		case "hourly":
+			if in.HasTime {
+				regH = in.RegularHoursHundredths
+				otH = in.OvertimeHoursHundredths
+				base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH)) + overtimeCents(in.AmountCents, otH, in.OvertimeMultiplierX100)
+			} else if in.HasShifts {
+				// Planned hours from the roster. Prorated by worked days like
+				// the terms fallback, so a mid-period starter is not overpaid.
+				regH = in.ShiftRegularHundredths
+				otH = in.ShiftOvertimeHundredths
+				base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH)) + overtimeCents(in.AmountCents, otH, in.OvertimeMultiplierX100)
+				base = int64(money.Prorate(money.Cents(base), worked, periodDays))
 			} else {
-			regH = in.HoursScheduledHundredths
-			if regH <= 0 {
-				regH = 8000 // default 80h scheduled period
+				if in.WorkerKind == "casual" {
+					regH = 0
+					base = 0
+				} else {
+					regH = in.HoursScheduledHundredths
+					if regH <= 0 {
+						regH = 8000 // default 80h scheduled period
+					}
+					base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH))
+				}
+				base = int64(money.Prorate(money.Cents(base), worked, periodDays))
 			}
-			base = int64(money.HourlyToPeriod(money.Cents(in.AmountCents), regH))
+		case "daily":
+			base = in.AmountCents * int64(in.DaysWorked)
+		default: // salary: annual amount scaled by frequency, FTE, then dates
+			if in.SalarySegmentBaseCents > 0 {
+				base = in.SalarySegmentBaseCents
+			} else {
+				perPeriod := in.AmountCents / int64(periods)
+				// FTE scale with half-up rounding, integer cents only.
+				perPeriod = (perPeriod*in.FTEHundredths + 50) / 100
+				base = int64(money.Prorate(money.Cents(perPeriod), worked, periodDays))
 			}
-			base = int64(money.Prorate(money.Cents(base), worked, periodDays))
-		}
-	case "daily":
-		base = in.AmountCents * int64(in.DaysWorked)
-	default: // salary: annual amount scaled by frequency, FTE, then dates
-		if in.SalarySegmentBaseCents > 0 {
-			base = in.SalarySegmentBaseCents
-		} else {
-		perPeriod := in.AmountCents / int64(periods)
-		// FTE scale with half-up rounding, integer cents only.
-		perPeriod = (perPeriod*in.FTEHundredths + 50) / 100
-		base = int64(money.Prorate(money.Cents(perPeriod), worked, periodDays))
-		}
 		}
 	}
 
@@ -2104,7 +2138,7 @@ func calcLine(in CalcInput) (LineView, error) {
 			}
 			workedHundredths = int64(money.Prorate(money.Cents(h), worked, periodDays))
 		}
-		floor = (in.FloorCentsPerHour * workedHundredths + 50) / 100
+		floor = (in.FloorCentsPerHour*workedHundredths + 50) / 100
 		if floor > 0 && provGross < floor {
 			floorShortfall = floor - provGross
 			if in.FloorMode == "block" {
@@ -2243,13 +2277,18 @@ func calcLine(in CalcInput) (LineView, error) {
 			"annual_gross_cents": float64(gross * int64(periods)), "pay_periods": float64(periods),
 			"ytd_before_cents": float64(in.YTDTaxableBeforeCents), "ytd_gross_cents": float64(in.YTDTaxableBeforeCents),
 			"ytd_taxable_cents": float64(in.YTDTaxableBeforeCents),
-			"ytd_after_cents": float64(in.YTDTaxableBeforeCents + gross),
+			"ytd_after_cents":   float64(in.YTDTaxableBeforeCents + gross),
 			"tytd_before_cents": float64(in.TYTDBeforeCents), "tytd_after_cents": float64(in.TYTDBeforeCents + gross),
 			"tytd_gross_cents": float64(in.TYTDBeforeCents + gross),
-			"tytd_tax_cents": float64(in.TYDTaxPaidBeforeCents), "tytd_tax_paid_cents": float64(in.TYDTaxPaidBeforeCents),
+			"tytd_tax_cents":   float64(in.TYDTaxPaidBeforeCents), "tytd_tax_paid_cents": float64(in.TYDTaxPaidBeforeCents),
 			"tytd_fica_paid_cents": float64(in.TYDFicaPaidBeforeCents),
-			"period_number": float64(in.PeriodNo), "periods": float64(in.PeriodNo),
+			"period_number":        float64(in.PeriodNo), "periods": float64(in.PeriodNo),
 			"employee_count": float64(in.TenantHeadcount), "tenant_headcount": float64(in.TenantHeadcount),
+			"federal_allowances":      float64(in.Allowances),
+			"extra_withholding_cents": float64(in.ExtraWithholdingCents),
+			"guaranteed_net_cents":    float64(in.GuaranteedNetCents),
+			"filing_status_married":   boolFloat(in.FilingStatus == "married_joint"),
+			"filing_status_head":      boolFloat(in.FilingStatus == "head"),
 		}
 		for _, ln := range preLines {
 			if !ln.BeforeTax || ln.Expression == "" || ln.Exempt(in) {
@@ -2265,12 +2304,16 @@ func calcLine(in CalcInput) (LineView, error) {
 			beforeTaxAmt += v
 			// expose running taxable for later before-tax lines in same pack
 			preInput["taxable_cents"] = float64(gross - beforeTaxAmt)
-			if preInput["taxable_cents"] < 0 { preInput["taxable_cents"] = 0 }
+			if preInput["taxable_cents"] < 0 {
+				preInput["taxable_cents"] = 0
+			}
 		}
 	}
 	if beforeTaxAmt > 0 {
 		taxable -= beforeTaxAmt
-		if taxable < 0 { taxable = 0 }
+		if taxable < 0 {
+			taxable = 0
+		}
 	}
 	annualTaxable := taxable * int64(periods)
 
@@ -2281,23 +2324,28 @@ func calcLine(in CalcInput) (LineView, error) {
 		"pay_periods":        float64(periods),
 		// Year-to-date taxable pay before this period (and after it).
 		// Year-cap rules: max(min(ytd_before+gross,cap)-ytd_before,0)*rate.
-		"ytd_gross_cents":    float64(in.YTDTaxableBeforeCents),
-		"ytd_taxable_cents":  float64(in.YTDTaxableBeforeCents),
-		"ytd_before_cents":   float64(in.YTDTaxableBeforeCents),
-		"ytd_after_cents":    float64(in.YTDTaxableBeforeCents + taxable),
+		"ytd_gross_cents":   float64(in.YTDTaxableBeforeCents),
+		"ytd_taxable_cents": float64(in.YTDTaxableBeforeCents),
+		"ytd_before_cents":  float64(in.YTDTaxableBeforeCents),
+		"ytd_after_cents":   float64(in.YTDTaxableBeforeCents + taxable),
 		// Tax-year-to-date. Cumulative rules (UK PAYE) compute tax due
 		// since the tax year start from these; calcLine subtracts the
 		// tax already paid (tytd_tax_paid_cents) and floors at zero.
-		"tytd_before_cents":  float64(in.TYTDBeforeCents),
-		"tytd_after_cents":   float64(in.TYTDBeforeCents + taxable),
-		"tytd_gross_cents":   float64(in.TYTDBeforeCents + taxable),
-		"tytd_tax_cents":     float64(in.TYDTaxPaidBeforeCents),
-		"tytd_tax_paid_cents": float64(in.TYDTaxPaidBeforeCents),
-		"tytd_fica_paid_cents": float64(in.TYDFicaPaidBeforeCents),
-		"period_number":        float64(in.PeriodNo),
-		"periods":              float64(in.PeriodNo),
-		"employee_count":       float64(in.TenantHeadcount),
-		"tenant_headcount":     float64(in.TenantHeadcount),
+		"tytd_before_cents":       float64(in.TYTDBeforeCents),
+		"tytd_after_cents":        float64(in.TYTDBeforeCents + taxable),
+		"tytd_gross_cents":        float64(in.TYTDBeforeCents + taxable),
+		"tytd_tax_cents":          float64(in.TYDTaxPaidBeforeCents),
+		"tytd_tax_paid_cents":     float64(in.TYDTaxPaidBeforeCents),
+		"tytd_fica_paid_cents":    float64(in.TYDFicaPaidBeforeCents),
+		"period_number":           float64(in.PeriodNo),
+		"periods":                 float64(in.PeriodNo),
+		"employee_count":          float64(in.TenantHeadcount),
+		"tenant_headcount":        float64(in.TenantHeadcount),
+		"federal_allowances":      float64(in.Allowances),
+		"extra_withholding_cents": float64(in.ExtraWithholdingCents),
+		"guaranteed_net_cents":    float64(in.GuaranteedNetCents),
+		"filing_status_married":   boolFloat(in.FilingStatus == "married_joint"),
+		"filing_status_head":      boolFloat(in.FilingStatus == "head"),
 	}
 	// Generic statutory line loop (packs are data). When Lines is set,
 	// each line runs in order; the old four slots are filled for parity.
@@ -2405,23 +2453,33 @@ func calcLine(in CalcInput) (LineView, error) {
 		switch ln.Side {
 		case "worker":
 			switch ln.Slot {
-			case "federal": federal += amt
-			case "fica": fica += amt
-			case "state": state += amt
-			default: federal += amt
+			case "federal":
+				federal += amt
+			case "fica":
+				fica += amt
+			case "state":
+				state += amt
+			default:
+				federal += amt
 			}
 		case "employer":
 			employerStat += amt
 			switch ln.Slot {
-			case "futa": futa += amt
-			default: futa += amt
+			case "futa":
+				futa += amt
+			default:
+				futa += amt
 			}
 		case "both":
 			switch ln.Slot {
-			case "federal": federal += amt
-			case "fica": fica += amt
-			case "state": state += amt
-			default: federal += amt
+			case "federal":
+				federal += amt
+			case "fica":
+				fica += amt
+			case "state":
+				state += amt
+			default:
+				federal += amt
 			}
 			employerStat += amt
 			futa += amt
@@ -2474,6 +2532,11 @@ func calcLine(in CalcInput) (LineView, error) {
 		}
 	}
 	other := in.AdjDeduction + compDed + benDeduction + penDeduction + in.EquityTaxCents
+	// Extra withholding from the worker tax profile adds to federal income
+	// tax for this person only (an exempt worker keeps zero federal tax).
+	if in.ExtraWithholdingCents > 0 && !in.FedExempt {
+		federal += in.ExtraWithholdingCents
+	}
 	// Disposable pay after mandatory deductions protects the floor.
 	disposable := gross - pretax - beforeTaxWorker - federal - state - fica - other
 	if disposable < 0 {
@@ -2573,6 +2636,15 @@ func calcLine(in CalcInput) (LineView, error) {
 	if net < 0 {
 		net = 0
 	}
+	// Guaranteed net (worker tax profile, 0 = off): the employer pays the
+	// shortfall as a non-taxable top-up earning, so take-home reaches the
+	// promised amount. Taxable pay does not change.
+	netTopup := int64(0)
+	if in.GuaranteedNetCents > 0 && net < in.GuaranteedNetCents {
+		netTopup = in.GuaranteedNetCents - net
+		gross += netTopup
+		net += netTopup
+	}
 	// PretaxCents is the full pre-tax total: adjustments/benefits plus the
 	// worker's before-tax statutory lines. Net subtracts both, so the top-level
 	// fields reconcile (gross - pretax - other deductions = net).
@@ -2580,74 +2652,75 @@ func calcLine(in CalcInput) (LineView, error) {
 		GrossCents: gross, PretaxCents: pretax + beforeTaxWorker, FederalCents: federal,
 		StateCents: state, FICACents: fica, OtherCents: other,
 		GarnishmentCents: garnTotal,
-		EmployerCents: employer, NetCents: net,
+		EmployerCents:    employer, NetCents: net,
 	}
 	line.Breakdown = map[string]any{
-		"kind":                    in.Kind,
-		"fte_hundredths":          in.FTEHundredths,
-		"period_days":             periodDays,
-		"worked_days":             worked,
-		"unpaid_leave_days":       in.UnpaidDays,
-		"leave_request_ids":       in.UnpaidLeaveIDs,
-		"paid_leave_cents":        paidLeaveCents,
-		"kind_ot_cents":           kindOTCents,
-		"late_deduction_cents":    lateCents,
-		"clock_worked_hundredths": in.ClockWorkedHundredths,
-		"has_time_entries":        in.HasTime,
-		"has_shifts":              in.HasShifts,
-		"regular_hours_hundredths":  regH,
-		"overtime_hours_hundredths": otH,
-		"overtime_multiplier_x100":  in.OvertimeMultiplierX100,
-		"adj_earning_cents":       in.AdjEarning,
-		"adj_pretax_cents":        in.AdjPretax,
-		"adj_deduction_cents":     in.AdjDeduction,
-		"adj_employer_cents":      in.AdjEmployer,
-		"taxable_cents":           taxable,
-		"ytd_before_cents":        in.YTDTaxableBeforeCents,
-		"ytd_after_cents":         in.YTDTaxableBeforeCents + taxable,
-		"tytd_before_cents":       in.TYTDBeforeCents,
-		"tytd_after_cents":        in.TYTDBeforeCents + taxable,
-		"tytd_tax_paid_before_cents": in.TYDTaxPaidBeforeCents,
+		"kind":                        in.Kind,
+		"fte_hundredths":              in.FTEHundredths,
+		"period_days":                 periodDays,
+		"worked_days":                 worked,
+		"unpaid_leave_days":           in.UnpaidDays,
+		"leave_request_ids":           in.UnpaidLeaveIDs,
+		"paid_leave_cents":            paidLeaveCents,
+		"kind_ot_cents":               kindOTCents,
+		"late_deduction_cents":        lateCents,
+		"clock_worked_hundredths":     in.ClockWorkedHundredths,
+		"has_time_entries":            in.HasTime,
+		"guaranteed_net_topup_cents":  netTopup,
+		"has_shifts":                  in.HasShifts,
+		"regular_hours_hundredths":    regH,
+		"overtime_hours_hundredths":   otH,
+		"overtime_multiplier_x100":    in.OvertimeMultiplierX100,
+		"adj_earning_cents":           in.AdjEarning,
+		"adj_pretax_cents":            in.AdjPretax,
+		"adj_deduction_cents":         in.AdjDeduction,
+		"adj_employer_cents":          in.AdjEmployer,
+		"taxable_cents":               taxable,
+		"ytd_before_cents":            in.YTDTaxableBeforeCents,
+		"ytd_after_cents":             in.YTDTaxableBeforeCents + taxable,
+		"tytd_before_cents":           in.TYTDBeforeCents,
+		"tytd_after_cents":            in.TYTDBeforeCents + taxable,
+		"tytd_tax_paid_before_cents":  in.TYDTaxPaidBeforeCents,
 		"tytd_fica_paid_before_cents": in.TYDFicaPaidBeforeCents,
 		"period_number":               in.PeriodNo,
 		"employee_count":              in.TenantHeadcount,
-		"before_tax_cents": beforeTaxWorker,
-		"tax_group_warning": in.TaxGroupWarning,
-		"cumulative":              in.CumFed,
-		"statutory_lines":         lineAmts,
-		"tax_free_employer_bps":   taxFreeBPS(lines),
-		"base_pay_cents":          base,
-		"run_type":                  runTypeOf(in),
-		"retro_cents":               in.RetroCents,
-		"component_lines":           compBreak,
-		"line_explanations":         expl,
-		"ytd_gross_cents":           in.YTDGrossBeforeCents + gross,
-		"ytd_tax_cents":             in.YTDTaxBeforeCents + federal + state + fica,
-		"ytd_net_cents":             in.YTDNetBeforeCents + net,
-		"component_earning_cents":   compEarn,
-		"component_pretax_cents":    compPretax,
-		"component_deduction_cents": compDed,
-		"component_employer_cents":  compEmployer,
-		"benefits":                  benBreak,
-		"benefit_pretax_cents":      benPretax,
-		"benefit_deduction_cents":   benDeduction,
-		"benefit_employer_cents":    benEmployer,
-		"garnishments":              garnBreak,
-		"garnishment_cents":         garnTotal,
-		"pensions":                  penBreak,
-		"pension_employee_cents":    penSacrifice + penDeduction,
-		"pension_employer_cents":    penEmployer,
-		"loans":                     loanBreak,
-		"loan_recovery_cents":       loanTotal,
-		"floor_cents":               floor,
-		"floor_shortfall_cents":     floorShortfall,
-		"floor_mode":                in.FloorMode,
-		"contractor_tax_cents":      federal,
-		"equity_vest_cents":         in.EquityVestCents,
-		"equity_tax_cents":          in.EquityTaxCents,
-		"worker_type":               in.WorkerKind,		"disposable_cents":          disposable,
-		"protected_cents":           protectedAmt,
-		"net_floor_cents":           in.NetFloorCents,
+		"before_tax_cents":            beforeTaxWorker,
+		"tax_group_warning":           in.TaxGroupWarning,
+		"cumulative":                  in.CumFed,
+		"statutory_lines":             lineAmts,
+		"tax_free_employer_bps":       taxFreeBPS(lines),
+		"base_pay_cents":              base,
+		"run_type":                    runTypeOf(in),
+		"retro_cents":                 in.RetroCents,
+		"component_lines":             compBreak,
+		"line_explanations":           expl,
+		"ytd_gross_cents":             in.YTDGrossBeforeCents + gross,
+		"ytd_tax_cents":               in.YTDTaxBeforeCents + federal + state + fica,
+		"ytd_net_cents":               in.YTDNetBeforeCents + net,
+		"component_earning_cents":     compEarn,
+		"component_pretax_cents":      compPretax,
+		"component_deduction_cents":   compDed,
+		"component_employer_cents":    compEmployer,
+		"benefits":                    benBreak,
+		"benefit_pretax_cents":        benPretax,
+		"benefit_deduction_cents":     benDeduction,
+		"benefit_employer_cents":      benEmployer,
+		"garnishments":                garnBreak,
+		"garnishment_cents":           garnTotal,
+		"pensions":                    penBreak,
+		"pension_employee_cents":      penSacrifice + penDeduction,
+		"pension_employer_cents":      penEmployer,
+		"loans":                       loanBreak,
+		"loan_recovery_cents":         loanTotal,
+		"floor_cents":                 floor,
+		"floor_shortfall_cents":       floorShortfall,
+		"floor_mode":                  in.FloorMode,
+		"contractor_tax_cents":        federal,
+		"equity_vest_cents":           in.EquityVestCents,
+		"equity_tax_cents":            in.EquityTaxCents,
+		"worker_type":                 in.WorkerKind, "disposable_cents": disposable,
+		"protected_cents": protectedAmt,
+		"net_floor_cents": in.NetFloorCents,
 	}
 	return line, nil
 }
@@ -2834,11 +2907,11 @@ func mod(a, b int) int {
 // ---------- Pay cycles ----------
 
 type CycleView struct {
-	ID        string `json:"id"`
-	Frequency string `json:"frequency"`
-	AnchorDate string `json:"anchor_date"`
-	Label     string `json:"label,omitempty"`
-	CustomDays int   `json:"custom_days,omitempty"`
+	ID          string `json:"id"`
+	Frequency   string `json:"frequency"`
+	AnchorDate  string `json:"anchor_date"`
+	Label       string `json:"label,omitempty"`
+	CustomDays  int    `json:"custom_days,omitempty"`
 	PeriodStart string `json:"period_start,omitempty"`
 	PeriodEnd   string `json:"period_end,omitempty"`
 	PayDate     string `json:"pay_date,omitempty"`
@@ -3056,7 +3129,9 @@ func (s *Service) GetRun(ctx context.Context, runID string) (RunView, error) {
 			var cur []string
 			for crow.Next() {
 				var c string
-				if crow.Scan(&c) == nil { cur = append(cur, c) }
+				if crow.Scan(&c) == nil {
+					cur = append(cur, c)
+				}
 			}
 			crow.Close()
 			if len(cur) == 1 {
@@ -3225,7 +3300,7 @@ func (s *Service) CreateCorrectionRun(ctx context.Context, orig RunView, journal
 			neg("state_tax_cents", l.StateCents)
 			neg("fica_cents", l.FICACents)
 			neg("other_deductions_cents", l.OtherCents)
-		neg("garnishment_cents", l.GarnishmentCents)
+			neg("garnishment_cents", l.GarnishmentCents)
 			neg("employer_cost_cents", l.EmployerCents)
 			neg("net_cents", l.NetCents)
 		}
@@ -3260,12 +3335,12 @@ func (s *Service) CreateCorrectionRun(ctx context.Context, orig RunView, journal
 // ---------- Payslips ----------
 
 type PayslipView struct {
-	ID          string `json:"id"`
-	LineID      string `json:"pay_run_line_id"`
-	EmployeeID  string `json:"employee_id"`
-	Name        string `json:"name,omitempty"`
-	Body        string `json:"body"`
-	CreatedAt   string `json:"created_at,omitempty"`
+	ID         string `json:"id"`
+	LineID     string `json:"pay_run_line_id"`
+	EmployeeID string `json:"employee_id"`
+	Name       string `json:"name,omitempty"`
+	Body       string `json:"body"`
+	CreatedAt  string `json:"created_at,omitempty"`
 }
 
 func payslipTemplate(ctx context.Context, tx pgx.Tx) string {

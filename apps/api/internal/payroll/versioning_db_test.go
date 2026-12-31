@@ -13,8 +13,8 @@ import (
 	"flow/api/internal/httpx"
 	"flow/api/internal/migrations"
 	"flow/api/internal/pack"
-	"flow/api/internal/rules"
 	"flow/api/internal/rulcalc"
+	"flow/api/internal/rules"
 )
 
 // TestPayrollUsesRuleVersionForPeriodDate needs a real PostgreSQL database

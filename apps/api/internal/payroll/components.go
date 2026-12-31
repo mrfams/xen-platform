@@ -88,23 +88,23 @@ func DefaultLibrary() []LibraryDefinition {
 
 // ComponentDef is one tenant component definition row.
 type ComponentDef struct {
-	Code         string `json:"code"`
-	Name         string `json:"name"`
-	Kind         string `json:"kind"`
-	Category     string `json:"category"`
-	CalcType     string `json:"calc_type"`
-	Expression   string `json:"expression,omitempty"`
-	BaseCode     string `json:"base_code,omitempty"`
-	AmountCents  int64  `json:"amount_cents"`
-	PctBPS       int64  `json:"pct_bps"`
-	MinCents     int64  `json:"min_cents"`
-	MaxCents     int64  `json:"max_cents"`
-	Recurring    bool   `json:"recurring"`
-	AccountCode  string `json:"account_code,omitempty"`
-	CalcOrder    int    `json:"calc_order"`
-	Currency     string `json:"currency,omitempty"`
-	IsLibrary    bool   `json:"is_library"`
-	Active       bool   `json:"active"`
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Category    string `json:"category"`
+	CalcType    string `json:"calc_type"`
+	Expression  string `json:"expression,omitempty"`
+	BaseCode    string `json:"base_code,omitempty"`
+	AmountCents int64  `json:"amount_cents"`
+	PctBPS      int64  `json:"pct_bps"`
+	MinCents    int64  `json:"min_cents"`
+	MaxCents    int64  `json:"max_cents"`
+	Recurring   bool   `json:"recurring"`
+	AccountCode string `json:"account_code,omitempty"`
+	CalcOrder   int    `json:"calc_order"`
+	Currency    string `json:"currency,omitempty"`
+	IsLibrary   bool   `json:"is_library"`
+	Active      bool   `json:"active"`
 }
 
 // ValidateComponentDef checks a definition before save. A formula must
@@ -130,7 +130,7 @@ func ValidateComponentDef(d ComponentDef) error {
 		}
 		sample := rulcalc.Input{
 			"gross_cents": 100000, "base_cents": 80000, "taxable_cents": 80000,
-			"hours_cents": 10000, "quantity": 1, }
+			"hours_cents": 10000, "quantity": 1}
 		if _, err := rulcalc.EvalCents(d.Expression, sample); err != nil {
 			return httpx.BadRequest("formula does not run: " + err.Error())
 		}
@@ -338,12 +338,12 @@ var employmentKinds = map[string]bool{
 
 // EmploymentInput creates one job for a person.
 type EmploymentInput struct {
-	EmployeeID     string `json:"employee_id"`
-	Code           string `json:"code"`
-	Kind           string `json:"kind"`
-	Label          string `json:"label"`
-	EffectiveFrom  string `json:"effective_from"`
-	EffectiveTo    string `json:"effective_to"`
+	EmployeeID    string `json:"employee_id"`
+	Code          string `json:"code"`
+	Kind          string `json:"kind"`
+	Label         string `json:"label"`
+	EffectiveFrom string `json:"effective_from"`
+	EffectiveTo   string `json:"effective_to"`
 }
 
 // EmploymentView is one job row.

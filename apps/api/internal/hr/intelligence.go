@@ -34,11 +34,11 @@ import (
 // ---------- policies ----------
 
 type PolicyVersionInput struct {
-	Title          string          `json:"title"`
-	Body           string          `json:"body"`
-	EffectiveFrom  string          `json:"effective_from"`
-	ReviewOn       string          `json:"review_on"`
-	Scope          json.RawMessage `json:"scope"`
+	Title         string          `json:"title"`
+	Body          string          `json:"body"`
+	EffectiveFrom string          `json:"effective_from"`
+	ReviewOn      string          `json:"review_on"`
+	Scope         json.RawMessage `json:"scope"`
 }
 
 var scopeKeys = map[string]bool{
@@ -353,15 +353,15 @@ func (s *Service) AgentPoliciesDue(ctx context.Context) ([]map[string]any, error
 // ---------- country rules ----------
 
 type CountryRuleInput struct {
-	CountryCode  string          `json:"country_code"`
-	Jurisdiction string          `json:"jurisdiction"`
-	Topic        string          `json:"topic"`
-	Title        string          `json:"title"`
-	Summary      string          `json:"summary"`
-	Parameters   json.RawMessage `json:"parameters"`
-	EffectiveFrom string         `json:"effective_from"`
-	ReviewOn     string          `json:"review_on"`
-	Source       string          `json:"source"`
+	CountryCode   string          `json:"country_code"`
+	Jurisdiction  string          `json:"jurisdiction"`
+	Topic         string          `json:"topic"`
+	Title         string          `json:"title"`
+	Summary       string          `json:"summary"`
+	Parameters    json.RawMessage `json:"parameters"`
+	EffectiveFrom string          `json:"effective_from"`
+	ReviewOn      string          `json:"review_on"`
+	Source        string          `json:"source"`
 }
 
 var countryTopics = map[string]bool{
@@ -562,10 +562,10 @@ func (s *Service) ApplicableCountryRule(ctx context.Context, country, topic stri
 // ---------- custom record types and records ----------
 
 type CustomTypeInput struct {
-	Code           string          `json:"code"`
-	Name           string          `json:"name"`
-	Fields         json.RawMessage `json:"fields"`
-	ApprovalChain  json.RawMessage `json:"approval_chain"`
+	Code          string          `json:"code"`
+	Name          string          `json:"name"`
+	Fields        json.RawMessage `json:"fields"`
+	ApprovalChain json.RawMessage `json:"approval_chain"`
 }
 
 var roleRanks = map[string]int{"viewer": 1, "member": 2, "manager": 3, "admin": 4, "owner": 5}
@@ -1008,7 +1008,7 @@ func rowsToMaps(rows pgx.Rows) []map[string]any {
 		}
 		m := make(map[string]any, len(fds))
 		for i, fd := range fds {
-			m[string(fd.Name)] = vals[i]
+			m[fd.Name] = vals[i]
 		}
 		out = append(out, m)
 	}

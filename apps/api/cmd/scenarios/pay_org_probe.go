@@ -121,7 +121,7 @@ func payOrgProbeBatch1(h *H, p *payOrgProbe) {
 
 	// J controls and reconciliation
 	rec, recErr := h.pay.ReconcileRun(ctx, runI.ID)
-	p.set("p1.j", recErr == nil && len(rec.Mismatches) == 0, 		"reconcile run=%v gross=%d net=%d mismatches=%v err=%s", rec.RunID != "", rec.GrossCents, rec.NetCents, rec.Mismatches, hrErr(recErr))
+	p.set("p1.j", recErr == nil && len(rec.Mismatches) == 0, "reconcile run=%v gross=%d net=%d mismatches=%v err=%s", rec.RunID != "", rec.GrossCents, rec.NetCents, rec.Mismatches, hrErr(recErr))
 	anoms, anomErr := h.pay.RunAnomalies(ctx, runI.ID)
 	p.set("p1.j.reconcile", anomErr == nil, "run anomalies err=%s count=%d", hrErr(anomErr), len(anoms))
 	// two runs same period remain separately reconciliable

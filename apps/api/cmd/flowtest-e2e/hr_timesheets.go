@@ -134,8 +134,21 @@ func runHRTimesheets(store *db.Store, tenantID, userID, otherUserID string) {
 		fail("timesheet approved twice")
 	}
 
-	// Lock, then a correction must be refused.
-	if err := svc.LockTimesheet(otherCtx, sheet.ID, ""); err != nil {
+	// Reopening an approved sheet that is not linked to a pay run is refused.
+	if err := svc.ReopenTimesheet(otherCtx, sheet.ID, "clock was wrong"); err == nil {
+		fail("reopen without a pay run link was allowed")
+	}
+
+	// Link to a pay run and lock, then a correction must be refused.
+	var payRunID string
+	err = store.WithTenant(context.Background(), tenantID, userID, func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), `
+			insert into pay_runs (tenant_id, label, period_start, period_end, pay_date, run_type, created_by)
+			values ($1,'Timesheet lock run','2026-03-01','2026-03-31','2026-03-31','regular',$2) returning id::text`,
+			tenantID, userID).Scan(&payRunID)
+	})
+	must(err, prefix+"create pay run")
+	if err := svc.LockTimesheet(otherCtx, sheet.ID, payRunID); err != nil {
 		fail("lock: %v", err)
 	}
 	if err := svc.SetLine(employeeCtx, sheet.ID, "2026-03-05", "regular", 800, "late"); err == nil {

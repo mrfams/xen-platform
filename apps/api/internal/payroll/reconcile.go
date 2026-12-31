@@ -16,25 +16,25 @@ import (
 // logic lives in checkReconciliation and is unit-tested.
 
 type ReconcileView struct {
-	RunID          string   `json:"run_id"`
-	Status         string   `json:"status"`
-	JournalID      string   `json:"journal_id,omitempty"`
-	GrossCents     int64    `json:"gross_cents"`
-	NetCents       int64    `json:"net_cents"`
-	EmployerCents  int64    `json:"employer_cost_cents"`
-	JournalDebit   int64    `json:"journal_debit_cents"`
-	JournalCredit  int64    `json:"journal_credit_cents"`
-	PaymentCents   int64    `json:"payment_file_cents"`
-	FailedCents    int64    `json:"failed_cents"`
-	Mismatches     []string `json:"mismatches"`
-	OK             bool     `json:"ok"`
+	RunID         string   `json:"run_id"`
+	Status        string   `json:"status"`
+	JournalID     string   `json:"journal_id,omitempty"`
+	GrossCents    int64    `json:"gross_cents"`
+	NetCents      int64    `json:"net_cents"`
+	EmployerCents int64    `json:"employer_cost_cents"`
+	JournalDebit  int64    `json:"journal_debit_cents"`
+	JournalCredit int64    `json:"journal_credit_cents"`
+	PaymentCents  int64    `json:"payment_file_cents"`
+	FailedCents   int64    `json:"failed_cents"`
+	Mismatches    []string `json:"mismatches"`
+	OK            bool     `json:"ok"`
 }
 
 type recalcInput struct {
-	gross, net, employer     int64
+	gross, net, employer        int64
 	journalDebit, journalCredit int64
-	payment, failed          int64
-	hasJournal, hasPayment   bool
+	payment, failed             int64
+	hasJournal, hasPayment      bool
 }
 
 func checkReconciliation(in recalcInput) []string {
@@ -127,10 +127,10 @@ type StatutoryAmount struct {
 }
 
 type JournalOutLine struct {
-	AccountCode string
-	DebitCents  int64
-	CreditCents int64
-	Memo        string
+	AccountCode                                             string
+	DebitCents                                              int64
+	CreditCents                                             int64
+	Memo                                                    string
 	EntityCode, CostCenterCode, ProjectCode, DepartmentCode string
 }
 

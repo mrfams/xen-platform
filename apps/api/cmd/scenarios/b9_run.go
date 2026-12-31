@@ -39,7 +39,8 @@ func b9Run(h *H, sp B9Spec) Res {
 		// Record a nearest-capability observation on the real services/tables.
 		tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('employees','pay_runs','journal_lines','leave_requests','time_entries')`)
 		r.note("Integration scenario %s (%s): core HR/payroll/accounting tables present=%d; required cross-module workflow is not implemented", sp.ID, sp.Section, tabs)
-		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section); r.note("%s", b9Gap(sp.Section))
+		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b9Gap(sp.Section))
 		return r
 	}
 	tid, uid, _ := b9PayrollTenant(h, sp.Title)
@@ -109,7 +110,8 @@ func b9Run(h *H, sp B9Spec) Res {
 		}
 	default:
 		r.note("Integration scenario %s: not directly exercised", sp.ID)
-		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section); r.note("%s", b9Gap(sp.Section))
+		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b9Gap(sp.Section))
 	}
 	return r
 }

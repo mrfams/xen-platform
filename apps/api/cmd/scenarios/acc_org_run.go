@@ -59,7 +59,7 @@ func accOrgJudge(sp accOrgSpec, p *payOrgProbe) (payOrgCheck, string, bool) {
 			return c, k, true
 		}
 	case strings.Contains(t, "duplicate") || strings.Contains(t, "same code") || strings.Contains(t, "collision") || strings.Contains(t, "already exists"):
-		if c, k, ok := first(base+".dup"); ok {
+		if c, k, ok := first(base + ".dup"); ok {
 			return c, k, true
 		}
 	case strings.Contains(t, "tenant") || strings.Contains(t, "another organ") || strings.Contains(t, "isolat") || strings.Contains(t, "cross-organisation") || strings.Contains(t, "cross-organization"):
@@ -67,7 +67,7 @@ func accOrgJudge(sp accOrgSpec, p *payOrgProbe) (payOrgCheck, string, bool) {
 			return c, k, true
 		}
 	case strings.Contains(t, "effective") || strings.Contains(t, "future") || strings.Contains(t, "backdated") || strings.Contains(t, "retroactive") || strings.Contains(t, "date boundary") || strings.Contains(t, "mid-period") || strings.Contains(t, "as-of") || strings.Contains(t, "as of"):
-		if c, k, ok := first(base+".effective"); ok {
+		if c, k, ok := first(base + ".effective"); ok {
 			return c, k, true
 		}
 	case strings.Contains(t, "reject") || strings.Contains(t, "invalid") || strings.Contains(t, "prevent") || strings.Contains(t, "block") || strings.Contains(t, "zero") || strings.Contains(t, "negative") || strings.Contains(t, "missing") || strings.Contains(t, "exceed") || strings.Contains(t, "cap") || strings.Contains(t, "limit") || strings.Contains(t, "validate"):

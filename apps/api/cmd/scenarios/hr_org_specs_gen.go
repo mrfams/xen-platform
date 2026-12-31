@@ -1,8 +1,8 @@
 package main
 
 type HROrgSpec struct {
-	ID, Title, Section string
-	Batch int
+	ID, Title, Section              string
+	Batch                           int
 	Setup, Action, Expected, FailIf string
 }
 

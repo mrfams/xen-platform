@@ -96,6 +96,13 @@ func Permissions(ctx context.Context) []string {
 	return []string{}
 }
 
+// IsGranular reports whether the middleware loaded the caller's effective
+// permission set. When true, role rank must not be used as a fallback.
+func IsGranular(ctx context.Context) bool {
+	v, _ := ctx.Value(keyGranular).(bool)
+	return v
+}
+
 // HasPermission reports whether the caller's effective permission set includes p.
 // The owner always has every permission. When no permission set is loaded
 // (internal tests and direct service calls), fall back to the role rank.
@@ -328,3 +335,29 @@ func scanInt(s string, n *int) (int, error) {
 
 // NowUTC is a small helper for timestamps.
 func NowUTC() time.Time { return time.Now().UTC() }
+
+// LogIdentity is the per-request holder the access logger reads after the
+// request finishes. The auth middleware fills it so request logs can carry
+// tenant, user and actor type without changing every handler signature.
+type LogIdentity struct {
+	TenantID  string
+	UserID    string
+	ActorType string
+}
+
+type logIdentityKey struct{}
+
+// WithLogIdentity puts a holder in the context and returns it.
+func WithLogIdentity(ctx context.Context) (context.Context, *LogIdentity) {
+	id := &LogIdentity{}
+	return context.WithValue(ctx, logIdentityKey{}, id), id
+}
+
+// SetLogIdentity fills the holder if one is present in the context.
+func SetLogIdentity(ctx context.Context, tenantID, userID, actorType string) {
+	if id, ok := ctx.Value(logIdentityKey{}).(*LogIdentity); ok && id != nil {
+		id.TenantID = tenantID
+		id.UserID = userID
+		id.ActorType = actorType
+	}
+}

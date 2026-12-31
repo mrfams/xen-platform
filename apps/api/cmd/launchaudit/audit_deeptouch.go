@@ -12,7 +12,7 @@ type colInfo struct {
 	name       string
 	dataType   string
 	udtName    string
-	nullable  string
+	nullable   string
 	hasDefault bool
 	isIdentity bool
 }

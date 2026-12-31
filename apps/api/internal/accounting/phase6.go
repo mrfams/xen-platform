@@ -10,7 +10,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -43,11 +47,11 @@ func (s *Service) ClaimDueDeliveries(ctx context.Context, limit int) ([]PendingD
 	var out []PendingDelivery
 	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select d.id, d.tenant_id::text, d.webhook_id::text, d.event, d.payload, d.attempts,
-			       w.url, w.secret
-			from webhook_deliveries d join webhooks w on w.id = d.webhook_id
-			where d.status='pending' and d.attempts < 5
-			order by d.created_at
+							select d.id, d.tenant_id::text, d.webhook_id::text, d.event, d.payload, d.attempts,
+				       w.url, w.secret
+				from webhook_deliveries d join webhooks w on w.id = d.webhook_id
+				where d.status='pending' and d.attempts < 5 and d.next_attempt_at <= now()
+				order by d.next_attempt_at, d.created_at
 			for update of d skip locked
 			limit $1`, limit)
 		if err != nil {
@@ -74,29 +78,73 @@ func (s *Service) MarkDeliverySent(ctx context.Context, id string) error {
 	})
 }
 
+// webhookBackoff returns the wait before the next webhook try.
+// Waits grow: 1m, 5m, 30m, 2h. After 5 tries the delivery is failed.
+func webhookBackoff(attempts int) time.Duration {
+	switch {
+	case attempts <= 1:
+		return time.Minute
+	case attempts == 2:
+		return 5 * time.Minute
+	case attempts == 3:
+		return 30 * time.Minute
+	default:
+		return 2 * time.Hour
+	}
+}
+
 // MarkDeliveryRetry backs one delivery off; after 5 tries it is failed.
 func (s *Service) MarkDeliveryRetry(ctx context.Context, id, errText string) error {
 	return s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+		var attempts int
+		if err := tx.QueryRow(ctx, `select attempts from webhook_deliveries where id=$1 for update`, id).Scan(&attempts); err != nil {
+			return err
+		}
+		next := webhookBackoff(attempts + 1)
 		_, err := tx.Exec(ctx, `
 			update webhook_deliveries
 			set attempts = attempts+1,
 			    status = case when attempts+1 >= 5 then 'failed' else 'pending' end,
+			    next_attempt_at = now() + ($3 * interval '1 second'),
 			    last_error = $2
-			where id=$1`, id, errText)
+			where id=$1`, id, errText, int(next.Seconds()))
 		return err
 	})
 }
 
+// ReplayDelivery queues a failed delivery again with a fresh attempt count.
+func (s *Service) ReplayDelivery(ctx context.Context, id string) error {
+	var ct int64
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			update webhook_deliveries
+			set status='pending', attempts=0, next_attempt_at=now(), last_error=''
+			where id=$1 and tenant_id=$2 and status='failed'`, id, httpx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		ct = tag.RowsAffected()
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if ct == 0 {
+		return httpx.NotFound("failed delivery not found")
+	}
+	return nil
+}
+
 // DeliverWebhooks claims and sends due webhook deliveries over HTTP.
-// Each request carries X-Flow-Signature: hex HMAC-SHA256 of the body
-// under the webhook secret (empty when no secret), so receivers can
-// verify. Returns how many were claimed.
+// Each request carries X-Flow-Timestamp (unix seconds) and X-Flow-Signature:
+// sha256=HMAC-SHA256(secret, timestamp + "." + body), so receivers can
+// verify and reject replays. Returns how many were claimed.
 func (s *Service) DeliverWebhooks(ctx context.Context, limit int) (int, error) {
 	pending, err := s.ClaimDueDeliveries(ctx, limit)
 	if err != nil {
 		return 0, err
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := webhookClient()
 	for _, p := range pending {
 		if err := sendWebhook(ctx, client, p); err != nil {
 			_ = s.MarkDeliveryRetry(ctx, p.ID, err.Error())
@@ -105,6 +153,90 @@ func (s *Service) DeliverWebhooks(ctx context.Context, limit int) (int, error) {
 		_ = s.MarkDeliverySent(ctx, p.ID)
 	}
 	return len(pending), nil
+}
+
+var webhookEventRe = regexp.MustCompile(`^[a-z0-9_.]+$`)
+
+func validWebhookEvent(e string) bool {
+	return e == "*" || (len(e) > 0 && len(e) <= 80 && webhookEventRe.MatchString(e))
+}
+
+// ValidateWebhookURL accepts only public https targets. It rejects http,
+// credentials in the URL, localhost, and private or link-local literal IPs.
+// Delivery repeats the check at dial time so DNS cannot switch to a private IP.
+func ValidateWebhookURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return httpx.BadRequest("webhook url must be a valid https URL")
+	}
+	if u.User != nil {
+		return httpx.BadRequest("webhook url must not contain credentials")
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
+		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return httpx.BadRequest("webhook url must be a public host")
+	}
+	if ip := net.ParseIP(host); ip != nil && !isPublicIP(ip) {
+		return httpx.BadRequest("webhook url must be a public address")
+	}
+	return nil
+}
+
+// webhookClient blocks SSRF: it resolves the host and refuses private,
+// loopback, link-local and unspecified addresses. Tests and local delivery
+// can opt out with FLOW_WEBHOOK_ALLOW_PRIVATE=1 (rejected in production).
+func webhookClient() *http.Client {
+	if os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE") == "1" {
+		return &http.Client{Timeout: 10 * time.Second}
+	}
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil || len(ips) == 0 {
+				return nil, fmt.Errorf("webhook host lookup failed: %s", host)
+			}
+			for _, ip := range ips {
+				if !isPublicIP(ip.IP) {
+					return nil, fmt.Errorf("webhook target address is not public")
+				}
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+		},
+	}
+	return &http.Client{Timeout: 10 * time.Second, Transport: tr}
+}
+
+func isPublicIP(ip net.IP) bool {
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+		return false
+	}
+	if v4 := ip.To4(); v4 != nil {
+		// Carrier-grade NAT and benchmark ranges are not public targets.
+		if v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127 {
+			return false
+		}
+		if v4[0] == 198 && (v4[1] == 18 || v4[1] == 19) {
+			return false
+		}
+	}
+	return true
+}
+
+// signWebhook signs timestamp + "." + body with HMAC-SHA256 under the webhook
+// secret. Receivers verify the same string and reject old timestamps.
+func signWebhook(secret, timestamp string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp))
+	mac.Write([]byte("."))
+	mac.Write(body)
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
 func sendWebhook(ctx context.Context, client *http.Client, p PendingDelivery) error {
@@ -116,13 +248,13 @@ func sendWebhook(ctx context.Context, client *http.Client, p PendingDelivery) er
 	if err != nil {
 		return err
 	}
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Flow-Event", p.Event)
 	req.Header.Set("X-Flow-Delivery-Id", p.ID)
+	req.Header.Set("X-Flow-Timestamp", ts)
 	if p.Secret != "" {
-		mac := hmac.New(sha256.New, []byte(p.Secret))
-		mac.Write(wrapped)
-		req.Header.Set("X-Flow-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		req.Header.Set("X-Flow-Signature", signWebhook(p.Secret, ts, wrapped))
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -138,7 +270,8 @@ func sendWebhook(ctx context.Context, client *http.Client, p PendingDelivery) er
 
 // ---------- Import wizard (CSV with per-row errors) ----------
 
-// ImportInput is one CSV import job. Kinds: employees, accounts.
+// ImportInput is one CSV import job. Kinds: employees, accounts, parties,
+// bank, payroll_history.
 type ImportInput struct {
 	Kind string `json:"kind"`
 	CSV  string `json:"csv"`
@@ -146,11 +279,11 @@ type ImportInput struct {
 
 // ImportResult is the batch summary (also stored in import_batches).
 type ImportResult struct {
-	BatchID   string `json:"batch_id"`
-	Kind      string `json:"kind"`
-	TotalRows int    `json:"total_rows"`
-	OKRows    int    `json:"ok_rows"`
-	ErrorRows int    `json:"error_rows"`
+	BatchID   string           `json:"batch_id"`
+	Kind      string           `json:"kind"`
+	TotalRows int              `json:"total_rows"`
+	OKRows    int              `json:"ok_rows"`
+	ErrorRows int              `json:"error_rows"`
 	Errors    []map[string]any `json:"errors,omitempty"`
 	Succeeded []map[string]any `json:"succeeded"`
 }
@@ -166,8 +299,8 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 		return ImportResult{}, err
 	}
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
-	if kind != "employees" && kind != "accounts" && kind != "parties" && kind != "bank" {
-		return ImportResult{}, httpx.BadRequest("kind must be employees, accounts, parties or bank")
+	if kind != "employees" && kind != "accounts" && kind != "parties" && kind != "bank" && kind != "payroll_history" {
+		return ImportResult{}, httpx.BadRequest("kind must be employees, accounts, parties, bank or payroll_history")
 	}
 	r := csv.NewReader(strings.NewReader(in.CSV))
 	r.FieldsPerRecord = -1
@@ -198,6 +331,7 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 		if qerr != nil {
 			return qerr
 		}
+		histRuns := map[string]string{}
 		for i, row := range recs[1:] {
 			rowNo := i + 2 // header is row 1
 			res.TotalRows++
@@ -217,6 +351,13 @@ func (s *Service) ImportCSV(ctx context.Context, in ImportInput) (ImportResult, 
 					get(row, "email"), get(row, "tax_id"), get(row, "address"), get(row, "currency"), terms)
 			case "bank":
 				msg = importBankRow(ctx, tx, tid, get(row, "date"), get(row, "description"), get(row, "amount_cents"), get(row, "bank_account_id"), get(row, "statement_balance_cents"), get(row, "statement_date"))
+			case "payroll_history":
+				msg, succeededID = importPayrollHistoryRow(ctx, tx, tid,
+					get(row, "employee_number"), get(row, "email"),
+					get(row, "period_start"), get(row, "period_end"), get(row, "pay_date"),
+					get(row, "gross_cents"), get(row, "pretax_cents"), get(row, "federal_tax_cents"),
+					get(row, "state_tax_cents"), get(row, "fica_cents"), get(row, "other_deductions_cents"),
+					get(row, "net_cents"), histRuns)
 			}
 			if msg != "" {
 				res.ErrorRows++
@@ -305,6 +446,135 @@ func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, 
 		}
 	}
 	return "", empID
+}
+
+// importPayrollHistoryRow imports one closed historical pay line. Lines with
+// the same period_start, period_end and pay_date share one paid pay run.
+// The YTD queries in payroll read pay_run_lines from paid runs, so imported
+// history feeds year caps and tax-year totals. Imported runs have no journal
+// and no payslip.
+func importPayrollHistoryRow(ctx context.Context, tx pgx.Tx, tid, empNo, email, pStart, pEnd, payDate,
+	grossStr, pretaxStr, fedStr, stateStr, ficaStr, otherStr, netStr string, runs map[string]string) (string, string) {
+	if empNo == "" && email == "" {
+		return "employee_number or email is required", ""
+	}
+	if pStart == "" || pEnd == "" || payDate == "" {
+		return "period_start, period_end and pay_date are required", ""
+	}
+	for _, d := range []string{pStart, pEnd, payDate} {
+		if _, err := time.Parse("2006-01-02", d); err != nil {
+			return "dates must be YYYY-MM-DD", ""
+		}
+	}
+	if pEnd < pStart {
+		return "period_end must be on or after period_start", ""
+	}
+	if strings.TrimSpace(grossStr) == "" {
+		return "gross_cents is required", ""
+	}
+	parseCents := func(name, s string) (int64, string) {
+		if strings.TrimSpace(s) == "" {
+			return 0, ""
+		}
+		v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+		if err != nil || v < 0 {
+			return 0, name + " must be a non-negative integer"
+		}
+		return v, ""
+	}
+	gross, msg := parseCents("gross_cents", grossStr)
+	if msg != "" {
+		return msg, ""
+	}
+	pretax, msg := parseCents("pretax_cents", pretaxStr)
+	if msg != "" {
+		return msg, ""
+	}
+	fed, msg := parseCents("federal_tax_cents", fedStr)
+	if msg != "" {
+		return msg, ""
+	}
+	state, msg := parseCents("state_tax_cents", stateStr)
+	if msg != "" {
+		return msg, ""
+	}
+	fica, msg := parseCents("fica_cents", ficaStr)
+	if msg != "" {
+		return msg, ""
+	}
+	other, msg := parseCents("other_deductions_cents", otherStr)
+	if msg != "" {
+		return msg, ""
+	}
+	net, msg := parseCents("net_cents", netStr)
+	if msg != "" {
+		return msg, ""
+	}
+	if strings.TrimSpace(netStr) == "" {
+		net = gross - pretax - fed - state - fica - other
+		if net < 0 {
+			return "net_cents would be negative; check the deduction columns", ""
+		}
+	}
+	if net > gross {
+		return "net_cents cannot exceed gross_cents", ""
+	}
+	if pretax > gross {
+		return "pretax_cents cannot exceed gross_cents", ""
+	}
+	var empID string
+	var qerr error
+	if empNo != "" {
+		qerr = tx.QueryRow(ctx, `select id::text from employees where tenant_id=$1 and employee_number=$2`, tid, empNo).Scan(&empID)
+	} else {
+		qerr = tx.QueryRow(ctx, `select id::text from employees where tenant_id=$1 and lower(email)=lower($2)`, tid, email).Scan(&empID)
+	}
+	if qerr != nil {
+		return "employee not found", ""
+	}
+	var dup bool
+	if err := tx.QueryRow(ctx, `
+		select exists(
+		  select 1 from pay_run_lines l join pay_runs r on r.id=l.pay_run_id
+		  where r.tenant_id=$1 and l.employee_id=$2 and r.status='paid'
+		    and r.period_start=$3::date and r.period_end=$4::date and r.pay_date=$5::date
+		    and r.label like 'Imported history%')`, tid, empID, pStart, pEnd, payDate).Scan(&dup); err != nil {
+		return "could not check for duplicate history", ""
+	}
+	if dup {
+		return "history already imported for this employee and period", ""
+	}
+	key := pStart + "|" + pEnd + "|" + payDate
+	runID := runs[key]
+	if runID == "" {
+		if err := tx.QueryRow(ctx, `
+			insert into pay_runs (tenant_id, label, period_start, period_end, pay_date, status, created_by)
+			values ($1,$2,$3,$4,$5,'paid',nullif($6,'')::uuid) returning id::text`,
+			tid, "Imported history "+payDate, pStart, pEnd, payDate, httpx.UserID(ctx)).Scan(&runID); err != nil {
+			return "could not create imported pay run: " + err.Error(), ""
+		}
+		runs[key] = runID
+	}
+	var lineID string
+	if err := tx.QueryRow(ctx, `
+		insert into pay_run_lines (tenant_id, pay_run_id, employee_id, gross_cents, pretax_cents,
+		  federal_tax_cents, state_tax_cents, fica_cents, other_deductions_cents, employer_cost_cents, net_cents, breakdown)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10, jsonb_build_object('taxable_cents',($4::bigint - $5::bigint),'historical',true,'imported',true))
+		returning id::text`, tid, runID, empID, gross, pretax, fed, state, fica, other, net).Scan(&lineID); err != nil {
+		if strings.Contains(err.Error(), "duplicate key") {
+			return "employee already appears in this imported period", ""
+		}
+		return "could not insert history line: " + err.Error(), ""
+	}
+	if _, err := tx.Exec(ctx, `
+		update pay_runs set totals = jsonb_build_object(
+		  'gross_cents', coalesce((select sum(gross_cents) from pay_run_lines where pay_run_id=$1),0),
+		  'net_cents', coalesce((select sum(net_cents) from pay_run_lines where pay_run_id=$1),0),
+		  'imported', true)
+		where id=$1`, runID); err != nil {
+		return "could not update imported run totals: " + err.Error(), ""
+	}
+	return "", lineID
 }
 
 func importAccountRow(ctx context.Context, tx pgx.Tx, tid, code, name, typ, normal string) string {

@@ -24,22 +24,22 @@ func accNum(id string) int {
 }
 
 var accGapText = map[string]string{
-	"# A. Chart of Accounts": "Chart-of-accounts capability is limited: CreateAccount stores code/name/type/normal only; there is no API for hierarchy/parent changes, rename, deactivate/delete, currency, restricted/control flags, mapping changes, chart copy or large/bulk chart management.",
-	"# B. Double-Entry Accounting Engine": "The journal engine accepts only a fixed set of simple balanced posts; there is no precision/rounding policy, per-account currency, duplicate-line detection, line ordering, failure injection or draft editing model.",
-	"# C. Journal Lifecycle and Auditability": "Journal lifecycle is post-only: no draft, edit, submit, approve-before-post, partial reversal, attachment replace/remove, reversal-in-another-period or approval workflow exists; posted journals are immutable and reversal is all-or-nothing.",
-	"# D. General Ledger and Account Balances": "Ledger/reporting capabilities are limited to date-as-of TrialBalance and simple dimension filters; there is no period/balance-cache rebuild, mandatory dimension validation or large-history performance path.",
-	"# E. Financial Periods and Fiscal Calendars": "Period support is basic create/lock only: no reopen, no fiscal-calendar configuration, no 4-4-5/standard generator settings, no close-with-drafts/approvals checks, and posting may succeed without any period record.",
-	"# F. Opening Balances and Migration": "Opening balances support only a balanced account-code/amount journal; there is no migration mapping, legacy mapping duplicate handling, opening fixed assets/FX, cutover process or reconciliation workflow.",
-	"# G. Accruals and Prepayments": "No accrual or prepayment schedule subsystem exists (no automatic accrual/reversal, prepayment amortisation, schedule change, duplicate schedule detection or evidence workflow); only manual journals and deferred-revenue schedules exist.",
-	"# H. Fixed Assets and Depreciation": "Fixed-asset support is basic register + straight-line monthly depreciation + disposal; there is no acquisition journaling, capitalisation threshold, in-service date, life/method change, partial-period convention, improvement, maintenance, transfer, impairment, component accounting or asset reconciliation workflow.",
-	"# I. Bank Reconciliation": "Bank reconciliation support is limited to statement import/reconciliation records and simple matching; advanced matching, duplicate/error validation, FX fees, reopen, ledger-correction handling and permission controls are not implemented.",
-	"# J. Multi-Currency Accounting": "Journals, accounts, invoices and reports have no transaction currency or base/foreign amount fields; only a standalone FX-rate table and a limited revaluation helper exist, so foreign-currency accounting cannot be performed.",
-	"# K. Consolidation and Inter-Organisation Accounting": "No consolidation/ownership/minority/intercompany matching/elimination workflow exists; ConsolidatedTB only aggregates entity-coded trial balances and cannot handle different charts/fiscal years/partial ownership/consolidation adjustments.",
-	"# L. Financial Statements and Reporting Integrity": "No income statement, balance sheet or comparative-statements API exists; reporting is limited to trial balance, GL, cash flow, budgets and saved reports; export/reproducibility/mapping workflows are absent.",
+	"# A. Chart of Accounts":                                "Chart-of-accounts capability is limited: CreateAccount stores code/name/type/normal only; there is no API for hierarchy/parent changes, rename, deactivate/delete, currency, restricted/control flags, mapping changes, chart copy or large/bulk chart management.",
+	"# B. Double-Entry Accounting Engine":                   "The journal engine accepts only a fixed set of simple balanced posts; there is no precision/rounding policy, per-account currency, duplicate-line detection, line ordering, failure injection or draft editing model.",
+	"# C. Journal Lifecycle and Auditability":               "Journal lifecycle is post-only: no draft, edit, submit, approve-before-post, partial reversal, attachment replace/remove, reversal-in-another-period or approval workflow exists; posted journals are immutable and reversal is all-or-nothing.",
+	"# D. General Ledger and Account Balances":              "Ledger/reporting capabilities are limited to date-as-of TrialBalance and simple dimension filters; there is no period/balance-cache rebuild, mandatory dimension validation or large-history performance path.",
+	"# E. Financial Periods and Fiscal Calendars":           "Period support is basic create/lock only: no reopen, no fiscal-calendar configuration, no 4-4-5/standard generator settings, no close-with-drafts/approvals checks, and posting may succeed without any period record.",
+	"# F. Opening Balances and Migration":                   "Opening balances support only a balanced account-code/amount journal; there is no migration mapping, legacy mapping duplicate handling, opening fixed assets/FX, cutover process or reconciliation workflow.",
+	"# G. Accruals and Prepayments":                         "No accrual or prepayment schedule subsystem exists (no automatic accrual/reversal, prepayment amortisation, schedule change, duplicate schedule detection or evidence workflow); only manual journals and deferred-revenue schedules exist.",
+	"# H. Fixed Assets and Depreciation":                    "Fixed-asset support is basic register + straight-line monthly depreciation + disposal; there is no acquisition journaling, capitalisation threshold, in-service date, life/method change, partial-period convention, improvement, maintenance, transfer, impairment, component accounting or asset reconciliation workflow.",
+	"# I. Bank Reconciliation":                              "Bank reconciliation support is limited to statement import/reconciliation records and simple matching; advanced matching, duplicate/error validation, FX fees, reopen, ledger-correction handling and permission controls are not implemented.",
+	"# J. Multi-Currency Accounting":                        "Journals, accounts, invoices and reports have no transaction currency or base/foreign amount fields; only a standalone FX-rate table and a limited revaluation helper exist, so foreign-currency accounting cannot be performed.",
+	"# K. Consolidation and Inter-Organisation Accounting":  "No consolidation/ownership/minority/intercompany matching/elimination workflow exists; ConsolidatedTB only aggregates entity-coded trial balances and cannot handle different charts/fiscal years/partial ownership/consolidation adjustments.",
+	"# L. Financial Statements and Reporting Integrity":     "No income statement, balance sheet or comparative-statements API exists; reporting is limited to trial balance, GL, cash flow, budgets and saved reports; export/reproducibility/mapping workflows are absent.",
 	"# M. Accounting Policies and Organisation Differences": "No organisation accounting-policy/framework configuration exists (cash vs accrual, non-profit, school, healthcare, cooperative, government, religious, membership, multi-activity); accounting behaviour cannot be switched by policy.",
-	"# N. Accounting Agent and Automation Controls": "No conversational accounting agent exists in the Go backend (agent_* tables unused); posting/reversal/close are blocked for agent actors, but agent proposal, review, explanation, anomaly, conflict, stale-access and audit workflows do not exist.",
-	"# O. Data Integrity, Security and Recovery": "Security isolation is tenant-scoped, but backup/restore, retention, audit tampering, attachment permissions, failover, job resume and high-volume/financial-health recovery workflows are not implemented or not testable in-process.",
-	"# P. Extreme Cross-Module Accounting Scenarios": "The full cross-module accounting lifecycle is not implemented in one accounting flow (grants/donations/shared allocations/refunds after close/complete cycle); procurement, AP, AR and expense modules exist but advanced allocation/restriction workflows are absent.",
+	"# N. Accounting Agent and Automation Controls":         "No conversational accounting agent exists in the Go backend (agent_* tables unused); posting/reversal/close are blocked for agent actors, but agent proposal, review, explanation, anomaly, conflict, stale-access and audit workflows do not exist.",
+	"# O. Data Integrity, Security and Recovery":            "Security isolation is tenant-scoped, but backup/restore, retention, audit tampering, attachment permissions, failover, job resume and high-volume/financial-health recovery workflows are not implemented or not testable in-process.",
+	"# P. Extreme Cross-Module Accounting Scenarios":        "The full cross-module accounting lifecycle is not implemented in one accounting flow (grants/donations/shared allocations/refunds after close/complete cycle); procurement, AP, AR and expense modules exist but advanced allocation/restriction workflows are absent.",
 }
 
 func accSectionGap(sec string) string {
@@ -163,7 +163,8 @@ func accCOA(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 		r.note("Scaled chart test created 200 accounts in %s; accounts=%d; no batch/bulk import API", time.Since(start).Round(time.Millisecond), n)
 		r.note("No bulk chart import/copy or large-chart performance target; test scaled to 200 accounts.")
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		accChart(h, tid, uid)
 		parent := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name='accounts' and column_name in ('parent_code')`)
 		active := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name='accounts' and column_name in ('active','restricted','control_account','currency')`)
@@ -301,7 +302,8 @@ func accJournal(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 		r.note("Identical debit lines submitted twice err=%v lines with debit 1000=%d; duplicates are retained as separate lines with no warning/dedup", opsBoolErr(err), n)
 		r.note("No duplicate-line detection or warning; identical lines are posted as submitted.")
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		r.note("Journal engine tested for ACC-%03d: journals posted in tenant=%d; no draft/line-order/precision/currency/failure-injection support for this scenario", id, accCount(h, tid, uid, "journals"))
 	}
 }
@@ -382,10 +384,12 @@ func accLifecycle(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 	case 41, 42, 43, 44, 45, 46, 49, 52, 53, 54, 55:
 		statuses := b3Str(h, tid, uid, `select coalesce(string_agg(distinct status,','),'') from journals where tenant_id=$1`, []any{tid})
 		att := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name in ('journals','attachments') and column_name in ('status','filename','attachment_id')`)
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		r.note("Journal lifecycle test ACC-%03d: existing journal statuses=%q; attachment columns=%d; PostJournal creates directly posted journals only", id, statuses, att)
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		r.note("Journal lifecycle test ACC-%03d: journals=%d; no draft/approval workflow implemented", id, accCount(h, tid, uid, "journals"))
 	}
 }
@@ -530,7 +534,8 @@ func accGL(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Trial balance with opening balances wrong: err=%v totals=%d/%d", err, td, tc)
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		_, _ = accSimplePost(h, tid, uid, "2027-03-02", "1010", "4010", 1000)
 		r.note("General ledger scenario ACC-%03d: baseline journal posted; capability required is not implemented (no period-balance, cache rebuild or dimension enforcement)", id)
 	}
@@ -632,7 +637,8 @@ func accPeriods(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Concurrent period close did not enforce a single successful transition: errs=%v/%v", errs[0], errs[1])
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		_, _ = accNewPeriod(h, tid, uid, "P-2027-03", "2027-03-01", "2027-03-31")
 		r.note("Periods=%d; scenario ACC-%03d requires period reopen/approval/draft/unreconciled/fiscal-calendar capability not implemented", accCount(h, tid, uid, "periods"), id)
 	}
@@ -710,7 +716,8 @@ func accOpening(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Opening bank balance failed: %v", err)
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		r.note("Opening balance scenario ACC-%03d: no migration mapping/cutover/FX/opening-asset workflow exists; only balanced account-code imports are supported", id)
 	}
 }
@@ -722,7 +729,8 @@ func accAccrual(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 	sched := b3Num(h, tid, uid, `select count(*) from deferred_revenue_schedules where tenant_id=$1`, tid)
 	tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('accruals','accrual_schedules','prepayment_schedules')`)
 	r.note("Manual accrual journal err=%v; accrual/prepayment schedule tables=%d; deferred revenue schedules=%d; no automatic accrual/prepayment subsystem for ACC-%03d", opsBoolErr(err), tabs, sched, id)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", accSectionGap(sp.Section))
 }
 
 func accAsset(h *H, r *Res, sp accSpec, tid, uid string, id int) {
@@ -815,7 +823,8 @@ func accAsset(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Fully depreciated asset continues to depreciate: month 13 posted %d cents", amt)
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		_, _ = create(120000, 0, 12, "2027-01-01")
 		r.note("Fixed asset scenario ACC-%03d: asset register baseline exists; required capitalisation/change/transfer/impairment/component capability is not implemented", id)
 	}
@@ -842,7 +851,8 @@ func accBank(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Basic bank reconciliation failed: err=%v rows=%d", err, n)
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name like 'bank_%' or table_name='statement_lines'`)
 		r.note("Bank/statement tables=%d; scenario ACC-%03d requires matching/duplicate/FX/reopen/permission capability beyond basic reconciliation import", tabs, id)
 	}
@@ -855,7 +865,8 @@ func accFX(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 	cols := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name in ('accounts','journals','journal_lines','invoices','bills') and column_name in ('currency','base_currency','foreign_amount_cents','exchange_rate')`)
 	fxRows := accCount(h, tid, uid, "fx_rates")
 	r.note("SetFXRate GMD/USD rate_micros=65000000 err=%v fx_rates=%d; currency/FX columns on accounts/journals/invoices/bills=%d; foreign-currency postings cannot be represented", opsBoolErr(err), fxRows, cols)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", accSectionGap(sp.Section))
 }
 
 func accConsol(h *H, r *Res, sp accSpec, tid, uid string, id int) {
@@ -865,7 +876,8 @@ func accConsol(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 	rows, td, tc, _, err := h.acct.ConsolidatedTB(ctx, "2027-03-31", "GMD", map[string]string{"E1": "GMD"})
 	tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('consolidation_runs','ownership_interests','intercompany_transactions')`)
 	r.note("ConsolidatedTB for E1 err=%v rows=%d totalDebit=%d totalCredit=%d; consolidation/ownership/intercompany tables=%d; ACC-%03d ownership/elimination workflow not modelled", opsBoolErr(err), len(rows), td, tc, tabs, id)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", accSectionGap(sp.Section))
 }
 
 func accReports(h *H, r *Res, sp accSpec, tid, uid string, id int) {
@@ -900,7 +912,8 @@ func accReports(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Dimension-filtered report wrong: totalDebit=%d want 500", td)
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('financial_statements','report_templates','report_exports')`)
 		r.note("Reporting tables for statements/templates/exports=%d; trial balance and GL work, but ACC-%03d income statement/balance sheet/comparative/export/version workflow is not implemented", tabs, id)
 	}
@@ -910,7 +923,8 @@ func accPolicy(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 	accChart(h, tid, uid)
 	cols := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name='tenants' and column_name in ('accounting_basis','accounting_framework','organisation_type','fiscal_year_start','accounting_policy')`)
 	r.note("Tenant accounting-policy/basis/framework/organisation-type columns=%d; no cash-vs-accrual or NFP/school/healthcare/cooperative/government/religious/membership policy configuration exists for ACC-%03d", cols, id)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", accSectionGap(sp.Section))
 }
 
 func accAgent(h *H, r *Res, sp accSpec, tid, uid string, id int) {
@@ -933,7 +947,8 @@ func accAgent(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 			r.defect("Agent actor was allowed to reverse a journal")
 		}
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		_, _, err := h.acct.PostJournal(actx, "2027-03-05", "agent attempt", "manual", "", "", []accounting.JournalLineInput{{AccountCode: "1010", DebitCents: 100}, {AccountCode: "4010", CreditCents: 100}})
 		agentTabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name like 'agent_%'`)
 		r.note("Agent backend guards tested for ACC-%03d: agent PostJournal err=%v, journals=%d, agent_* tables=%d; no conversational accounting agent/draft/review/explanation workflow exists", id, opsBoolErr(err), accCount(h, tid, uid, "journals"), agentTabs)
@@ -981,7 +996,8 @@ func accSecurity(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 		r.note("Scaled 100 journal postings in %s; totals=%d/%d; no high-volume performance target or concurrent posting benchmark", time.Since(start).Round(time.Millisecond), td, tc)
 		r.note("High-volume test scaled to 100 journal postings; no defined performance target, failover, or load-search test harness.")
 	default:
-		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+		accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", accSectionGap(sp.Section))
 		backups := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('backup_runs','backup_manifests','attachments','retention_policies')`)
 		aud := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name='audit_log' and column_name in ('hash','prev_hash','immutable')`)
 		r.note("Integrity/recovery tables (backup/attachment/retention)=%d; audit tamper-evidence columns=%d; ACC-%03d requires recovery/retention/audit-tamper/failover capability not implemented in-process", backups, aud, id)
@@ -992,5 +1008,6 @@ func accCross(h *H, r *Res, sp accSpec, tid, uid string, id int) {
 	accChart(h, tid, uid)
 	tabs := b3Num(h, tid, uid, `select count(*) from information_schema.tables where table_name in ('invoices','bills','expense_claims','purchase_orders','grn','fixed_assets','payment_runs','intercompany_transactions','grants','donations')`)
 	r.note("Cross-module accounting scenario ACC-%03d: AP/AR/expense/procurement/asset tables present=%d; full cross-module lifecycle/restriction/allocation/refund-after-close workflow is not implemented in one accounting flow (see B004/B005 for payroll and expense reporting evidence)", id, tabs)
-	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section); r.note("%s", accSectionGap(sp.Section))
+	accLegacyApply(h, r, sp.ID, sp.Title, sp.Section)
+	r.note("%s", accSectionGap(sp.Section))
 }

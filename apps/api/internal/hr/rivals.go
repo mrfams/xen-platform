@@ -509,12 +509,12 @@ var surveyKinds = map[string]bool{
 }
 
 type SurveyInput struct {
-	Title     string `json:"title"`
-	Question  string `json:"question"`
-	Kind      string `json:"kind"`
-	MinGroup  int    `json:"min_group"`
-	ScoreMax  int    `json:"score_max"` // 10 for eNPS-style; 0 = unscored
-	Status    string `json:"status"`
+	Title    string `json:"title"`
+	Question string `json:"question"`
+	Kind     string `json:"kind"`
+	MinGroup int    `json:"min_group"`
+	ScoreMax int    `json:"score_max"` // 10 for eNPS-style; 0 = unscored
+	Status   string `json:"status"`
 }
 
 func (s *Service) CreateSurveyFull(ctx context.Context, in SurveyInput) (string, error) {
@@ -610,20 +610,20 @@ func (s *Service) RespondSurveyFull(ctx context.Context, surveyID, answer string
 }
 
 type SurveyEngagementReport struct {
-	SurveyID     string         `json:"survey_id"`
-	Title        string         `json:"title"`
-	Kind         string         `json:"kind"`
-	Status       string         `json:"status"`
-	Responses    int            `json:"responses"`
-	MinGroup     int            `json:"min_group"`
-	ENPS         *int           `json:"enps"`
-	Promoters    int            `json:"promoters"`
-	Passives     int            `json:"passives"`
-	Detractors   int            `json:"detractors"`
-	Scored       int            `json:"scored"`
+	SurveyID     string           `json:"survey_id"`
+	Title        string           `json:"title"`
+	Kind         string           `json:"kind"`
+	Status       string           `json:"status"`
+	Responses    int              `json:"responses"`
+	MinGroup     int              `json:"min_group"`
+	ENPS         *int             `json:"enps"`
+	Promoters    int              `json:"promoters"`
+	Passives     int              `json:"passives"`
+	Detractors   int              `json:"detractors"`
+	Scored       int              `json:"scored"`
 	Counts       []SurveyCountRow `json:"counts"`
 	ByDepartment []map[string]any `json:"by_department"`
-	HiddenGroups int            `json:"hidden_groups"`
+	HiddenGroups int              `json:"hidden_groups"`
 }
 
 // EngagementReport returns counts, eNPS (when scores exist), and
@@ -660,7 +660,7 @@ func (s *Service) EngagementReport(ctx context.Context, surveyID string) (Survey
 		}
 		out.Promoters, out.Passives, out.Detractors, out.Scored = promoters, passives, detractors, scored
 		if scored > 0 {
-			enps := (promoters-detractors)*10000/scored
+			enps := (promoters - detractors) * 10000 / scored
 			rounded := enps / 100
 			if enps%100 >= 50 || enps%100 <= -50 {
 				if enps >= 0 {
@@ -722,7 +722,7 @@ func (s *Service) EngagementReport(ctx context.Context, surveyID string) (Survey
 				"responses": n, "promoters": p, "passives": pa, "detractors": d,
 			}
 			if p+pa+d > 0 {
-				enps := (p-d)*10000/(p + pa + d)
+				enps := (p - d) * 10000 / (p + pa + d)
 				rounded := enps / 100
 				row["enps"] = rounded
 			}
@@ -845,8 +845,8 @@ var clockMethods = map[string]bool{
 }
 
 type ClockStamp struct {
-	Method    string  `json:"method"`
-	PlaceName string `json:"place_name"`
+	Method    string   `json:"method"`
+	PlaceName string   `json:"place_name"`
 	Lat       *float64 `json:"lat"`
 	Lng       *float64 `json:"lng"`
 }

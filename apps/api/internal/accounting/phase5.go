@@ -12,6 +12,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/outbox"
 )
 
 // ---------- shared helpers ----------
@@ -65,16 +66,16 @@ func ac(m map[string]string, key, fb string) string { return codeOr(m, key, fb) 
 // ---------- Tax codes ----------
 
 type TaxCode struct {
-	ID              string `json:"id,omitempty"`
-	Code            string `json:"code"`
-	Name            string `json:"name"`
-	RateBPS         int64  `json:"rate_bps"`
-	CompoundBPS     int64  `json:"compound_bps"`
-	CompoundOnTax   bool   `json:"compound_on_tax"`
-	ReverseCharge   bool   `json:"reverse_charge"`
-	OutputAccount   string `json:"output_account_code"`
-	InputAccount    string `json:"input_account_code"`
-	Inclusive       bool   `json:"inclusive,omitempty"` // compute-request only; not stored
+	ID            string `json:"id,omitempty"`
+	Code          string `json:"code"`
+	Name          string `json:"name"`
+	RateBPS       int64  `json:"rate_bps"`
+	CompoundBPS   int64  `json:"compound_bps"`
+	CompoundOnTax bool   `json:"compound_on_tax"`
+	ReverseCharge bool   `json:"reverse_charge"`
+	OutputAccount string `json:"output_account_code"`
+	InputAccount  string `json:"input_account_code"`
+	Inclusive     bool   `json:"inclusive,omitempty"` // compute-request only; not stored
 }
 
 func (s *Service) CreateTaxCode(ctx context.Context, in TaxCode) (string, error) {
@@ -146,11 +147,11 @@ type TaxComputeIn struct {
 	Inclusive   bool   `json:"inclusive"`
 }
 type TaxComputeOut struct {
-	NetCents     int64 `json:"net_cents"`
-	TaxCents     int64 `json:"tax_cents"`
+	NetCents      int64 `json:"net_cents"`
+	TaxCents      int64 `json:"tax_cents"`
 	CompoundCents int64 `json:"compound_cents"`
 	TotalTaxCents int64 `json:"total_tax_cents"`
-	GrossCents   int64 `json:"gross_cents"`
+	GrossCents    int64 `json:"gross_cents"`
 }
 
 func (s *Service) ComputeTax(ctx context.Context, in TaxComputeIn) (TaxComputeOut, error) {
@@ -179,10 +180,10 @@ func (s *Service) ComputeTax(ctx context.Context, in TaxComputeIn) (TaxComputeOu
 // VATReturn aggregates invoice/bill line tax per tax code for a date range.
 // Output tax comes from sent invoices; input tax from posted bills.
 type VATRow struct {
-	TaxCodeCode   string `json:"tax_code_code"`
-	OutputCents   int64  `json:"output_tax_cents"`
-	InputCents    int64  `json:"input_tax_cents"`
-	NetCents      int64  `json:"net_cents"` // output - input
+	TaxCodeCode string `json:"tax_code_code"`
+	OutputCents int64  `json:"output_tax_cents"`
+	InputCents  int64  `json:"input_tax_cents"`
+	NetCents    int64  `json:"net_cents"` // output - input
 }
 
 func (s *Service) VATReturn(ctx context.Context, from, to string) ([]VATRow, error) {
@@ -405,12 +406,12 @@ func (s *Service) ApproveBillP5(ctx context.Context, billID string) (map[string]
 // ---------- Purchasing ----------
 
 type POLineInput struct {
-	Description       string `json:"description"`
-	Quantity          string `json:"quantity"` // decimal string
+	Description        string `json:"description"`
+	Quantity           string `json:"quantity"` // decimal string
 	QuantityHundredths int64  `json:"quantity_hundredths"`
-	UnitCents         int64  `json:"unit_cents"`
-	TaxCodeCode       string `json:"tax_code_code"`
-	AccountCode       string `json:"account_code"`
+	UnitCents          int64  `json:"unit_cents"`
+	TaxCodeCode        string `json:"tax_code_code"`
+	AccountCode        string `json:"account_code"`
 }
 type POInput struct {
 	Number     string        `json:"number"`
@@ -466,13 +467,13 @@ func (s *Service) CreatePO(ctx context.Context, in POInput) (string, error) {
 }
 
 type POLineView struct {
-	ID              string `json:"id"`
-	Description     string `json:"description"`
-	QtyH            int64  `json:"quantity_hundredths"`
-	UnitCents       int64  `json:"unit_cents"`
-	ReceivedH       int64  `json:"received_hundredths"`
-	RemainingH      int64  `json:"remaining_hundredths"`
-	AmountCents     int64  `json:"amount_cents"`
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	QtyH        int64  `json:"quantity_hundredths"`
+	UnitCents   int64  `json:"unit_cents"`
+	ReceivedH   int64  `json:"received_hundredths"`
+	RemainingH  int64  `json:"remaining_hundredths"`
+	AmountCents int64  `json:"amount_cents"`
 }
 
 func (s *Service) ListPO(ctx context.Context, poID string) ([]POLineView, error) {
@@ -504,15 +505,15 @@ func (s *Service) ListPO(ctx context.Context, poID string) ([]POLineView, error)
 }
 
 type GRNLineInput struct {
-	POLineID             string `json:"po_line_id"`
-	Quantity             string `json:"quantity"`
-	QuantityHundredths   int64  `json:"quantity_hundredths"`
+	POLineID           string `json:"po_line_id"`
+	Quantity           string `json:"quantity"`
+	QuantityHundredths int64  `json:"quantity_hundredths"`
 }
 type GRNInput struct {
-	Number     string         `json:"number"`
-	POID       string         `json:"purchase_order_id"`
-	ReceiptDate string        `json:"receipt_date"`
-	Lines      []GRNLineInput `json:"lines"`
+	Number      string         `json:"number"`
+	POID        string         `json:"purchase_order_id"`
+	ReceiptDate string         `json:"receipt_date"`
+	Lines       []GRNLineInput `json:"lines"`
 }
 
 func (s *Service) CreateGRN(ctx context.Context, in GRNInput) (string, error) {
@@ -564,16 +565,16 @@ func (s *Service) CreateGRN(ctx context.Context, in GRNInput) (string, error) {
 // ThreeWayMatch compares billed quantities to received quantities per PO line.
 // diffH = billed - received (positive means billed more than received).
 type MatchRow struct {
-	POLineID    string `json:"po_line_id"`
-	Description string `json:"description"`
-	OrderedH    int64  `json:"ordered_hundredths"`
-	ReceivedH   int64  `json:"received_hundredths"`
-	BilledH     int64  `json:"billed_hundredths"`
-	DiffH       int64  `json:"diff_hundredths"`
-	UnitCents   int64  `json:"unit_cents"`
-	DiffCents   int64  `json:"diff_cents"`
-	IsPriceDiff bool   `json:"is_price_diff,omitempty"`
-	PriceDiffCents int64 `json:"price_diff_cents,omitempty"`
+	POLineID       string `json:"po_line_id"`
+	Description    string `json:"description"`
+	OrderedH       int64  `json:"ordered_hundredths"`
+	ReceivedH      int64  `json:"received_hundredths"`
+	BilledH        int64  `json:"billed_hundredths"`
+	DiffH          int64  `json:"diff_hundredths"`
+	UnitCents      int64  `json:"unit_cents"`
+	DiffCents      int64  `json:"diff_cents"`
+	IsPriceDiff    bool   `json:"is_price_diff,omitempty"`
+	PriceDiffCents int64  `json:"price_diff_cents,omitempty"`
 }
 
 func (s *Service) ThreeWayMatch(ctx context.Context, poID string) ([]MatchRow, error) {
@@ -641,7 +642,7 @@ func (s *Service) CreateExpense(ctx context.Context, in ExpenseInput) (string, i
 	var netTotal, taxTotal int64
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		type computed struct {
-			el ExpenseLineInput
+			el  ExpenseLineInput
 			tax int64
 		}
 		comps := []computed{}
@@ -814,7 +815,7 @@ func (s *Service) PayExpense(ctx context.Context, claimID, date, method, bankCod
 		return err
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
-				if _, err := tx.Exec(ctx, `update expense_claims set status='paid', paid_date=$2, payment_method=$3, bank_account_code=$4, journal_id=$5 where id=$1 and tenant_id=$6`, claimID, date, method, bankCode, jid, tid); err != nil {
+		if _, err := tx.Exec(ctx, `update expense_claims set status='paid', paid_date=$2, payment_method=$3, bank_account_code=$4, journal_id=$5 where id=$1 and tenant_id=$6`, claimID, date, method, bankCode, jid, tid); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, tid, "expense.pay", "expense_claim", claimID, nil, map[string]any{"total_cents": total})
@@ -851,10 +852,10 @@ func (s *Service) ListExpenses(ctx context.Context) ([]map[string]any, error) {
 // ---------- Inventory ----------
 
 type ItemInput struct {
-	Code    string `json:"code"`
-	Name    string `json:"name"`
-	Method  string `json:"valuation_method"`
-	Unit    string `json:"unit"`
+	Code   string `json:"code"`
+	Name   string `json:"name"`
+	Method string `json:"valuation_method"`
+	Unit   string `json:"unit"`
 }
 
 func (s *Service) CreateItem(ctx context.Context, in ItemInput) (string, error) {
@@ -977,10 +978,10 @@ func (s *Service) InventoryValuation(ctx context.Context, itemID string) (map[st
 			return httpx.NotFound("inventory item not found")
 		}
 		type mv struct {
-			kind  string
-			qtyH  int64
-			unit  int64
-			date  string
+			kind string
+			qtyH int64
+			unit int64
+			date string
 		}
 		var moves []mv
 		rows, err := tx.Query(ctx, `
@@ -1224,8 +1225,8 @@ func (s *Service) pendingCOGS(ctx context.Context, itemID string) (int64, []stri
 // ---------- Payment runs ----------
 
 type PayRunLineInput struct {
-	BillID       string `json:"bill_id"`
-	AmountCents  int64  `json:"amount_cents"`
+	BillID      string `json:"bill_id"`
+	AmountCents int64  `json:"amount_cents"`
 }
 type PayRunInput struct {
 	Number   string            `json:"number"`
@@ -1316,7 +1317,20 @@ func (s *Service) ExecutePaymentRun(ctx context.Context, runID string) (map[stri
 			}
 			lines = append(lines, l)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		// A bill on hold (a supplier dispute) must not be paid by mistake.
+		var held int
+		if err := tx.QueryRow(ctx, `
+			select count(*) from payment_run_lines l join bills b on b.id=l.bill_id
+			where l.payment_run_id=$1 and l.tenant_id=$2 and b.held_at is not null`, runID, tid).Scan(&held); err != nil {
+			return err
+		}
+		if held > 0 {
+			return httpx.Conflict("a bill in this run is on hold; release the hold or remove the bill first")
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -1367,17 +1381,78 @@ func (s *Service) ListPaymentRuns(ctx context.Context) ([]map[string]any, error)
 	return out, err
 }
 
+// PaymentFileLine is one payment instruction for the bank file.
+type PaymentFileLine struct {
+	BillNumber  string `json:"bill_number"`
+	VendorName  string `json:"vendor_name"`
+	AmountCents int64  `json:"amount_cents"`
+	Reference   string `json:"reference"`
+}
+
+// PaymentRunFile returns the instructions for one payment run, in the order
+// the lines were added. The file is what a person uploads to the bank; Flow
+// does not send money by itself. Amounts are whole cents, never floats.
+func (s *Service) PaymentRunFile(ctx context.Context, runID string) (map[string]any, []PaymentFileLine, error) {
+	tid := httpx.TenantID(ctx)
+	run := map[string]any{}
+	lines := []PaymentFileLine{}
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		var number, runDate, bankCode, status string
+		var total int64
+		if err := tx.QueryRow(ctx, `
+			select number, run_date::text, coalesce(bank_account_code,''), status, total_cents
+			from payment_runs where id=$1 and tenant_id=$2`, runID, tid).Scan(&number, &runDate, &bankCode, &status, &total); err != nil {
+			return httpx.NotFound("payment run not found")
+		}
+		run["id"] = runID
+		run["number"] = number
+		run["run_date"] = runDate
+		run["bank_account_code"] = bankCode
+		run["status"] = status
+		run["total_cents"] = total
+
+		rows, err := tx.Query(ctx, `
+			select b.number, b.vendor_name, l.amount_cents
+			from payment_run_lines l join bills b on b.id=l.bill_id
+			where l.payment_run_id=$1 and l.tenant_id=$2 order by l.id`, runID, tid)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var sum int64
+		for rows.Next() {
+			var l PaymentFileLine
+			if err := rows.Scan(&l.BillNumber, &l.VendorName, &l.AmountCents); err != nil {
+				return err
+			}
+			l.Reference = number + "/" + l.BillNumber
+			lines = append(lines, l)
+			sum += l.AmountCents
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		// The lines must add up to the stored total, or the file would move a
+		// different amount than the run says.
+		if sum != total {
+			return httpx.Conflict("payment run lines do not add up to its total")
+		}
+		return nil
+	})
+	return run, lines, err
+}
+
 // ---------- Recurring invoices, credit limits, dunning ----------
 
 type RecurringInvInput struct {
-	Code         string          `json:"code"`
-	CustomerName string          `json:"customer_name"`
-	PartyID      string          `json:"party_id"`
-	Frequency    string          `json:"frequency"`
-	NextDate     string          `json:"next_date"`
-	TermsDays    *int            `json:"terms_days"`
-	Memo         string          `json:"memo"`
-	Lines        []DocLineInput  `json:"lines"`
+	Code         string         `json:"code"`
+	CustomerName string         `json:"customer_name"`
+	PartyID      string         `json:"party_id"`
+	Frequency    string         `json:"frequency"`
+	NextDate     string         `json:"next_date"`
+	TermsDays    *int           `json:"terms_days"`
+	Memo         string         `json:"memo"`
+	Lines        []DocLineInput `json:"lines"`
 }
 
 func (s *Service) CreateRecurringInvoice(ctx context.Context, in RecurringInvInput) (string, error) {
@@ -1422,8 +1497,8 @@ func (s *Service) RunDueRecurringInvoices(ctx context.Context, asOf string) (int
 	}
 	type due struct {
 		id, code, customer, partyID, freq, next, memo string
-		terms                                       int
-		raw                                         []byte
+		terms                                         int
+		raw                                           []byte
 	}
 	var dues []due
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
@@ -1510,7 +1585,7 @@ func (s *Service) checkCreditLimit(ctx context.Context, partyID string, lines []
 	err = s.tenant(ctx, func(tx pgx.Tx) error {
 		qerr := tx.QueryRow(ctx, `
 			select coalesce(sum((select coalesce(sum(il.quantity*il.unit_cents)::bigint + sum(il.tax_cents),0) from invoice_lines il where il.invoice_id=i.id)
-				- (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i.id and p.kind='invoice_payment')),0)
+				- (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i.id and p.kind in ('invoice_payment','write_off'))),0)
 			from invoices i where i.tenant_id=$1 and i.party_id=$2 and i.status in ('sent','partial','overdue')`, tid, partyID).Scan(&outstanding)
 		return qerr
 	})
@@ -1539,10 +1614,10 @@ func (s *Service) SendInvoiceWithLimit(ctx context.Context, number, customer, pa
 }
 
 type DunningInput struct {
-	Code         string `json:"code"`
-	Level        int    `json:"level"`
-	MinDays      int    `json:"min_days_overdue"`
-	Message      string `json:"message"`
+	Code    string `json:"code"`
+	Level   int    `json:"level"`
+	MinDays int    `json:"min_days_overdue"`
+	Message string `json:"message"`
 }
 
 func (s *Service) CreateDunningLevel(ctx context.Context, in DunningInput) (string, error) {
@@ -1562,6 +1637,145 @@ func (s *Service) CreateDunningLevel(ctx context.Context, in DunningInput) (stri
 		return audit.Write(ctx, tx, tid, "dunning.create", "dunning_level", id, nil, map[string]any{"code": in.Code})
 	})
 	return id, err
+}
+
+// DunningRunResult says what a dunning run would do, or did.
+type DunningRunResult struct {
+	AsOf    string           `json:"as_of"`
+	DryRun  bool             `json:"dry_run"`
+	Queued  int              `json:"queued"`
+	Skipped int              `json:"skipped"`
+	Rows    []map[string]any `json:"rows"`
+}
+
+// RunDunning queues one reminder email per overdue invoice, at the highest
+// dunning level whose waiting time has passed. It never sends twice for the
+// same invoice, level and day: the outbox key includes all three. A dry run
+// reports what it would do and writes nothing.
+func (s *Service) RunDunning(ctx context.Context, asOf string, dryRun bool) (DunningRunResult, error) {
+	out := DunningRunResult{AsOf: asOf, DryRun: dryRun, Rows: []map[string]any{}}
+	if httpx.ActorType(ctx) == "agent" {
+		return out, httpx.Forbidden("the agent cannot send dunning emails. A person must do it.")
+	}
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return out, err
+	}
+	if asOf == "" {
+		asOf = todayStr()
+	} else if _, err := time.Parse("2006-01-02", asOf); err != nil {
+		return out, httpx.BadRequest("as_of must be a date like 2026-01-31")
+	}
+	out.AsOf = asOf
+	tid := httpx.TenantID(ctx)
+
+	type level struct {
+		Level   int
+		MinDays int
+		Message string
+	}
+	var levels []level
+	err := s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `select level, min_days_overdue, coalesce(message,'') from dunning_levels where tenant_id=$1 order by min_days_overdue`, tid)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var l level
+			if err := rows.Scan(&l.Level, &l.MinDays, &l.Message); err != nil {
+				return err
+			}
+			levels = append(levels, l)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return out, err
+	}
+
+	err = s.tenant(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			select i.id, i.number, i.customer_name,
+			  coalesce(nullif(i.customer_email,''), p.email, ''), i.due_date::text,
+			  coalesce((select sum(il.quantity*il.unit_cents)::bigint + sum(il.tax_cents) from invoice_lines il where il.invoice_id=i.id and il.tenant_id=$1),0)
+			  - coalesce((select sum(amount_cents) from payments p2 where p2.invoice_id=i.id and p2.kind in ('invoice_payment','write_off') and p2.tenant_id=$1),0)
+			  - coalesce((select sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=i.id and cn.status='issued'),0)
+			from invoices i left join parties p on p.id=i.party_id
+			where i.tenant_id=$1 and i.status in ('sent','partial','overdue') and i.due_date < $2::date
+			  and i.held_at is null
+			order by i.due_date`, tid, asOf)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id, number, customer, email, due string
+			var remaining int64
+			if err := rows.Scan(&id, &number, &customer, &email, &due, &remaining); err != nil {
+				return err
+			}
+			if remaining <= 0 {
+				continue
+			}
+			days := daysBetween(due, asOf)
+			lvl := 0
+			msg := ""
+			for _, l := range levels {
+				if days >= l.MinDays {
+					lvl, msg = l.Level, l.Message
+				}
+			}
+			row := map[string]any{
+				"invoice_id": id, "number": number, "customer_name": customer,
+				"email": email, "due_date": due, "remaining_cents": remaining,
+				"days_overdue": days, "dunning_level": lvl,
+			}
+			if lvl == 0 {
+				row["status"] = "skipped"
+				row["reason"] = "no dunning level applies yet"
+				out.Skipped++
+				out.Rows = append(out.Rows, row)
+				continue
+			}
+			if email == "" {
+				row["status"] = "skipped"
+				row["reason"] = "no email address on the customer"
+				out.Skipped++
+				out.Rows = append(out.Rows, row)
+				continue
+			}
+			if dryRun {
+				row["status"] = "would_send"
+				out.Queued++
+				out.Rows = append(out.Rows, row)
+				continue
+			}
+			body := msg
+			if strings.TrimSpace(body) == "" {
+				body = "Our records show this invoice is still open. Please pay it, or tell us about a problem."
+			}
+			body = fmt.Sprintf("%s\n\nInvoice: %s\nDue date: %s\nStill open: %.2f\n\nIf you have already paid, ignore this message.",
+				body, number, due, float64(remaining)/100)
+			if err := outbox.Enqueue(ctx, tx, tid, "email", map[string]any{
+				"to": email, "subject": "Reminder: invoice " + number + " is overdue", "body": body,
+			}, fmt.Sprintf("dunning:%s:%d:%s", id, lvl, asOf)); err != nil {
+				return err
+			}
+			row["status"] = "queued"
+			out.Queued++
+			out.Rows = append(out.Rows, row)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if dryRun || out.Queued == 0 {
+			return nil
+		}
+		return audit.Write(ctx, tx, tid, "dunning.run", "invoice", "", nil, map[string]any{
+			"as_of": asOf, "queued": out.Queued, "skipped": out.Skipped,
+		})
+	})
+	return out, err
 }
 
 // DunningReport lists overdue receivables with their dunning level.
@@ -1594,9 +1808,10 @@ func (s *Service) DunningReport(ctx context.Context, asOf string) ([]map[string]
 		rows, err := tx.Query(ctx, `
 			select i.id, i.number, i.customer_name, i.due_date::text,
 			  coalesce((select sum(il.quantity*il.unit_cents)::bigint + sum(il.tax_cents) from invoice_lines il where il.invoice_id=i.id and il.tenant_id=$1),0)
-			  - coalesce((select sum(amount_cents) from payments p where p.invoice_id=i.id and p.kind='invoice_payment' and p.tenant_id=$1),0)
+			  - coalesce((select sum(amount_cents) from payments p where p.invoice_id=i.id and p.kind in ('invoice_payment','write_off') and p.tenant_id=$1),0)
 			  - coalesce((select sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=i.id and cn.status='issued'),0)
 			from invoices i where i.tenant_id=$1 and i.status in ('sent','partial','overdue') and i.due_date < $2::date
+			  and i.held_at is null
 			order by i.due_date`, tid, asOf)
 		if err != nil {
 			return err
@@ -1640,12 +1855,12 @@ func daysBetween(from, to string) int {
 // ---------- Bank deep ----------
 
 type BankAccountInput struct {
-	Code           string `json:"code"`
-	Name           string `json:"name"`
-	EntityCode     string `json:"entity_code"`
-	Currency       string `json:"currency"`
-	AccountCode    string `json:"account_code"`
-	OpeningCents   int64  `json:"opening_cents"`
+	Code         string `json:"code"`
+	Name         string `json:"name"`
+	EntityCode   string `json:"entity_code"`
+	Currency     string `json:"currency"`
+	AccountCode  string `json:"account_code"`
+	OpeningCents int64  `json:"opening_cents"`
 }
 
 func (s *Service) CreateBankAccount(ctx context.Context, in BankAccountInput) (string, error) {
@@ -1856,15 +2071,15 @@ func (s *Service) UnmatchedQueue(ctx context.Context) ([]map[string]any, error) 
 // ---------- FX revaluation ----------
 
 type FXRevalInput struct {
-	EventDate           string `json:"event_date"`
-	BaseCurrency        string `json:"base_currency"`
-	FunctionalCurrency  string `json:"functional_currency"`
-	AccountCode         string `json:"account_code"`
-	ForeignAmountCents  int64  `json:"foreign_amount_cents"`
-	OldRateMicros       int64  `json:"old_rate_micros"`
-	NewRateMicros       int64  `json:"new_rate_micros"`
-	FXGainAccount       string `json:"fx_gain_account_code"`
-	FXLossAccount       string `json:"fx_loss_account_code"`
+	EventDate          string `json:"event_date"`
+	BaseCurrency       string `json:"base_currency"`
+	FunctionalCurrency string `json:"functional_currency"`
+	AccountCode        string `json:"account_code"`
+	ForeignAmountCents int64  `json:"foreign_amount_cents"`
+	OldRateMicros      int64  `json:"old_rate_micros"`
+	NewRateMicros      int64  `json:"new_rate_micros"`
+	FXGainAccount      string `json:"fx_gain_account_code"`
+	FXLossAccount      string `json:"fx_loss_account_code"`
 }
 
 func convMicros(amount, rate int64) int64 {
@@ -2012,12 +2227,12 @@ func (s *Service) DisposeAsset(ctx context.Context, assetID, date string, procee
 }
 
 type ComponentInput struct {
-	AssetID     string `json:"asset_id"`
-	Name        string `json:"name"`
-	CostCents   int64  `json:"cost_cents"`
-	SalvageCents int64 `json:"salvage_cents"`
-	LifeMonths  int    `json:"useful_life_months"`
-	Acquired    string `json:"acquired_date"`
+	AssetID      string `json:"asset_id"`
+	Name         string `json:"name"`
+	CostCents    int64  `json:"cost_cents"`
+	SalvageCents int64  `json:"salvage_cents"`
+	LifeMonths   int    `json:"useful_life_months"`
+	Acquired     string `json:"acquired_date"`
 }
 
 func (s *Service) CreateComponent(ctx context.Context, in ComponentInput) (string, error) {
@@ -2603,7 +2818,7 @@ func (s *Service) CashflowForecast(ctx context.Context, from, to string) ([]map[
 		q, err := tx.Query(ctx, `
 			select to_char(i.due_date,'YYYY-MM'),
 			  coalesce(sum((select coalesce(sum(il.quantity*il.unit_cents)::bigint + sum(il.tax_cents),0) from invoice_lines il where il.invoice_id=i.id)
-			    - (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i.id and p.kind='invoice_payment')),0)
+			    - (select coalesce(sum(amount_cents),0) from payments p where p.invoice_id=i.id and p.kind in ('invoice_payment','write_off'))),0)
 			from invoices i where i.tenant_id=$1 and i.status in ('sent','partial','overdue')
 			  and i.due_date >= $2::date and i.due_date <= $3::date
 			group by 1`, tid, from, to)
@@ -2753,9 +2968,8 @@ func (s *Service) AccrueICInterest(ctx context.Context, loanID, toDate string) (
 	if days <= 0 || rateBPS <= 0 {
 		return map[string]any{"interest_cents": int64(0), "days": days}, nil
 	}
-	interest := (principal*rateBPS*int64(days) + 5000*365) / (10000 * 365)
-	// Half-up correction: numerator rounding as (p*r*d)/(10000*365) rounded.
-	interest = (principal*rateBPS*int64(days) + (10000*365)/2) / (10000 * 365)
+	// Round half up: (principal * rate * days) / (10000 * 365).
+	interest := (principal*rateBPS*int64(days) + (10000*365)/2) / (10000 * 365)
 	m := s.mapping(ctx)
 	intAcct := ac(m, "interest_income", "4020")
 	icAcct := ac(m, "intercompany", "1150")

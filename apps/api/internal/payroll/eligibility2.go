@@ -156,7 +156,7 @@ func (s *Service) AttributesForPeriod(ctx context.Context, employeeID, onDate st
 type StructureTargetInput struct {
 	StructureCode string `json:"structure_code"`
 	StructureID   string `json:"structure_id,omitempty"` // legacy alias; treated as code
-	TargetType    string `json:"target_type"` // department|position|grade|location|category|employee|employment
+	TargetType    string `json:"target_type"`            // department|position|grade|location|category|employee|employment
 	TargetID      string `json:"target_id,omitempty"`
 	TargetCode    string `json:"target_code,omitempty"`
 }
@@ -211,11 +211,11 @@ type LeaveTypeInput struct {
 }
 
 type LeaveMathResult struct {
-	AccruedDays    float64 `json:"accrued_days"`
-	CarriedDays    float64 `json:"carried_days"`
-	EncashDays     float64 `json:"encash_days"`
-	EncashCents    int64   `json:"encash_cents"`
-	BalanceDays    float64 `json:"balance_days"`
+	AccruedDays float64 `json:"accrued_days"`
+	CarriedDays float64 `json:"carried_days"`
+	EncashDays  float64 `json:"encash_days"`
+	EncashCents int64   `json:"encash_cents"`
+	BalanceDays float64 `json:"balance_days"`
 }
 
 // leaveMath is pure: accrual per month, carry-over capped, excess
@@ -238,7 +238,7 @@ func leaveMath(monthsWorked, accruedPerMonth, balanceBefore, takenDays, carryCap
 	var encashCents int64
 	if encashable && excess > 0 {
 		encashDays = excess
-		encashCents = int64(excess * float64(dailyRateCents) + 0.5)
+		encashCents = int64(excess*float64(dailyRateCents) + 0.5)
 	}
 	return LeaveMathResult{
 		AccruedDays: accrued, CarriedDays: carried,

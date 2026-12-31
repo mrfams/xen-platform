@@ -125,7 +125,9 @@ func b8Run(h *H, sp B8Spec) Res {
 		}
 	case 141:
 		a, err := h.acct.CreateAsset(ctx, accounting.AssetInput{Name: "Close Asset", AssetAccount: "1510", AccumAccount: "1590", ExpenseAccount: "5020", CostCents: 120000, AcquiredDate: "2027-01-01", UsefulLifeMonths: 12})
-		var amt int64; jid := ""; var perr error
+		var amt int64
+		jid := ""
+		var perr error
 		if err == nil {
 			amt, jid, perr = h.acct.PostDepreciation(ctx, a.ID, "2027-03")
 		}
@@ -173,7 +175,8 @@ func b8Run(h *H, sp B8Spec) Res {
 	default:
 		_, _ = accSimplePost(h, tid, uid, "2027-03-05", "1010", "4010", 1000)
 		r.note("Close scenario %s (%s): baseline journal posted and period/close tables present; required governance/close workflow is not implemented", sp.ID, sp.Section)
-		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section); r.note("%s", b8Gap(sp.Section))
+		accLegacyApply(h, &r, sp.ID, sp.Title, sp.Section)
+		r.note("%s", b8Gap(sp.Section))
 	}
 	return r
 }

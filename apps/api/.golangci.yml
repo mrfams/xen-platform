@@ -1,0 +1,22 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: none
+  enable:
+    - govet
+    - ineffassign
+    - unconvert
+    - misspell
+  settings:
+    misspell:
+      # Test data uses short fixture words on purpose (for example
+      # "Safety induction completi Dept").
+      ignore-rules:
+        - completi
+        - addres
+        - advertis
+  exclusions:
+    paths:
+      - cmd/launchaudit
+      - cmd/scenarios

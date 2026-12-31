@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,10 +22,16 @@ import (
 	"flow/api/internal/db"
 	"flow/api/internal/hr"
 	"flow/api/internal/httpapi"
+	"flow/api/internal/httpx"
 	"flow/api/internal/meta"
 	"flow/api/internal/migrations"
 	"flow/api/internal/payroll"
+	"flow/api/internal/push"
+	"flow/api/internal/ratelimit"
+	"flow/api/internal/retention"
 	"flow/api/internal/rules"
+	"flow/api/internal/sessioncache"
+	"flow/api/internal/telemetry"
 )
 
 func main() {
@@ -54,17 +62,26 @@ func main() {
 	}
 
 	svc := &app.Service{Store: store, Cfg: cfg}
+	if cfg.UpstashURL != "" && cfg.UpstashToken != "" {
+		svc.Sessions = sessioncache.New(cfg.UpstashURL, cfg.UpstashToken)
+	}
 	metaSvc := &meta.Service{Store: store}
 	rulesSvc := &rules.Service{Store: store}
+	pushSvc := &push.Service{Store: store}
 	srv := &httpapi.Server{
 		Store: store, App: svc,
-		HR:      &hr.Service{Store: store, Meta: metaSvc},
+		HR:      &hr.Service{Store: store, Meta: metaSvc, Push: pushSvc},
 		Payroll: &payroll.Service{Store: store, Rules: rulesSvc},
 		Acct:    &accounting.Service{Store: store, Rules: rulesSvc},
-		Rules:   rulesSvc, Meta: metaSvc,
+		Rules:   rulesSvc, Meta: metaSvc, Push: pushSvc,
 		Resend: cfg.ResendAPIKey, From: cfg.EmailFrom,
 	}
 
+	metrics := telemetry.NewMetrics()
+	tracer := telemetry.NewTracer(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "flow-api", cfg.SentryRelease, cfg.Env)
+	store.OnTx = func(ctx context.Context, tenantID string, d time.Duration, err error) {
+		tracer.RecordDB(ctx, tenantID, "tx", d, err)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		status := "ok"
@@ -75,48 +92,91 @@ func main() {
 		}
 		writeJSON(w, code, map[string]string{"status": status, "time": time.Now().UTC().Format(time.RFC3339)})
 	})
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		stats := store.Pool.Stat()
+		fmt.Fprintf(w, "flow_db_pool_total_conns %d\n", stats.TotalConns())
+		fmt.Fprintf(w, "flow_db_pool_idle_conns %d\n", stats.IdleConns())
+		fmt.Fprintf(w, "flow_db_pool_acquired_conns %d\n", stats.AcquiredConns())
+		fmt.Fprintf(w, "flow_up 1\n")
+		metrics.WritePrometheus(w)
+	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if err := store.Ping(r.Context()); err != nil {
-			writeJSON(w, 503, map[string]string{"status": "not ready"})
+			writeJSON(w, 503, map[string]string{"status": "not ready", "reason": "database unreachable"})
 			return
 		}
-		writeJSON(w, 200, map[string]string{"status": "ready"})
+		// Verify migrations have been applied (schema_migrations non-empty).
+		var n int
+		if err := store.Pool.QueryRow(r.Context(), "select count(*) from schema_migrations").Scan(&n); err != nil || n == 0 {
+			writeJSON(w, 503, map[string]string{"status": "not ready", "reason": "migrations not applied"})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"status": "ready", "migrations": n})
 	})
-	// Internal worker endpoints (Trigger.dev calls these; signature check is a
-	// shared-secret header until Trigger keys are configured in production).
-	mux.HandleFunc("POST /internal/outbox/process", func(w http.ResponseWriter, r *http.Request) {
+	// Internal worker endpoints (Trigger.dev calls these). Protected by a
+	// shared-secret header. Fails closed when the secret is not configured.
+	mux.HandleFunc("POST /internal/outbox/process", requireInternalSecret(cfg.InternalSecret, func(w http.ResponseWriter, r *http.Request) {
 		n, err := srv.ProcessOutbox(r.Context())
 		if err != nil {
 			writeJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
+		if n > 0 {
+			metrics.Inc("outbox.processed")
+		}
 		writeJSON(w, 200, map[string]any{"processed": n})
-	})
-	routes := svc.Middleware(rateLimit(srv.Routes()))
-	mux.Handle("/v1/", routes)
-	mux.Handle("/openapi.json", routes)
-
+	}))
+	mux.HandleFunc("POST /internal/outbox/replay", requireInternalSecret(cfg.InternalSecret, func(w http.ResponseWriter, r *http.Request) {
+		n, err := srv.ReplayDeadOutbox(r.Context())
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"replayed": n})
+	}))
+	// Retention cleanup. The daily ticker below calls the same code; this
+	// endpoint lets a scheduler (Trigger.dev) run it instead.
+	mux.HandleFunc("POST /internal/retention/run", requireInternalSecret(cfg.InternalSecret, func(w http.ResponseWriter, r *http.Request) {
+		res, err := retention.Run(r.Context(), store)
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, res)
+	}))
 	// Background outbox worker (in-process until Trigger.dev is configured).
 	go func() {
 		t := time.NewTicker(15 * time.Second)
 		defer t.Stop()
+		cleanup := time.NewTicker(24 * time.Hour)
+		defer cleanup.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
+			case <-cleanup.C:
+				res, rerr := retention.Run(ctx, store)
+				if rerr != nil {
+					logger.Warn("retention", "error", rerr)
+				} else {
+					logger.Info("retention done", "sessions", res.Sessions, "auth_tokens", res.AuthToken, "outbox", res.Outbox)
+				}
 			case <-t.C:
 				n, err := srv.ProcessOutbox(ctx)
 				if err != nil {
+					metrics.Inc("outbox.errors")
 					logger.Warn("outbox", "error", err)
 				} else if n > 0 {
+					metrics.Inc("outbox.processed")
 					logger.Info("outbox processed", "count", n)
 				}
 				// Once a day, queue overdue-bill alerts (idempotent).
 				if time.Now().UTC().Minute() == 0 && time.Now().UTC().Second() < 20 {
 					if _, werr := srv.Acct.ProcessWebhooks(ctx); werr != nil {
-					slog.Warn("webhook processing", "err", werr)
-				}
-				if m, aerr := srv.Acct.AlertOverdueBills(ctx); aerr != nil {
+						slog.Warn("webhook processing", "err", werr)
+					}
+					if m, aerr := srv.Acct.AlertOverdueBills(ctx); aerr != nil {
 						logger.Warn("bill alerts", "error", aerr)
 					} else if m > 0 {
 						logger.Info("bill alerts queued", "count", m)
@@ -126,7 +186,23 @@ func main() {
 		}
 	}()
 
-	handler := chain(logger, cors(cfg.AppURL), mux)
+	var limiter *ratelimit.Limiter
+	if cfg.UpstashURL != "" && cfg.UpstashToken != "" {
+		limiter = ratelimit.New(cfg.UpstashURL, cfg.UpstashToken)
+	}
+	sentry := telemetry.NewSentry(cfg.SentryDSN, cfg.Env, cfg.SentryRelease)
+	if sentry == nil && cfg.Env == "production" {
+		logger.Warn("SENTRY_DSN is not set; errors are not reported")
+	}
+	routes := svc.Middleware(rateLimit(limiter, cfg.Env == "production", srv.Routes()))
+	mux.Handle("/v1/", routes)
+	mux.Handle("/openapi.json", routes)
+
+	allowedOrigins := cfg.AllowedOrigins
+	if allowedOrigins == "" {
+		allowedOrigins = cfg.AppURL
+	}
+	handler := securityHeaders(chain(logger, sentry, tracer, metrics, cors(allowedOrigins, cfg.Env == "production"), bodyLimit(25<<20, mux)))
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
@@ -153,34 +229,157 @@ func main() {
 	}
 }
 
+const internalSecretHeader = "X-Flow-Internal-Secret"
+
+// requireInternalSecret guards internal worker endpoints. The request must
+// carry X-Flow-Internal-Secret equal to the configured secret. An empty
+// configured secret always denies access (fail closed).
+func requireInternalSecret(secret string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if secret == "" {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"error": map[string]string{"code": "internal_endpoint_disabled", "message": "internal endpoint is not configured"},
+			})
+			return
+		}
+		got := r.Header.Get(internalSecretHeader)
+		if got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{
+				"error": map[string]string{"code": "unauthorized", "message": "invalid internal secret"},
+			})
+			return
+		}
+		next(w, r)
+	}
+}
+
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// chain adds request logging outside the router.
-func chain(logger *slog.Logger, mw func(http.Handler) http.Handler, next http.Handler) http.Handler {
-	return mw(requestLogger(logger, next))
+// chain adds tracing, RED metrics, CORS, request ID, request logging, panic
+// recovery, and Sentry reporting outside the router.
+func chain(logger *slog.Logger, sentry *telemetry.Sentry, tracer *telemetry.Tracer, metrics *telemetry.Metrics, mw func(http.Handler) http.Handler, next http.Handler) http.Handler {
+	inner := tracer.Middleware(metrics.Middleware(mw(requestIDMiddleware(requestLogger(logger, sentry, next)))))
+	return recoverer(logger, sentry, inner)
 }
 
-func requestLogger(logger *slog.Logger, next http.Handler) http.Handler {
+// recoverer turns a panic into a 500 and reports it. The client never sees
+// the stack or panic value.
+func recoverer(logger *slog.Logger, sentry *telemetry.Sentry, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
+		defer func() {
+			if v := recover(); v != nil {
+				logger.Error("panic", "request_id", httpx.RequestID(r.Context()), "trace_id", telemetry.TraceFrom(r.Context()).TraceID, "panic", telemetry.Redact(fmt.Sprint(v)))
+				sentry.Capture(r.Context(), fmt.Errorf("panic: %v", v), map[string]string{"request_id": httpx.RequestID(r.Context()), "path": r.URL.Path})
+				writeJSON(w, http.StatusInternalServerError, map[string]any{
+					"error": map[string]string{"code": "internal", "message": "internal error"},
+				})
+			}
+		}()
 		next.ServeHTTP(w, r)
-		logger.Info("request", "method", r.Method, "path", r.URL.Path, "duration_ms", time.Since(start).Milliseconds())
 	})
 }
 
-func cors(allowed string) func(http.Handler) http.Handler {
+// requestIDMiddleware propagates a request ID on every request and response.
+func requestIDMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rid := r.Header.Get("X-Request-Id")
+		if rid == "" {
+			rid = httpx.NewRequestID()
+		}
+		w.Header().Set("X-Request-Id", rid)
+		ctx := httpx.WithRequestID(r.Context(), rid)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func requestLogger(logger *slog.Logger, sentry *telemetry.Sentry, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: 200}
+		ctx, ident := httpx.WithLogIdentity(r.Context())
+		next.ServeHTTP(rec, r.WithContext(ctx))
+		rid := httpx.RequestID(ctx)
+		traceID := telemetry.TraceFrom(ctx).TraceID
+		// Log only the path (never the query string) so tokens and PII in
+		// query parameters do not reach the log store. Tenant, actor id and
+		// actor type are filled by the auth middleware when a request has them.
+		logger.Info("request",
+			"request_id", rid,
+			"trace_id", traceID,
+			"tenant_id", ident.TenantID,
+			"actor_id", ident.UserID,
+			"actor_type", ident.ActorType,
+			"method", r.Method,
+			"path", telemetry.Redact(r.URL.Path),
+			"status", rec.status,
+			"duration_ms", time.Since(start).Milliseconds(),
+		)
+		if rec.status >= 500 {
+			slog.Error("server error", "request_id", rid, "path", r.URL.Path, "status", rec.status)
+			sentry.Capture(r.Context(), fmt.Errorf("server error %d on %s %s", rec.status, r.Method, r.URL.Path), map[string]string{"request_id": rid})
+		}
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusRecorder) WriteHeader(code int) {
+	s.status = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func cors(allowed string, production bool) func(http.Handler) http.Handler {
+	// allowed may be a comma-separated list of origins. In development "*"
+	// and localhost stay convenient. In production only explicit origins are
+	// accepted: no wildcard, no localhost fallback.
+	origins := map[string]bool{}
+	allowLocal := false
+	for _, o := range strings.Split(allowed, ",") {
+		o = strings.TrimSpace(o)
+		if o == "" {
+			continue
+		}
+		if o == "*" {
+			if production {
+				continue
+			}
+			origins["*"] = true
+			allowLocal = true
+			continue
+		}
+		if production && strings.Contains(strings.ToLower(o), "localhost") {
+			continue
+		}
+		origins[o] = true
+		if strings.Contains(o, "localhost") {
+			allowLocal = true
+		}
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
-			if origin != "" && (allowed == "*" || origin == allowed || strings.HasPrefix(origin, "http://localhost")) {
+			ok := false
+			if origin != "" {
+				if origins["*"] {
+					ok = true
+				} else if origins[origin] {
+					ok = true
+				} else if allowLocal && strings.HasPrefix(origin, "http://localhost") {
+					ok = true
+				}
+			}
+			if ok {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id, X-CSRF-Token")
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			}
 			if r.Method == http.MethodOptions {
@@ -192,17 +391,89 @@ func cors(allowed string) func(http.Handler) http.Handler {
 	}
 }
 
-// rateLimit is a per-IP token bucket in front of auth endpoints.
+// bodyLimit caps request body size to avoid unbounded memory use.
+func bodyLimit(maxBytes int64, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// rateLimit picks the shared Redis limiter when configured. Production must
+// use Redis (config.Load enforces it); the in-process limiter is for local
+// development only.
+func rateLimit(limiter *ratelimit.Limiter, production bool, next http.Handler) http.Handler {
+	if limiter != nil {
+		return redisRateLimit(limiter, next)
+	}
+	if production {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"error": map[string]string{"code": "rate_limit_unavailable", "message": "rate limiter is not configured"},
+			})
+		})
+	}
+	return memoryRateLimit(next)
+}
+
+// Per-minute limits for the shared limiter. They are variables so a test can
+// lower them and prove that one noisy tenant cannot use up another's budget.
+var (
+	rateLimitAuthPerMinute   = 120    // 2 per second sustained per IP and path
+	rateLimitAPIPerMinute    = 60000  // per IP and path
+	rateLimitTenantPerMinute = 300000 // whole company across all endpoints
+)
+
+// redisRateLimit applies fixed one-minute windows in Redis. Limits are
+// shared by every API replica and survive deploys. If Redis is unreachable
+// the request is allowed and a warning is logged so an outage of the limiter
+// does not take the API down.
+func redisRateLimit(limiter *ratelimit.Limiter, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		window := time.Now().Unix() / 60
+		isAuth := strings.HasPrefix(r.URL.Path, "/v1/auth/")
+		scope, limit := "api", rateLimitAPIPerMinute
+		if isAuth {
+			scope, limit = "auth", rateLimitAuthPerMinute
+		}
+		allowed := true
+		key := fmt.Sprintf("rl:%s:%s:%s:%d", scope, r.URL.Path, clientIP(r), window)
+		if ok, err := limiter.Allow(r.Context(), key, limit, 60); err != nil {
+			slog.Warn("rate limiter unavailable; allowing request", "error", err)
+		} else {
+			allowed = ok
+		}
+		if allowed {
+			if tid := httpx.TenantID(r.Context()); tid != "" {
+				if ok, err := limiter.Allow(r.Context(), fmt.Sprintf("rl:tenant:%s:%d", tid, window), rateLimitTenantPerMinute, 60); err == nil && !ok {
+					allowed = false
+				}
+			}
+		}
+		if !allowed {
+			w.Header().Set("Retry-After", "1")
+			writeJSON(w, http.StatusTooManyRequests, map[string]any{
+				"error": map[string]string{"code": "rate_limited", "message": "too many requests"},
+			})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// memoryRateLimit is a per-IP token bucket for local development only.
 // Auth paths get a tight limit (brute-force guard); other /v1 paths get
-// a generous one. The bucket refills continuously. Production should
-// also enforce limits at the edge (Vercel / proxy).
-func rateLimit(next http.Handler) http.Handler {
+// a generous one. Production uses redisRateLimit instead.
+func memoryRateLimit(next http.Handler) http.Handler {
 	var mu sync.Mutex
 	type bucket struct {
 		tokens float64
 		last   time.Time
 	}
 	buckets := map[string]*bucket{}
+	tenantBuckets := map[string]*bucket{}
 	var evictions atomic.Int64
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		isAuth := strings.HasPrefix(r.URL.Path, "/v1/auth/")
@@ -231,11 +502,39 @@ func rateLimit(next http.Handler) http.Handler {
 		if allowed {
 			b.tokens--
 		}
+		// Per-tenant noisy-neighbour guard: a generous bucket on top of the
+		// per-IP one, keyed by the verified tenant so one tenant cannot
+		// starve others. Public/unauthenticated requests skip this.
+		if allowed {
+			if tid := httpx.TenantID(r.Context()); tid != "" {
+				tb, ok := tenantBuckets[tid]
+				if !ok {
+					tb = &bucket{tokens: 5000, last: now}
+					tenantBuckets[tid] = tb
+				}
+				elapsed := now.Sub(tb.last).Seconds()
+				tb.tokens += elapsed * 500
+				if tb.tokens > 5000 {
+					tb.tokens = 5000
+				}
+				tb.last = now
+				if tb.tokens < 1 {
+					allowed = false
+				} else {
+					tb.tokens--
+				}
+			}
+		}
 		// Occasional sweep so idle IPs do not grow the map forever.
 		if evictions.Add(1)%10000 == 0 {
 			for k, v := range buckets {
 				if now.Sub(v.last) > 10*time.Minute {
 					delete(buckets, k)
+				}
+			}
+			for k, v := range tenantBuckets {
+				if now.Sub(v.last) > 10*time.Minute {
+					delete(tenantBuckets, k)
 				}
 			}
 		}
@@ -247,6 +546,21 @@ func rateLimit(next http.Handler) http.Handler {
 			})
 			return
 		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			w.Header().Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+		}
+		// A conservative CSP for an API (no inline scripts; JSON only).
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		next.ServeHTTP(w, r)
 	})
 }

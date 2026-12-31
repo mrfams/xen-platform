@@ -153,11 +153,11 @@ func (s *Service) SelfUpdate(ctx context.Context, fields map[string]any) error {
 // Legal status moves. exited is an employee action (resignation etc.);
 // terminated is set only by TerminateEmployee with an end date.
 var statusMoves = map[string][]string{
-	"probation": {"active", "exited", "terminated"},
-	"active":    {"on_leave", "suspended", "exited", "terminated"},
-	"on_leave":  {"active", "suspended", "exited", "terminated"},
-	"suspended": {"active", "exited", "terminated"},
-	"exited":    {},
+	"probation":  {"active", "exited", "terminated"},
+	"active":     {"on_leave", "suspended", "exited", "terminated"},
+	"on_leave":   {"active", "suspended", "exited", "terminated"},
+	"suspended":  {"active", "exited", "terminated"},
+	"exited":     {},
 	"terminated": {"active"},
 }
 
@@ -293,10 +293,10 @@ func (s *Service) requireManageable(ctx context.Context, tx pgx.Tx, targetEmploy
 }
 
 type TeamMemberView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	JobTitle  string `json:"job_title,omitempty"`
-	Status    string `json:"status"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	JobTitle   string `json:"job_title,omitempty"`
+	Status     string `json:"status"`
 	GrossCents int64  `json:"gross_cents,omitempty"`
 }
 
@@ -475,7 +475,7 @@ func (s *Service) PayslipPDF(ctx context.Context, lineID string) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	return textPDF("Payslip - " + name, strings.Split(body, "\n")), nil
+	return textPDF("Payslip - "+name, strings.Split(body, "\n")), nil
 }
 
 // textPDF builds a minimal valid PDF with Helvetica text lines.
@@ -525,10 +525,10 @@ type WorkflowTemplateInput struct {
 	Country    string `json:"country"`
 	WorkerType string `json:"worker_type"`
 	Tasks      []struct {
-		StepKey       string `json:"step_key"`
-		Label         string `json:"label"`
-		OwnerRole     string `json:"owner_role"`
-		DueAfterDays  int    `json:"due_after_days"`
+		StepKey      string `json:"step_key"`
+		Label        string `json:"label"`
+		OwnerRole    string `json:"owner_role"`
+		DueAfterDays int    `json:"due_after_days"`
 	} `json:"tasks"`
 }
 
@@ -732,8 +732,8 @@ func (s *Service) AddDocumentVersion(ctx context.Context, docID string, expiryDa
 // ---------------------------------------------------------------- ATS
 
 type JobInput struct {
-	Title         string `json:"title"`
-	DepartmentID  string `json:"department_id"`
+	Title        string `json:"title"`
+	DepartmentID string `json:"department_id"`
 }
 
 func (s *Service) CreateJob(ctx context.Context, in JobInput) (string, error) {
@@ -914,9 +914,9 @@ func (s *Service) HireCandidate(ctx context.Context, candidateID string, in Hire
 // ---------------------------------------------------------------- performance
 
 type PerformanceCycleInput struct {
-	Name         string `json:"name"`
-	PeriodStart  string `json:"period_start"`
-	PeriodEnd    string `json:"period_end"`
+	Name        string `json:"name"`
+	PeriodStart string `json:"period_start"`
+	PeriodEnd   string `json:"period_end"`
 }
 
 func (s *Service) CreatePerformanceCycle(ctx context.Context, in PerformanceCycleInput) (string, error) {

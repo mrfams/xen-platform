@@ -475,8 +475,8 @@ func (s *Service) CheckRatingDistribution(ctx context.Context, cycleID string) (
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		tid := httpx.TenantID(ctx)
 		type band struct {
-			name     string
-			min, mx  int
+			name    string
+			min, mx int
 		}
 		rows, err := tx.Query(ctx, `select band, min_pct, max_pct from hr_rating_distributions where tenant_id=$1 and cycle_id=$2::uuid order by min_pct`, tid, cycleID)
 		if err != nil {
@@ -665,17 +665,17 @@ func (s *Service) CreateCareerPath(ctx context.Context, name, description string
 // ---------- restructures: merger, split, spin-off, dissolution ----------
 
 type RestructureInput struct {
-	Kind             string `json:"kind"`
-	Name             string `json:"name"`
-	SourceEntityID   string `json:"source_entity_id"`
-	TargetEntityID   string `json:"target_entity_id"`
-	SourceDeptID     string `json:"source_dept_id"`
-	TargetDeptID     string `json:"target_dept_id"`
-	EffectiveDate    string `json:"effective_date"`
-	NewEntityCode    string `json:"new_entity_code"`
-	NewEntityName    string `json:"new_entity_name"`
-	NewDeptCode      string `json:"new_dept_code"`
-	NewDeptName      string `json:"new_dept_name"`
+	Kind           string `json:"kind"`
+	Name           string `json:"name"`
+	SourceEntityID string `json:"source_entity_id"`
+	TargetEntityID string `json:"target_entity_id"`
+	SourceDeptID   string `json:"source_dept_id"`
+	TargetDeptID   string `json:"target_dept_id"`
+	EffectiveDate  string `json:"effective_date"`
+	NewEntityCode  string `json:"new_entity_code"`
+	NewEntityName  string `json:"new_entity_name"`
+	NewDeptCode    string `json:"new_dept_code"`
+	NewDeptName    string `json:"new_dept_name"`
 }
 
 func (s *Service) CreateRestructure(ctx context.Context, in RestructureInput) (string, error) {

@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"encoding/csv"
+	"fmt"
 	"net/http"
+	"strconv"
 
 	"flow/api/internal/accounting"
 	"flow/api/internal/httpx"
@@ -316,6 +319,53 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	// Bank file for one payment run: what a person uploads to the bank. Flow
+	// never sends money by itself.
+	mux.HandleFunc("GET /v1/payment-runs/{id}/file.csv", func(w http.ResponseWriter, r *http.Request) {
+		if !guard(w, r, false) {
+			return
+		}
+		run, lines, err := s.Acct.PaymentRunFile(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=payment-run-%v.csv", run["number"]))
+		cw := csv.NewWriter(w)
+		_ = cw.Write([]string{"run", "run_date", "bank_account", "status", "total_cents"})
+		total, _ := run["total_cents"].(int64)
+		_ = cw.Write([]string{
+			fmt.Sprint(run["number"]), fmt.Sprint(run["run_date"]), fmt.Sprint(run["bank_account_code"]),
+			fmt.Sprint(run["status"]), strconv.FormatInt(total, 10),
+		})
+		_ = cw.Write([]string{})
+		_ = cw.Write([]string{"bill", "vendor", "amount_cents", "reference"})
+		for _, l := range lines {
+			_ = cw.Write([]string{l.BillNumber, l.VendorName, strconv.FormatInt(l.AmountCents, 10), l.Reference})
+		}
+		cw.Flush()
+	})
+
+	// Dunning run: queue one reminder per overdue invoice at the level that
+	// applies. A dry run writes nothing.
+	mux.HandleFunc("POST /v1/dunning/run", func(w http.ResponseWriter, r *http.Request) {
+		if !guard(w, r, true) {
+			return
+		}
+		var in struct {
+			AsOf   string `json:"as_of"`
+			DryRun bool   `json:"dry_run"`
+		}
+		_ = httpx.DecodeJSON(r, &in)
+		out, err := s.Acct.RunDunning(r.Context(), in.AsOf, in.DryRun)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+
 	mux.HandleFunc("POST /v1/recurring-invoices", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, true) {
 			return
@@ -451,10 +501,10 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			BankAccountID   string                   `json:"bank_account_id"`
-			StatementDate   string                   `json:"statement_date"`
-			StatementBalance int64                   `json:"statement_balance_cents"`
-			Lines           []accounting.BankLineInput `json:"lines"`
+			BankAccountID    string                     `json:"bank_account_id"`
+			StatementDate    string                     `json:"statement_date"`
+			StatementBalance int64                      `json:"statement_balance_cents"`
+			Lines            []accounting.BankLineInput `json:"lines"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -585,10 +635,10 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			FiscalYearLabel   string `json:"fiscal_year_label"`
-			CloseDate         string `json:"close_date"`
-			RetainedAccount   string `json:"retained_account_code"`
-			GainAccount       string `json:"gain_account_code"`
+			FiscalYearLabel string `json:"fiscal_year_label"`
+			CloseDate       string `json:"close_date"`
+			RetainedAccount string `json:"retained_account_code"`
+			GainAccount     string `json:"gain_account_code"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -606,9 +656,9 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			AsOf              string            `json:"as_of"`
-			BaseCurrency      string            `json:"base_currency"`
-			EntityCurrencies  map[string]string `json:"entity_currencies"`
+			AsOf             string            `json:"as_of"`
+			BaseCurrency     string            `json:"base_currency"`
+			EntityCurrencies map[string]string `json:"entity_currencies"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -793,10 +843,10 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			EmployeeID     string `json:"employee_id"`
-			Holder         string `json:"holder"`
-			RoutingLast4   string `json:"routing_last4"`
-			AccountLast4   string `json:"account_last4"`
+			EmployeeID   string `json:"employee_id"`
+			Holder       string `json:"holder"`
+			RoutingLast4 string `json:"routing_last4"`
+			AccountLast4 string `json:"account_last4"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)

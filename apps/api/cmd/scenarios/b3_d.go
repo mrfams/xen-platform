@@ -557,8 +557,8 @@ func life096(h *H) Res {
 			if amt != exp {
 				datesOK = false
 			}
-				r.note("Seasonal %s start=%s monthly term amount=%d (expected %d)", e.LastName, e.StartDate, amt, exp)
-			}
+			r.note("Seasonal %s start=%s monthly term amount=%d (expected %d)", e.LastName, e.StartDate, amt, exp)
+		}
 	}
 	if ierr != nil || imp.OKRows != 3 || len(ids) != 3 {
 		r.defect("Seasonal bulk import failed: err=%v ok=%d employees=%d", ierr, imp.OKRows, len(ids))

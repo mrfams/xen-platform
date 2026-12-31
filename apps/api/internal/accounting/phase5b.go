@@ -2,8 +2,11 @@ package accounting
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,25 +18,25 @@ import (
 // ---------- Budgets by dimension ----------
 
 type BudgetLineDimInput struct {
-	AccountCode  string `json:"account_code"`
-	Month        int    `json:"month"`
-	AmountCents  int64  `json:"amount_cents"`
-	EntityCode   string `json:"entity_code"`
+	AccountCode    string `json:"account_code"`
+	Month          int    `json:"month"`
+	AmountCents    int64  `json:"amount_cents"`
+	EntityCode     string `json:"entity_code"`
 	CostCenterCode string `json:"cost_center_code"`
-	ProjectCode  string `json:"project_code"`
+	ProjectCode    string `json:"project_code"`
 	DepartmentCode string `json:"department_code"`
 }
 
 type BudgetVarianceDim struct {
-	AccountCode   string `json:"account_code"`
-	Month         int    `json:"month"`
-	EntityCode    string `json:"entity_code"`
+	AccountCode    string `json:"account_code"`
+	Month          int    `json:"month"`
+	EntityCode     string `json:"entity_code"`
 	CostCenterCode string `json:"cost_center_code"`
-	ProjectCode   string `json:"project_code"`
+	ProjectCode    string `json:"project_code"`
 	DepartmentCode string `json:"department_code"`
-	BudgetCents   int64  `json:"budget_cents"`
-	ActualCents   int64  `json:"actual_cents"`
-	VarianceCents int64  `json:"variance_cents"`
+	BudgetCents    int64  `json:"budget_cents"`
+	ActualCents    int64  `json:"actual_cents"`
+	VarianceCents  int64  `json:"variance_cents"`
 }
 
 func (s *Service) CreateBudgetDim(ctx context.Context, name string, year int, lines []BudgetLineDimInput) (string, error) {
@@ -76,7 +79,7 @@ func (s *Service) BudgetVsActualDim(ctx context.Context, budgetID, entityCode, c
 		}
 		type key struct {
 			acct, ent, cc, proj, dept string
-			month                      int
+			month                     int
 		}
 		budgets := map[key]int64{}
 		var keys []key
@@ -220,9 +223,34 @@ type WebhookInput struct {
 	Secret string   `json:"secret"`
 }
 
-func (s *Service) CreateWebhook(ctx context.Context, in WebhookInput) (string, error) {
-	if in.URL == "" {
-		return "", httpx.BadRequest("url required")
+// CreateWebhook validates the target URL and events, stores the webhook,
+// and returns the signing secret once. An empty secret is generated
+// (64 hex chars); a supplied secret must be at least 16 chars.
+func (s *Service) CreateWebhook(ctx context.Context, in WebhookInput) (string, string, error) {
+	in.URL = strings.TrimSpace(in.URL)
+	if err := ValidateWebhookURL(in.URL); err != nil {
+		return "", "", err
+	}
+	events := make([]string, 0, len(in.Events))
+	for _, e := range in.Events {
+		e = strings.ToLower(strings.TrimSpace(e))
+		if !validWebhookEvent(e) {
+			return "", "", httpx.BadRequest("invalid webhook event name: " + e)
+		}
+		events = append(events, e)
+	}
+	if len(events) == 0 {
+		return "", "", httpx.BadRequest("at least one event is required")
+	}
+	secret := strings.TrimSpace(in.Secret)
+	if secret == "" {
+		b := make([]byte, 32)
+		if _, err := rand.Read(b); err != nil {
+			return "", "", httpx.Internal("could not generate webhook secret")
+		}
+		secret = hex.EncodeToString(b)
+	} else if len(secret) < 16 {
+		return "", "", httpx.BadRequest("webhook secret must be at least 16 characters")
 	}
 	tid := httpx.TenantID(ctx)
 	var id string
@@ -230,13 +258,16 @@ func (s *Service) CreateWebhook(ctx context.Context, in WebhookInput) (string, e
 		qerr := tx.QueryRow(ctx, `
 			insert into webhooks (tenant_id, url, events, secret, active, created_by)
 			values ($1,$2,$3,$4,true,nullif($5,'')::uuid) returning id`,
-			tid, in.URL, in.Events, in.Secret, httpx.UserID(ctx)).Scan(&id)
+			tid, in.URL, events, secret, httpx.UserID(ctx)).Scan(&id)
 		if qerr != nil {
 			return qerr
 		}
-		return audit.Write(ctx, tx, tid, "webhook.create", "webhook", id, nil, map[string]any{"url": in.URL, "events": in.Events})
+		return audit.Write(ctx, tx, tid, "webhook.create", "webhook", id, nil, map[string]any{"url": in.URL, "events": events})
 	})
-	return id, err
+	if err != nil {
+		return "", "", err
+	}
+	return id, secret, nil
 }
 
 func (s *Service) ListWebhooks(ctx context.Context) ([]map[string]any, error) {
@@ -471,10 +502,10 @@ func (s *Service) ListBackups(ctx context.Context) ([]map[string]any, error) {
 // ---------- Module permissions ----------
 
 type ModulePermInput struct {
-	Role      string `json:"role"`
-	Module    string `json:"module"`
-	CanRead   bool   `json:"can_read"`
-	CanWrite  bool   `json:"can_write"`
+	Role     string `json:"role"`
+	Module   string `json:"module"`
+	CanRead  bool   `json:"can_read"`
+	CanWrite bool   `json:"can_write"`
 }
 
 func (s *Service) SetModulePermission(ctx context.Context, in ModulePermInput) error {

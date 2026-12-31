@@ -172,6 +172,7 @@ func (s *Server) phase511(mux *http.ServeMux) {
 			httpx.WriteError(w, err)
 			return
 		}
+		s.setAuthCookies(w, r, out)
 		httpx.WriteJSON(w, 200, out)
 	})
 

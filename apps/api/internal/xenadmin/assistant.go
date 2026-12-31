@@ -193,10 +193,10 @@ func (s *Server) handleAssistantRun(w http.ResponseWriter, r *http.Request) {
 		title := "Platform update: " + topic
 		body := fmt.Sprintf("%s\n\nCurrent platform snapshot: %v active organizations, %v active subscriptions, %v open support tickets, %v open incidents.\n\nReview this draft, edit it, then publish it from Communications.", topic, snap["organizations_active"], snap["active_subscriptions"], snap["open_tickets"], snap["open_incidents"])
 		result = map[string]any{
-			"summary": "Draft ready. This has not been published.",
-			"draft": map[string]any{"title": title, "body": body, "audience": "all", "channel": "in_app"},
+			"summary":  "Draft ready. This has not been published.",
+			"draft":    map[string]any{"title": title, "body": body, "audience": "all", "channel": "in_app"},
 			"findings": []string{"Open Communications, paste and refine this draft, then publish or send it."},
-			"data": snap,
+			"data":     snap,
 		}
 	case "ask":
 		if in.Prompt == "" {

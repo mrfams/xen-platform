@@ -24,22 +24,22 @@ import (
 // idempotency key on the journal).
 
 type DeferredScheduleInput struct {
-	InvoiceID     string `json:"invoice_id"`
-	StartDate     string `json:"start_date"` // first month, YYYY-MM-DD (day ignored beyond month)
-	Months        int    `json:"months"`
-	RevenueCode   string `json:"revenue_code,omitempty"`
-	DeferredCode  string `json:"deferred_code,omitempty"`
-	TotalCents    int64  `json:"total_cents,omitempty"` // 0 = invoice subtotal from stored lines
+	InvoiceID    string `json:"invoice_id"`
+	StartDate    string `json:"start_date"` // first month, YYYY-MM-DD (day ignored beyond month)
+	Months       int    `json:"months"`
+	RevenueCode  string `json:"revenue_code,omitempty"`
+	DeferredCode string `json:"deferred_code,omitempty"`
+	TotalCents   int64  `json:"total_cents,omitempty"` // 0 = invoice subtotal from stored lines
 }
 
 type DeferredScheduleView struct {
-	ID          string `json:"id"`
-	InvoiceID   string `json:"invoice_id"`
-	TotalCents  int64  `json:"total_cents"`
-	Months      int    `json:"months"`
-	StartDate   string `json:"start_date"`
-	PostedMonths int   `json:"posted_months"`
-	PostedCents int64  `json:"posted_cents"`
+	ID           string `json:"id"`
+	InvoiceID    string `json:"invoice_id"`
+	TotalCents   int64  `json:"total_cents"`
+	Months       int    `json:"months"`
+	StartDate    string `json:"start_date"`
+	PostedMonths int    `json:"posted_months"`
+	PostedCents  int64  `json:"posted_cents"`
 }
 
 // splitDeferred is pure: n-month split of total, last month takes

@@ -423,7 +423,7 @@ func (s *Service) UpdateMember(ctx context.Context, userID string, in MemberUpda
 			newPerms = append(newPerms, p)
 		}
 	}
-	return s.Store.WithTenant(ctx, tid, caller, func(tx pgx.Tx) error {
+	err := s.Store.WithTenant(ctx, tid, caller, func(tx pgx.Tx) error {
 		var role, status string
 		qerr := tx.QueryRow(ctx, `select role, status from memberships where tenant_id=$1 and user_id=$2 for update`, tid, userID).Scan(&role, &status)
 		if qerr != nil {
@@ -496,6 +496,12 @@ func (s *Service) UpdateMember(ctx context.Context, userID string, in MemberUpda
 		}
 		return nil
 	})
+	// A role or permission change must show on the next request, not after
+	// the short cache TTL.
+	if err == nil && s.Sessions != nil {
+		s.Sessions.ForgetUser(ctx, userID)
+	}
+	return err
 }
 
 func (s *Service) setMemberStatus(ctx context.Context, userID, target string, allowedFrom ...string) error {
@@ -507,7 +513,7 @@ func (s *Service) setMemberStatus(ctx context.Context, userID, target string, al
 	if userID == caller {
 		return httpx.BadRequest("you cannot change your own membership status")
 	}
-	return s.Store.WithTenant(ctx, tid, caller, func(tx pgx.Tx) error {
+	err := s.Store.WithTenant(ctx, tid, caller, func(tx pgx.Tx) error {
 		var role, status string
 		qerr := tx.QueryRow(ctx, `select role, status from memberships where tenant_id=$1 and user_id=$2 for update`, tid, userID).Scan(&role, &status)
 		if qerr != nil {
@@ -533,6 +539,10 @@ func (s *Service) setMemberStatus(ctx context.Context, userID, target string, al
 		}
 		return audit.Write(ctx, tx, tid, "member.status_change", "user", userID, map[string]any{"status": status}, map[string]any{"status": target})
 	})
+	if err == nil && s.Sessions != nil {
+		s.Sessions.ForgetUser(ctx, userID)
+	}
+	return err
 }
 
 func (s *Service) SuspendMember(ctx context.Context, userID string) error {

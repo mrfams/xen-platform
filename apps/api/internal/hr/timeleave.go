@@ -225,10 +225,10 @@ func (s *Service) ListPunches(ctx context.Context, employeeID, from, to string) 
 // ---------- Attendance rules as data ----------
 
 type AttendanceRuleView struct {
-	ID      string `json:"id"`
-	Code    string `json:"code"`
-	GraceMin int64  `json:"grace_minutes"`
-	DeductBPS int64 `json:"deduct_bps"`
+	ID        string `json:"id"`
+	Code      string `json:"code"`
+	GraceMin  int64  `json:"grace_minutes"`
+	DeductBPS int64  `json:"deduct_bps"`
 }
 
 func (s *Service) UpsertAttendanceRule(ctx context.Context, code string, graceMin, deductBPS int64) (AttendanceRuleView, error) {
@@ -263,9 +263,9 @@ type FlexView struct {
 }
 
 type FlexBalanceView struct {
-	EmployeeID  string `json:"employee_id"`
-	BalanceMin  int64  `json:"balance_minutes"`
-	Entries     int64  `json:"entries"`
+	EmployeeID string `json:"employee_id"`
+	BalanceMin int64  `json:"balance_minutes"`
+	Entries    int64  `json:"entries"`
 }
 
 func (s *Service) AddFlexEntry(ctx context.Context, employeeID, entryDate string, minutes int64, source string) (FlexView, error) {
@@ -332,10 +332,10 @@ func (s *Service) UpsertShiftTemplate(ctx context.Context, code, name, kind, hou
 }
 
 type RotationResult struct {
-	EmployeeID   string `json:"employee_id"`
-	ShiftsAdded  int64  `json:"shifts_added"`
-	FromDate     string `json:"from_date"`
-	RepeatDays   int64  `json:"repeat_days"`
+	EmployeeID  string `json:"employee_id"`
+	ShiftsAdded int64  `json:"shifts_added"`
+	FromDate    string `json:"from_date"`
+	RepeatDays  int64  `json:"repeat_days"`
 }
 
 // PublishRotation writes shifts for one employee from a template,
@@ -415,7 +415,7 @@ func (s *Service) CloseLeaveYear(ctx context.Context, year int) error {
 			return err
 		}
 		type bal struct {
-			emp, kind string
+			emp, kind  string
 			ent, carry int64
 		}
 		var list []bal

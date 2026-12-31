@@ -505,7 +505,7 @@ func hr009(h *H) Res {
 	before, err := h.calcRun(tid, uid, "2026-01-01", "2026-01-31", "2026-02-01")
 	if err != nil {
 		r.defect("run before: %v", err)
-        return r
+		return r
 	}
 	lb, _ := findLine(before, e.ID)
 	// Acquire a second nationality.
@@ -1002,9 +1002,9 @@ func hr018(h *H) Res {
 	// Change allocation halfway through period: AssignEmployee later date still replaces mirror immediately.
 	_, _ = h.hr.AssignEmployee(ctx, hr.AssignmentInput{EmployeeID: e.ID, DepartmentID: dB.ID, CostCenterID: ccB.ID, EffectiveFrom: "2027-12-15"})
 	got, _ := h.hr.GetEmployee(ctx, e.ID)
-			if got.DepartmentID == dB.ID {
-			r.defect("Future-dated allocation change (effective 2027-12-15) immediately moved the employee row to Department C; the employee mirror does not respect the effective date (assignment rows do, so the current columns disagree with the dated history)")
-		}
+	if got.DepartmentID == dB.ID {
+		r.defect("Future-dated allocation change (effective 2027-12-15) immediately moved the employee row to Department C; the employee mirror does not respect the effective date (assignment rows do, so the current columns disagree with the dated history)")
+	}
 	return r
 }
 

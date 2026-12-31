@@ -464,12 +464,12 @@ func (s *Server) handleCommSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Kind          string `json:"kind"`
-		Subject       string `json:"subject"`
-		Body          string `json:"body"`
-		TargetType    string `json:"target_type"`
-		TargetValue   string `json:"target_value"`
-		Channel       string `json:"channel"`
+		Kind        string `json:"kind"`
+		Subject     string `json:"subject"`
+		Body        string `json:"body"`
+		TargetType  string `json:"target_type"`
+		TargetValue string `json:"target_value"`
+		Channel     string `json:"channel"`
 	}
 	if err := decode(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")

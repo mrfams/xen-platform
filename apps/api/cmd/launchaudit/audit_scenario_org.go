@@ -5066,7 +5066,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-346", start)
 
-
 	// --- HR-ORG-398: Conflicting relationship ownership ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -5258,7 +5257,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-447", start)
-
 
 	// --- HR-ORG-451: Consortium of independent organizat ---
 	start = len(failures)
@@ -5452,7 +5450,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-525", start)
 
-
 	// --- HR-ORG-526: Policy with an undefined relationsh ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -5644,7 +5641,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-554", start)
-
 
 	// --- HR-ORG-555: Stale policy cache ---
 	start = len(failures)
@@ -5838,7 +5834,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-621", start)
 
-
 	// --- HR-ORG-622: Policy evaluation with large scope  ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -6030,7 +6025,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-888", start)
-
 
 	// --- HR-ORG-890: Maximum hierarchy depth ---
 	start = len(failures)
@@ -6224,7 +6218,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-912", start)
 
-
 	// --- HR-ORG-913: Joint venture ends ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -6416,7 +6409,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1002", start)
-
 
 	// --- HR-ORG-1006: Complete organizational policy and  ---
 	start = len(failures)
@@ -6610,7 +6602,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1046", start)
 
-
 	// --- HR-ORG-1048: Draft unit is submitted for review ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -6802,7 +6793,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1154", start)
-
 
 	// --- HR-ORG-1155: Decision authority limited by organ ---
 	start = len(failures)
@@ -6996,7 +6986,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1196", start)
 
-
 	// --- HR-ORG-1198: Policy owner becomes inactive ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -7188,7 +7177,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1228", start)
-
 
 	// --- HR-ORG-1229: Impact analysis against current and ---
 	start = len(failures)
@@ -7382,7 +7370,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1253", start)
 
-
 	// --- HR-ORG-1254: Organization with multiple legitima ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -7574,7 +7561,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1325", start)
-
 
 	// --- HR-ORG-1326: Data owner unavailable ---
 	start = len(failures)
@@ -7768,7 +7754,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1349", start)
 
-
 	// --- HR-ORG-1351: Search by historical unit name ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -7960,7 +7945,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1408", start)
-
 
 	// --- HR-ORG-1472: Temporary replacement expires while ---
 	start = len(failures)
@@ -8154,7 +8138,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1540", start)
 
-
 	// --- HR-ORG-1560: Multiple substitutes compete ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -8346,7 +8329,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1612", start)
-
 
 	// --- HR-ORG-1648: Large authority register ---
 	start = len(failures)
@@ -8540,7 +8522,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1681", start)
 
-
 	// --- HR-ORG-1686: Combine units with different operat ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -8732,7 +8713,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1727", start)
-
 
 	// --- HR-ORG-1728: Independent validation implementati ---
 	start = len(failures)
@@ -8926,7 +8906,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1767", start)
 
-
 	// --- HR-ORG-1824: Plan effective on a future date ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -9118,7 +9097,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1852", start)
-
 
 	// --- HR-ORG-1853: Product-based organization ---
 	start = len(failures)
@@ -9312,7 +9290,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1883", start)
 
-
 	// --- HR-ORG-1895: Dependency graph completeness ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -9504,7 +9481,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1943", start)
-
 
 	// --- HR-ORG-1945: Time-series structural integrity ---
 	start = len(failures)
@@ -9698,7 +9674,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-1965", start)
 
-
 	// --- HR-ORG-1967: Bulk correction preview ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -9890,7 +9865,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-1984", start)
-
 
 	// --- HR-ORG-1985: Search filter combination ---
 	start = len(failures)
@@ -10084,7 +10058,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-2031", start)
 
-
 	// --- HR-ORG-2032: Cross-entity access ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -10276,7 +10249,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-2055", start)
-
 
 	// --- HR-ORG-2056: Responsibility owner leaves a unit ---
 	start = len(failures)
@@ -10470,7 +10442,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-2099", start)
 
-
 	// --- HR-ORG-2100: Remove a local override ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -10662,7 +10633,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-2148", start)
-
 
 	// --- HR-ORG-2150: Activation with valid dependencies ---
 	start = len(failures)
@@ -10856,7 +10826,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-2253", start)
 
-
 	// --- HR-ORG-2254: Optimize for continuity ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -11048,7 +11017,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-2268", start)
-
 
 	// --- HR-ORG-2397: Atomic simple restructure ---
 	start = len(failures)
@@ -11242,7 +11210,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-2423", start)
 
-
 	// --- HR-ORG-2428: Long-running transaction visibility ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -11434,7 +11401,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-2553", start)
-
 
 	// --- HR-ORG-2555: Relationship direction reversal ---
 	start = len(failures)
@@ -11628,7 +11594,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-2584", start)
 
-
 	// --- HR-ORG-2585: Corrupt dependency reference ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -11820,7 +11785,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-3307", start)
-
 
 	// --- HR-ORG-3308: Profile with multilingual titles ---
 	start = len(failures)
@@ -12014,7 +11978,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-3334", start)
 
-
 	// --- HR-ORG-3335: Profile search by identifier ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -12206,7 +12169,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-3411", start)
-
 
 	// --- HR-ORG-3414: Non-monotonic proficiency definitio ---
 	start = len(failures)
@@ -12400,7 +12362,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-3428", start)
 
-
 	// --- HR-ORG-3445: Competency framework regression ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -12592,7 +12553,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-3466", start)
-
 
 	// --- HR-ORG-3467: Override inherited requirement ---
 	start = len(failures)
@@ -12786,7 +12746,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-3483", start)
 
-
 	// --- HR-ORG-3484: Profile requirement copy ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -12978,7 +12937,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-3564", start)
-
 
 	// --- HR-ORG-3568: Dependency returns incorrect acknow ---
 	start = len(failures)
@@ -13172,7 +13130,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-3657", start)
 
-
 	// --- HR-ORG-3658: Career path restoration ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -13364,7 +13321,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-3672", start)
-
 
 	// --- HR-ORG-3673: Career plan after path revision ---
 	start = len(failures)
@@ -13558,7 +13514,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-3962", start)
 
-
 	// --- HR-ORG-3963: Listing opening time ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -13750,7 +13705,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-3984", start)
-
 
 	// --- HR-ORG-3985: Search-engine indexing preference ---
 	start = len(failures)
@@ -13944,7 +13898,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-4006", start)
 
-
 	// --- HR-ORG-4007: Public listing with added requireme ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -14136,7 +14089,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-4353", start)
-
 
 	// --- HR-ORG-4354: Task dependencies enforce sequence ---
 	start = len(failures)
@@ -14330,7 +14282,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-4395", start)
 
-
 	// --- HR-ORG-4396: Workflow state is consistent across ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -14522,7 +14473,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-4575", start)
-
 
 	// --- HR-ORG-4578: Equipment delivery confirmation is  ---
 	start = len(failures)
@@ -14716,7 +14666,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-4664", start)
 
-
 	// --- HR-ORG-4672: Cross-system field mapping is expli ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -14908,7 +14857,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-5307", start)
-
 
 	// --- HR-ORG-5311: Policy acknowledgement by employmen ---
 	start = len(failures)
@@ -15102,7 +15050,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-5329", start)
 
-
 	// --- HR-ORG-5331: Training provider completion mismat ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -15294,7 +15241,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-5361", start)
-
 
 	// --- HR-ORG-5362: Orientation substitute session ---
 	start = len(failures)
@@ -15488,7 +15434,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-5394", start)
 
-
 	// --- HR-ORG-5395: Orientation requirement reinstated ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -15680,7 +15625,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-5427", start)
-
 
 	// --- HR-ORG-5428: Equipment delivery after dispatch ---
 	start = len(failures)
@@ -15874,7 +15818,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-5454", start)
 
-
 	// --- HR-ORG-5455: Workplace access for visitors ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -16066,7 +16009,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-5490", start)
-
 
 	// --- HR-ORG-6222: Hybrid Work Arrangement ---
 	start = len(failures)
@@ -16260,7 +16202,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-6645", start)
 
-
 	// --- HR-ORG-6646: Cross-Field Validation ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -16452,7 +16393,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7065", start)
-
 
 	// --- HR-ORG-7066: Withdrawal after investigation begi ---
 	start = len(failures)
@@ -16646,7 +16586,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7083", start)
 
-
 	// --- HR-ORG-7087: Case relationship removal ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -16838,7 +16777,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7103", start)
-
 
 	// --- HR-ORG-7105: Partial grievance resolution ---
 	start = len(failures)
@@ -17032,7 +16970,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7119", start)
 
-
 	// --- HR-ORG-7120: Hearing notice amendment ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -17224,7 +17161,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7137", start)
-
 
 	// --- HR-ORG-7138: Repeated allegations ---
 	start = len(failures)
@@ -17418,7 +17354,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7164", start)
 
-
 	// --- HR-ORG-7165: Unsupported evidence format ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -17610,7 +17545,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7184", start)
-
 
 	// --- HR-ORG-7186: Separate witness interviews ---
 	start = len(failures)
@@ -17804,7 +17738,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7203", start)
 
-
 	// --- HR-ORG-7204: Late appeal ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -17996,7 +17929,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7218", start)
-
 
 	// --- HR-ORG-7219: Appeal record linkage ---
 	start = len(failures)
@@ -18190,7 +18122,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7303", start)
 
-
 	// --- HR-ORG-7304: Case reference collision ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -18382,7 +18313,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7332", start)
-
 
 	// --- HR-ORG-7334: Priority restoration ---
 	start = len(failures)
@@ -18576,7 +18506,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7350", start)
 
-
 	// --- HR-ORG-7351: Draft expiry ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -18768,7 +18697,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7401", start)
-
 
 	// --- HR-ORG-7403: Seniority-neutral intake ---
 	start = len(failures)
@@ -18962,7 +18890,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7420", start)
 
-
 	// --- HR-ORG-7424: Participant availability ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -19154,7 +19081,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7438", start)
-
 
 	// --- HR-ORG-7439: Process rule configuration ---
 	start = len(failures)
@@ -19348,7 +19274,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7458", start)
 
-
 	// --- HR-ORG-7459: Pattern allegation ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -19540,7 +19465,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7472", start)
-
 
 	// --- HR-ORG-7473: Exculpatory material ---
 	start = len(failures)
@@ -19734,7 +19658,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7489", start)
 
-
 	// --- HR-ORG-7490: Evidence review completion ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -19926,7 +19849,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7517", start)
-
 
 	// --- HR-ORG-7522: Grievance involving a visitor ---
 	start = len(failures)
@@ -20120,7 +20042,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7535", start)
 
-
 	// --- HR-ORG-7536: Delegated disciplinary authority ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -20312,7 +20233,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7558", start)
-
 
 	// --- HR-ORG-7560: Disciplinary process regression ---
 	start = len(failures)
@@ -20506,7 +20426,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7576", start)
 
-
 	// --- HR-ORG-7578: Appeal partial decision ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -20698,7 +20617,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7591", start)
-
 
 	// --- HR-ORG-7594: Appeal confidentiality ---
 	start = len(failures)
@@ -20892,7 +20810,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7631", start)
 
-
 	// --- HR-ORG-7632: Cross-border evidence storage ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -21084,7 +21001,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7659", start)
-
 
 	// --- HR-ORG-7661: Case search by reference ---
 	start = len(failures)
@@ -21278,7 +21194,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7678", start)
 
-
 	// --- HR-ORG-7680: Search regression ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -21470,7 +21385,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7764", start)
-
 
 	// --- HR-ORG-7766: Appeal Outcome Conflicts with Origi ---
 	start = len(failures)
@@ -21664,7 +21578,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7778", start)
 
-
 	// --- HR-ORG-7779: Mediation Agreement Draft ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -21856,7 +21769,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7795", start)
-
 
 	// --- HR-ORG-7797: Protection Measure Review ---
 	start = len(failures)
@@ -22050,7 +21962,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7855", start)
 
-
 	// --- HR-ORG-7942: Custom Case Type Retirement ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -22242,7 +22153,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-7967", start)
-
 
 	// --- HR-ORG-7968: Respondent Becomes a Senior Executi ---
 	start = len(failures)
@@ -22436,7 +22346,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-7980", start)
 
-
 	// --- HR-ORG-7982: External Case Reference Collision ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -22628,7 +22537,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8050", start)
-
 
 	// --- HR-ORG-8051: Milestone Dependency ---
 	start = len(failures)
@@ -22822,7 +22730,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8069", start)
 
-
 	// --- HR-ORG-8070: Goal Progress Regression ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -23014,7 +22921,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8092", start)
-
 
 	// --- HR-ORG-8093: Goal Link Access ---
 	start = len(failures)
@@ -23208,7 +23114,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8114", start)
 
-
 	// --- HR-ORG-8116: Objective Replacement ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -23400,7 +23305,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8136", start)
-
 
 	// --- HR-ORG-8137: Objective Risk Register ---
 	start = len(failures)
@@ -23594,7 +23498,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8149", start)
 
-
 	// --- HR-ORG-8152: Goal Resource Dependency ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -23786,7 +23689,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8171", start)
-
 
 	// --- HR-ORG-8172: Goal Metric Minimum ---
 	start = len(failures)
@@ -23980,7 +23882,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8292", start)
 
-
 	// --- HR-ORG-8293: Anonymous Feedback Access ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -24172,7 +24073,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8305", start)
-
 
 	// --- HR-ORG-8306: Feedback Goal Link ---
 	start = len(failures)
@@ -24366,7 +24266,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8324", start)
 
-
 	// --- HR-ORG-8325: Check-In Action Completion ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -24558,7 +24457,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8377", start)
-
 
 	// --- HR-ORG-8378: Competency Definition ---
 	start = len(failures)
@@ -24752,7 +24650,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8483", start)
 
-
 	// --- HR-ORG-8484: Calibration Recusal ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -24944,7 +24841,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8502", start)
-
 
 	// --- HR-ORG-8542: Development Goal ---
 	start = len(failures)
@@ -25138,7 +25034,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8560", start)
 
-
 	// --- HR-ORG-8562: Development Plan Manager Feedback ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -25330,7 +25225,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-8907", start)
-
 
 	// --- HR-ORG-8908: Legacy Competency Migration ---
 	start = len(failures)
@@ -25524,7 +25418,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-8927", start)
 
-
 	// --- HR-ORG-8928: Historical Goal Metric Reproduction ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -25716,7 +25609,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-9167", start)
-
 
 	// --- HR-ORG-9168: Handle withdrawal where review must ---
 	start = len(failures)
@@ -25910,7 +25802,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-9251", start)
 
-
 	// --- HR-ORG-9252: Separate allegation from finding ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -26102,7 +25993,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-9273", start)
-
 
 	// --- HR-ORG-9274: Record hearing participants ---
 	start = len(failures)
@@ -26296,7 +26186,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-9291", start)
 
-
 	// --- HR-ORG-9292: Support inconclusive finding ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -26488,7 +26377,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-9310", start)
-
 
 	// --- HR-ORG-9312: Record investigation plan ---
 	start = len(failures)
@@ -26682,7 +26570,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-9326", start)
 
-
 	// --- HR-ORG-9329: Schedule witness interview ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -26874,7 +26761,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-9351", start)
-
 
 	// --- HR-ORG-9354: Preserve separate copies from disti ---
 	start = len(failures)
@@ -27068,7 +26954,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-9371", start)
 
-
 	// --- HR-ORG-9372: Verify redaction effectiveness ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -27260,7 +27145,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-9393", start)
-
 
 	// --- HR-ORG-9394: Track investigation quality review ---
 	start = len(failures)
@@ -27454,7 +27338,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-9461", start)
 
-
 	// --- HR-ORG-9464: Detect appeal decision-maker confli ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -27647,7 +27530,6 @@ func (e *env) auditOrgScenarioTests() error {
 	}
 	mark("sc:HR-ORG-9481", start)
 
-
 	// --- HR-ORG-9482: Support jurisdiction-specific confl ---
 	start = len(failures)
 	code, dept, raw = e.api(token, "POST", "/v1/departments", map[string]any{
@@ -27839,7 +27721,6 @@ func (e *env) auditOrgScenarioTests() error {
 		}
 	}
 	mark("sc:HR-ORG-9509", start)
-
 
 	fmt.Printf("  evidence: org scenario tests done (1675 scenarios)\n")
 	_ = http.MethodGet

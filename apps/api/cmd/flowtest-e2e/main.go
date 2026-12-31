@@ -14,12 +14,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"flow/api/internal/accounting"
-	"flow/api/internal/payroll"
 	"flow/api/internal/db"
 	"flow/api/internal/hr"
 	"flow/api/internal/httpx"
 	"flow/api/internal/migrations"
 	"flow/api/internal/pack"
+	"flow/api/internal/payroll"
 	"flow/api/internal/rules"
 )
 
@@ -55,9 +55,9 @@ func main() {
 	must(err, "migrate")
 
 	scenarios := []struct {
-		country, packPath string
+		country, packPath             string
 		tenantCountry, currency, slug string
-		salaryCents int64
+		salaryCents                   int64
 	}{
 		{"GM", "gm/2026", "GM", "GMD", "intl-gm", 600000000},
 		{"US", "us/2024", "US", "USD", "intl-us", 6000000},
@@ -169,10 +169,16 @@ func main() {
 		for _, l := range rv.Lines {
 			g, fe, st, fi := l.GrossCents, l.FederalCents, l.StateCents, l.FICACents
 			fmt.Printf("   %s gross=%d federal=%d state=%d fica=%d employer=%d net=%d\n", prefix, g, fe, st, fi, l.EmployerCents, l.NetCents)
-			if g <= 0 || l.NetCents <= 0 || l.NetCents >= g { fmt.Fprintf(os.Stderr, "FAIL %sbad amounts gross=%d net=%d\n", prefix, g, l.NetCents); os.Exit(1) }
+			if g <= 0 || l.NetCents <= 0 || l.NetCents >= g {
+				fmt.Fprintf(os.Stderr, "FAIL %sbad amounts gross=%d net=%d\n", prefix, g, l.NetCents)
+				os.Exit(1)
+			}
 			taxTotal += fe + st + fi + l.OtherCents
 		}
-		if taxTotal == 0 { fmt.Fprintf(os.Stderr, "FAIL %szero statutory tax at this salary\n", prefix); os.Exit(1) }
+		if taxTotal == 0 {
+			fmt.Fprintf(os.Stderr, "FAIL %szero statutory tax at this salary\n", prefix)
+			os.Exit(1)
+		}
 
 		// Agent must be blocked from approving and from preparing over limit.
 		if err := pay.Approve(agentCtx, runID, ""); err == nil {

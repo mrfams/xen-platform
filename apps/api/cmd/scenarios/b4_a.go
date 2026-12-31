@@ -459,7 +459,7 @@ func opsAttendanceCase(h *H, mode, title, gap string) Res {
 				r.defect("Attendance device duplicate events are not idempotent: %d identical punches", rows)
 			}
 		} else {
-			}
+		}
 	case "badclock":
 		p, err := h.hr.ClockInStamped(b3Ctx(tid, uid, "admin"), emp.ID, "2027-03-02T03:00:00+00:00", "device clock wrong", hr.ClockStamp{Method: "device", PlaceName: "Gate 1"})
 		created := b3Str(h, tid, uid, `select created_at::text from clock_punches where id=$1`, []any{p.ID})
@@ -523,7 +523,7 @@ func opsAttendanceCase(h *H, mode, title, gap string) Res {
 		if cerr == nil || status != "locked" {
 			r.defect("Correction after a locked period is uncontrolled: correction err=%v status=%s", cerr, status)
 		} else {
-			}
+		}
 	case "methods":
 		st := hr.ClockStamp{Method: "device", PlaceName: "Gate 1"}
 		_, _ = h.hr.ClockInStamped(b3Ctx(tid, uid, "admin"), emp.ID, "2027-03-02T09:00:00+00:00", "device in", st)

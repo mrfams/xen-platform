@@ -1046,8 +1046,8 @@ func (e *env) auditThresholdsAndCaps() error {
 	// TZ SDL (10+ staff) and NG ITF (25+ staff).
 	type headCase struct {
 		name, country, currency, pack string
-		staff                        int
-		wantEmployer                 int64
+		staff                         int
+		wantEmployer                  int64
 	}
 	hcases := []headCase{
 		{"TZ 9 staff", "TZ", "TZS", "tz/2026", 9, 675000},

@@ -14,12 +14,15 @@ import (
 	"flow/api/internal/db"
 	"flow/api/internal/httpx"
 	"flow/api/internal/meta"
+	"flow/api/internal/push"
+	"flow/api/internal/quota"
 )
 
 // Service operates on HR tables.
 type Service struct {
 	Store *db.Store
 	Meta  *meta.Service
+	Push  *push.Service
 }
 
 func (s *Service) tenant(ctx context.Context, fn func(pgx.Tx) error) error {
@@ -144,6 +147,9 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 			return err
 		}
 		if err := meta.ValidateCustom(ctx, tx, httpx.TenantID(ctx), "employee", in.CustomFields); err != nil {
+			return err
+		}
+		if err := quota.CheckEmployees(ctx, tx, httpx.TenantID(ctx), 1); err != nil {
 			return err
 		}
 		if in.StrictUnique {
@@ -336,27 +342,42 @@ func (s *Service) GetEmployee(ctx context.Context, id string) (EmployeeView, err
 // above, or the employee themself (linked login). The agent is
 // never privileged, even with an admin role in its context.
 func (s *Service) canSeeSensitive(ctx context.Context, tx pgx.Tx, employeeID string) bool {
-	if httpx.ActorType(ctx) == "agent" {
-		return false
-	}
 	return s.canSeePay(ctx, tx, employeeID)
 }
 
-// canSeePay reports whether the caller may see pay amounts and bank
-// hints for employeeID: managers and above, or the employee themself
-// (linked login). Members and viewers see masked views.
-func (s *Service) canSeePay(ctx context.Context, tx pgx.Tx, employeeID string) bool {
+// sensitiveAllowed is the pure access rule for sensitive employee fields.
+// Agents never see them. A linked employee sees their own record. Others
+// need the people.sensitive permission when effective permissions are
+// loaded; direct service calls without permissions fall back to role rank.
+func sensitiveAllowed(ctx context.Context, linkedEmployeeID, employeeID string) bool {
 	if httpx.ActorType(ctx) == "agent" {
 		return false
 	}
-	if httpx.HasRole(httpx.Role(ctx), "manager") {
+	if employeeID != "" && linkedEmployeeID != "" && linkedEmployeeID == employeeID {
 		return true
+	}
+	if httpx.IsGranular(ctx) {
+		return httpx.HasPermission(ctx, "people.sensitive")
+	}
+	return httpx.HasRole(httpx.Role(ctx), "manager")
+}
+
+// canSeePay reports whether the caller may see pay amounts, bank hints and
+// sensitive personal fields for employeeID. Managers and above, custom roles
+// with people.sensitive, or the employee themself (linked login) may see
+// them. Other members and viewers see masked views.
+func (s *Service) canSeePay(ctx context.Context, tx pgx.Tx, employeeID string) bool {
+	if httpx.ActorType(ctx) == "agent" {
+		return false
 	}
 	var linked string
 	qerr := tx.QueryRow(ctx, `
 		select coalesce(employee_id::text,'') from memberships
 		where tenant_id=$1 and user_id=$2 limit 1`, httpx.TenantID(ctx), httpx.UserID(ctx)).Scan(&linked)
-	return qerr == nil && linked != "" && linked == employeeID
+	if qerr != nil {
+		linked = ""
+	}
+	return sensitiveAllowed(ctx, linked, employeeID)
 }
 
 // sensitiveFields names the fields hidden from non-privileged
@@ -364,6 +385,16 @@ func (s *Service) canSeePay(ctx context.Context, tx pgx.Tx, employeeID string) b
 var sensitiveFields = []string{
 	"date_of_birth", "emergency_contact", "nationality",
 	"work_permit_ref", "work_permit_expiry", "bank_last4", "terms",
+}
+
+// sensitiveCustomKeys are custom field names that hold restricted data.
+// They are removed for callers without people.sensitive permission.
+var sensitiveCustomKeys = map[string]bool{
+	"salary": true, "salary_cents": true, "annual_salary": true,
+	"bank_account": true, "bank_account_number": true, "account_number": true,
+	"routing_number": true, "sort_code": true, "iban": true,
+	"ssn": true, "social_security_number": true, "national_id": true,
+	"tax_id": true, "tin": true, "nin": true, "passport_number": true,
 }
 
 // maskView hides pay terms, bank hints and sensitive personal
@@ -376,6 +407,13 @@ func maskView(v *EmployeeView) {
 	v.Nationality = ""
 	v.WorkPermitRef = ""
 	v.WorkPermitExpiry = ""
+	if len(v.CustomFields) > 0 {
+		for k := range v.CustomFields {
+			if sensitiveCustomKeys[strings.ToLower(k)] {
+				delete(v.CustomFields, k)
+			}
+		}
+	}
 }
 
 // logSensitiveRead writes one row to hr_sensitive_read_log in the

@@ -73,31 +73,31 @@ func (s *Service) ListBenefitPlans(ctx context.Context) ([]BenefitPlanView, erro
 }
 
 type EnrollmentInput struct {
-	EmployeeID       string `json:"employee_id"`
-	PlanCode         string `json:"plan_code"`
-	CalcType         string `json:"calc_type"` // fixed|pct_gross|pct_taxable
-	EmployeeCents    int64  `json:"employee_cents"`
-	EmployeeBPS      int64  `json:"employee_bps"`
-	EmployerCents    int64  `json:"employer_cents"`
-	EmployerBPS      int64  `json:"employer_bps"`
-	AnnualCapCents   int64  `json:"annual_cap_cents"`
-	WaitingDays      int    `json:"waiting_days,omitempty"`
-	EffectiveFrom    string `json:"effective_from"`
-	EffectiveTo      string `json:"effective_to"`
+	EmployeeID     string `json:"employee_id"`
+	PlanCode       string `json:"plan_code"`
+	CalcType       string `json:"calc_type"` // fixed|pct_gross|pct_taxable
+	EmployeeCents  int64  `json:"employee_cents"`
+	EmployeeBPS    int64  `json:"employee_bps"`
+	EmployerCents  int64  `json:"employer_cents"`
+	EmployerBPS    int64  `json:"employer_bps"`
+	AnnualCapCents int64  `json:"annual_cap_cents"`
+	WaitingDays    int    `json:"waiting_days,omitempty"`
+	EffectiveFrom  string `json:"effective_from"`
+	EffectiveTo    string `json:"effective_to"`
 }
 
 type EnrollmentView struct {
-	ID              string `json:"id"`
-	EmployeeID      string `json:"employee_id"`
-	PlanCode        string `json:"plan_code"`
-	CalcType        string `json:"calc_type"`
-	EmployeeCents   int64  `json:"employee_cents"`
-	EmployeeBPS     int64  `json:"employee_bps"`
-	EmployerCents   int64  `json:"employer_cents"`
-	EmployerBPS     int64  `json:"employer_bps"`
-	AnnualCapCents  int64  `json:"annual_cap_cents"`
-	EffectiveFrom   string `json:"effective_from"`
-	Status          string `json:"status"`
+	ID             string `json:"id"`
+	EmployeeID     string `json:"employee_id"`
+	PlanCode       string `json:"plan_code"`
+	CalcType       string `json:"calc_type"`
+	EmployeeCents  int64  `json:"employee_cents"`
+	EmployeeBPS    int64  `json:"employee_bps"`
+	EmployerCents  int64  `json:"employer_cents"`
+	EmployerBPS    int64  `json:"employer_bps"`
+	AnnualCapCents int64  `json:"annual_cap_cents"`
+	EffectiveFrom  string `json:"effective_from"`
+	Status         string `json:"status"`
 }
 
 func (s *Service) CreateEnrollment(ctx context.Context, in EnrollmentInput) (EnrollmentView, error) {
@@ -299,16 +299,16 @@ func (s *Service) EndGarnishment(ctx context.Context, garnishmentID, effectiveTo
 // ---------- Recurring components ----------
 
 type ComponentCreateInput struct {
-	EmployeeID     string `json:"employee_id"`
-	Code           string `json:"code"`
-	Kind           string `json:"kind"` // earning|pretax|deduction|employer_cost
-	CalcType       string `json:"calc_type"` // fixed|pct_gross|pct_base
-	AmountCents    int64  `json:"amount_cents"`
-	PctBPS         int64  `json:"pct_bps"`
-	TaxFree        bool   `json:"tax_free,omitempty"`
-	EffectiveFrom  string `json:"effective_from"`
-	EffectiveTo    string `json:"effective_to"`
-	Note           string `json:"note"`
+	EmployeeID    string `json:"employee_id"`
+	Code          string `json:"code"`
+	Kind          string `json:"kind"`      // earning|pretax|deduction|employer_cost
+	CalcType      string `json:"calc_type"` // fixed|pct_gross|pct_base
+	AmountCents   int64  `json:"amount_cents"`
+	PctBPS        int64  `json:"pct_bps"`
+	TaxFree       bool   `json:"tax_free,omitempty"`
+	EffectiveFrom string `json:"effective_from"`
+	EffectiveTo   string `json:"effective_to"`
+	Note          string `json:"note"`
 }
 
 type ComponentView struct {
@@ -402,22 +402,22 @@ func (s *Service) ListComponents(ctx context.Context, employeeID string) ([]Comp
 // so a person can fix the data and retry (P5.2, scenario 13.21).
 
 type PaymentFile struct {
-	Scheme      string            `json:"scheme"`
-	Content     string            `json:"content"`
-	LineCount   int               `json:"line_count"`
-	TotalCents  int64             `json:"total_cents"`
-	RunID       string            `json:"run_id"`
-	Failed      []PaymentFailure  `json:"failed,omitempty"`
-	FailedCents int64             `json:"failed_cents,omitempty"`
-	BatchID     string            `json:"batch_id,omitempty"`
-	BatchStatus string            `json:"batch_status,omitempty"`
+	Scheme      string           `json:"scheme"`
+	Content     string           `json:"content"`
+	LineCount   int              `json:"line_count"`
+	TotalCents  int64            `json:"total_cents"`
+	RunID       string           `json:"run_id"`
+	Failed      []PaymentFailure `json:"failed,omitempty"`
+	FailedCents int64            `json:"failed_cents,omitempty"`
+	BatchID     string           `json:"batch_id,omitempty"`
+	BatchStatus string           `json:"batch_status,omitempty"`
 }
 
 type PaymentFailure struct {
-	EmployeeID string `json:"employee_id"`
-	Name       string `json:"name,omitempty"`
-	AmountCents int64 `json:"amount_cents"`
-	Reason     string `json:"reason"`
+	EmployeeID  string `json:"employee_id"`
+	Name        string `json:"name,omitempty"`
+	AmountCents int64  `json:"amount_cents"`
+	Reason      string `json:"reason"`
 }
 
 type fileLine struct {
@@ -625,12 +625,12 @@ func renderPaymentFile(scheme, runID string, lines []fileLine, total int64) (str
 	switch scheme {
 	case "ach":
 		// NACHA-style fixed-width text file. v1 generates a complete,
-// deterministic file; banks validate with the same rules. Amounts in cents.
+		// deterministic file; banks validate with the same rules. Amounts in cents.
 		b.WriteString(fmt.Sprintf("ACH-PAYROLL %s LINES=%d TOTAL=%d\n", runID, len(lines), total))
 		for _, l := range lines {
 			b.WriteString(fmt.Sprintf("22%09s%017d%-22s%-10s\n", leftPad(l.routing, 9), l.netCents, trunc(l.name, 22), trunc(l.ref, 10)))
 		}
-				b.WriteString("END\n")
+		b.WriteString("END\n")
 		b.WriteString(paymentChecksumTrailer(b.String()))
 	case "bacs":
 		b.WriteString(fmt.Sprintf("BACS-PAYROLL %s LINES=%d TOTAL=%d\n", runID, len(lines), total))

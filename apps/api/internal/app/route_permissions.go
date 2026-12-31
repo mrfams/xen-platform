@@ -47,6 +47,10 @@ func requiredPermission(method, path string) string {
 		return "people.manage"
 	case strings.HasPrefix(path, "/v1/employees"):
 		if read {
+			// Tax profiles, role history and documents carry sensitive pay data.
+			if strings.HasSuffix(path, "/tax-profile") || strings.HasSuffix(path, "/role-history") {
+				return "people.sensitive"
+			}
 			return "people.read"
 		}
 		return "people.manage"
@@ -119,7 +123,8 @@ func requiredPermission(method, path string) string {
 	case strings.HasPrefix(path, "/v1/reports/payroll") || strings.HasPrefix(path, "/v1/reports/overtime") ||
 		strings.HasPrefix(path, "/v1/reports/allowance") || strings.HasPrefix(path, "/v1/reports/salary") ||
 		strings.HasPrefix(path, "/v1/reports/budget"):
-		return "payroll.read"
+		// Payroll reports show individual pay. Only people.sensitive may read them.
+		return "people.sensitive"
 	case strings.HasPrefix(path, "/v1/reports/") || strings.HasPrefix(path, "/v1/accounts") ||
 		strings.HasPrefix(path, "/v1/parties"):
 		if read {
@@ -133,9 +138,10 @@ func requiredPermission(method, path string) string {
 		return "finance.create"
 
 	// Payroll.
-	case strings.HasPrefix(path, "/v1/pay-runs"):
+	case strings.HasPrefix(path, "/v1/pay-runs") || strings.HasPrefix(path, "/v1/payslips"):
 		if read {
-			return "payroll.read"
+			// Run lines and payslips show individual pay amounts.
+			return "people.sensitive"
 		}
 		switch {
 		case strings.Contains(path, "/approve"):
@@ -173,6 +179,10 @@ func requiredPermission(method, path string) string {
 	case path == "/v1/audit-log" || path == "/v1/audit-report.csv":
 		return "audit.read"
 	case strings.HasPrefix(path, "/v1/api-keys"):
+		return "api_keys.manage"
+	case strings.HasPrefix(path, "/v1/scim/tokens"):
+		return "api_keys.manage"
+	case strings.HasPrefix(path, "/v1/sso/"):
 		return "api_keys.manage"
 	case strings.HasPrefix(path, "/v1/packs/"):
 		return "org.update"

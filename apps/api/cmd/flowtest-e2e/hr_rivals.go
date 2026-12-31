@@ -242,7 +242,7 @@ func runRivals(store *db.Store, tenantID, userID, secondUserID string) {
 
 	// ---- engagement survey: scored, anonymous, small group hidden ----
 	surveyID, err := svc.CreateSurveyFull(ownerCtx, hr.SurveyInput{
-		Title: "Rivals eNPS "+swapDay, Question: "Recommend us?", Kind: "engagement", MinGroup: 3})
+		Title: "Rivals eNPS " + swapDay, Question: "Recommend us?", Kind: "engagement", MinGroup: 3})
 	must(err, prefix+"create survey")
 	if _, err := svc.CreateSurveyFull(memberCtx, hr.SurveyInput{Title: "nope", Kind: "engagement"}); err == nil {
 		fail("member created survey (admin required)")

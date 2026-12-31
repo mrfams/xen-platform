@@ -31,16 +31,16 @@ import (
 )
 
 type env struct {
-	ctx    context.Context
-	store  *db.Store
-	app    *app.Service
-	hr     *hr.Service
-	pay    *payroll.Service
-	acct   *accounting.Service
-	rules  *rules.Service
-	router http.Handler
-	seq    int64
-	sub    map[string]string // sub-check key -> failure message (empty when passed)
+	ctx      context.Context
+	store    *db.Store
+	app      *app.Service
+	hr       *hr.Service
+	pay      *payroll.Service
+	acct     *accounting.Service
+	rules    *rules.Service
+	router   http.Handler
+	seq      int64
+	sub      map[string]string // sub-check key -> failure message (empty when passed)
 	routeUse map[string]*routeUse
 	tableUse map[string]int
 }
@@ -355,10 +355,10 @@ func (e *env) auditPermissionRevocation() error {
 }
 
 type countryCase struct {
-	name, country, currency, pack      string
-	gross                              int64
-	paye, state, fica, other, pretax   int64
-	beforeTax, employer, net           int64
+	name, country, currency, pack    string
+	gross                            int64
+	paye, state, fica, other, pretax int64
+	beforeTax, employer, net         int64
 }
 
 func bdStr(l payroll.LineView, key string) string {
@@ -815,8 +815,8 @@ func (e *env) auditClockIn() error {
 func (e *env) auditPayslipDeductions() error {
 	cases := []struct {
 		name, country, currency, pack string
-		gross, before                int64
-		label                        string
+		gross, before                 int64
+		label                         string
 	}{
 		{"Kenya", "KE", "KES", "ke/2026", 5000000, 512500, "NSSF+SHIF+Housing"},
 		{"Tanzania", "TZ", "TZS", "tz/2026", 5000000, 500000, "NSSF"},

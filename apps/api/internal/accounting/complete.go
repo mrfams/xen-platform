@@ -19,23 +19,24 @@ import (
 // so tenants without the rule still post. Tenant edits the rule to change.
 func Mapping(ctx context.Context, tx pgx.Tx, tenantID string, rulesSvc *rules.Service) map[string]string {
 	m := map[string]string{
-		"cash":            "1010",
-		"receivable":      "1100",
-		"payable":         "2010",
-		"tax_payable":     "2100",
-		"revenue":         "4010",
-		"default_expense": "5030",
-		"asset":           "1510",
-		"accum":           "1520",
-		"depreciation":    "5040",
-		"tax_receivable":  "1150",
-		"wages_expense":   "5010",
+		"cash":                 "1010",
+		"receivable":           "1100",
+		"payable":              "2010",
+		"tax_payable":          "2100",
+		"revenue":              "4010",
+		"default_expense":      "5030",
+		"asset":                "1510",
+		"accum":                "1520",
+		"depreciation":         "5040",
+		"tax_receivable":       "1150",
+		"wages_expense":        "5010",
 		"employer_tax_expense": "5020",
-		"wages_payable":   "2110",
-		"payroll_tax_payable": "2100",
-		"cogs":            "5045",
-		"inventory":       "1300",
-		"opening_equity":  "3010",
+		"wages_payable":        "2110",
+		"payroll_tax_payable":  "2100",
+		"cogs":                 "5045",
+		"inventory":            "1300",
+		"opening_equity":       "3010",
+		"bad_debt":             "5055",
 	}
 	if rulesSvc == nil {
 		return m
@@ -75,28 +76,28 @@ func codeOr(m map[string]string, key, fallback string) string {
 // ---------- Parties ----------
 
 type PartyInput struct {
-	Kind            string `json:"kind"`
-	Name            string `json:"name"`
-	Email           string `json:"email"`
-	TaxID           string `json:"tax_id"`
-	Address         string `json:"address"`
-	TermsDays       int    `json:"terms_days"`
-	Currency        string `json:"currency"`
-	CreditLimitCents int64 `json:"credit_limit_cents"`
-	CreditHold      bool   `json:"credit_hold"`
+	Kind             string `json:"kind"`
+	Name             string `json:"name"`
+	Email            string `json:"email"`
+	TaxID            string `json:"tax_id"`
+	Address          string `json:"address"`
+	TermsDays        int    `json:"terms_days"`
+	Currency         string `json:"currency"`
+	CreditLimitCents int64  `json:"credit_limit_cents"`
+	CreditHold       bool   `json:"credit_hold"`
 }
 
 type PartyView struct {
-	ID              string `json:"id"`
-	Kind            string `json:"kind"`
-	Name            string `json:"name"`
-	Email           string `json:"email,omitempty"`
-	TaxID           string `json:"tax_id,omitempty"`
-	TermsDays       int    `json:"terms_days"`
-	Currency        string `json:"currency"`
-	Active          bool   `json:"active"`
-	CreditLimitCents int64 `json:"credit_limit_cents"`
-	CreditHold      bool   `json:"credit_hold"`
+	ID               string `json:"id"`
+	Kind             string `json:"kind"`
+	Name             string `json:"name"`
+	Email            string `json:"email,omitempty"`
+	TaxID            string `json:"tax_id,omitempty"`
+	TermsDays        int    `json:"terms_days"`
+	Currency         string `json:"currency"`
+	Active           bool   `json:"active"`
+	CreditLimitCents int64  `json:"credit_limit_cents"`
+	CreditHold       bool   `json:"credit_hold"`
 }
 
 func (s *Service) CreateParty(ctx context.Context, in PartyInput) (PartyView, error) {
@@ -155,21 +156,21 @@ func (s *Service) ListParties(ctx context.Context, kind string) ([]PartyView, er
 // ---------- Invoices: list, void, remaining ----------
 
 type DocView struct {
-	ID         string         `json:"id"`
-	Number     string         `json:"number"`
-	Counterparty string       `json:"counterparty"`
-	Status     string         `json:"status"`
-	IssueDate  string         `json:"issue_date"`
-	DueDate    string         `json:"due_date"`
-	Currency   string         `json:"currency"`
-	Subtotal   int64          `json:"subtotal_cents"`
-	Tax        int64          `json:"tax_cents"`
-	Total      int64          `json:"total_cents"`
-	Paid       int64          `json:"paid_cents"`
-	Credited   int64          `json:"credited_cents"`
-	Remaining  int64          `json:"remaining_cents"`
-	JournalID  string         `json:"journal_id,omitempty"`
-	Lines      []DocLineInput `json:"lines,omitempty"`
+	ID           string         `json:"id"`
+	Number       string         `json:"number"`
+	Counterparty string         `json:"counterparty"`
+	Status       string         `json:"status"`
+	IssueDate    string         `json:"issue_date"`
+	DueDate      string         `json:"due_date"`
+	Currency     string         `json:"currency"`
+	Subtotal     int64          `json:"subtotal_cents"`
+	Tax          int64          `json:"tax_cents"`
+	Total        int64          `json:"total_cents"`
+	Paid         int64          `json:"paid_cents"`
+	Credited     int64          `json:"credited_cents"`
+	Remaining    int64          `json:"remaining_cents"`
+	JournalID    string         `json:"journal_id,omitempty"`
+	Lines        []DocLineInput `json:"lines,omitempty"`
 }
 
 func (s *Service) ListInvoices(ctx context.Context, status string) ([]DocView, error) {
@@ -180,7 +181,7 @@ func (s *Service) ListInvoices(ctx context.Context, status string) ([]DocView, e
 			select i.id, i.number, i.customer_name, i.status, i.issue_date::text, i.due_date::text, i.currency,
 			  coalesce((select sum(il.quantity*il.unit_cents)::bigint from invoice_lines il where il.invoice_id=i.id),0),
 			  coalesce((select sum(tax_cents) from invoice_lines il where il.invoice_id=i.id),0),
-			  coalesce((select sum(amount_cents) from payments p where p.invoice_id=i.id and p.kind='invoice_payment'),0),
+			  coalesce((select sum(amount_cents) from payments p where p.invoice_id=i.id and p.kind in ('invoice_payment','write_off')),0),
 			  coalesce((select sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=i.id and cn.status='issued'),0)
 			from invoices i where i.tenant_id=$1 and ($2='' or i.status=$2) order by i.issue_date desc, i.number`,
 			tenantID, status)
@@ -338,7 +339,7 @@ func (s *Service) RecordInvoicePaymentV2(ctx context.Context, invoiceID string, 
 		if qerr != nil {
 			return httpx.NotFound("invoice not found")
 		}
-		_ = tx.QueryRow(ctx, `select coalesce(sum(amount_cents),0) from payments where invoice_id=$1 and tenant_id=$2 and kind='invoice_payment'`, invoiceID, tenantID).Scan(&paid)
+		_ = tx.QueryRow(ctx, `select coalesce(sum(amount_cents),0) from payments where invoice_id=$1 and tenant_id=$2 and kind in ('invoice_payment','write_off')`, invoiceID, tenantID).Scan(&paid)
 		_ = tx.QueryRow(ctx, `select coalesce(sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents),0) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=$1 and cn.status='issued'`, invoiceID).Scan(&credited)
 		remaining = total - paid - credited
 		if remaining <= 0 {
@@ -373,6 +374,14 @@ func (s *Service) RecordInvoicePaymentV2(ctx context.Context, invoiceID string, 
 			{AccountCode: cash, DebitCents: amount},
 			{AccountCode: codeOr(m, "receivable", "1100"), CreditCents: amount},
 		})
+	if err == nil && s.Store != nil {
+		_, _ = s.EnqueueWebhookEvent(ctx, "invoice.payment", map[string]any{
+			"invoice_id": invoiceID, "amount_cents": amount, "date": date, "method": method,
+		})
+		if status == "paid" {
+			_, _ = s.EnqueueWebhookEvent(ctx, "invoice.paid", map[string]any{"invoice_id": invoiceID})
+		}
+	}
 	return err
 }
 
@@ -615,14 +624,14 @@ func (s *Service) RecordBillPayment(ctx context.Context, billID string, amount i
 // ---------- Credit notes ----------
 
 type CreditNoteInput struct {
-	Number     string         `json:"number"`
-	InvoiceID  string         `json:"invoice_id"`
-	Customer   string         `json:"customer_name"`
-	Reason     string         `json:"reason"`
-	IssueDate  string         `json:"issue_date"`
-	Memo       string         `json:"memo"`
-	Issue      bool           `json:"issue"`
-	Lines      []DocLineInput `json:"lines"`
+	Number    string         `json:"number"`
+	InvoiceID string         `json:"invoice_id"`
+	Customer  string         `json:"customer_name"`
+	Reason    string         `json:"reason"`
+	IssueDate string         `json:"issue_date"`
+	Memo      string         `json:"memo"`
+	Issue     bool           `json:"issue"`
+	Lines     []DocLineInput `json:"lines"`
 }
 
 func (s *Service) CreateCreditNote(ctx context.Context, in CreditNoteInput) (string, error) {
@@ -763,7 +772,7 @@ func (s *Service) IssueCreditNote(ctx context.Context, cnID string) (string, err
 		if invID != "" {
 			var total, paid, credited int64
 			_ = tx.QueryRow(ctx, `select coalesce(sum(il.quantity*il.unit_cents)::bigint + sum(il.tax_cents),0) from invoice_lines il where il.invoice_id=$1 and il.tenant_id=$2`, invID, tenantID).Scan(&total)
-			_ = tx.QueryRow(ctx, `select coalesce(sum(amount_cents),0) from payments where invoice_id=$1 and tenant_id=$2 and kind='invoice_payment'`, invID, tenantID).Scan(&paid)
+			_ = tx.QueryRow(ctx, `select coalesce(sum(amount_cents),0) from payments where invoice_id=$1 and tenant_id=$2 and kind in ('invoice_payment','write_off')`, invID, tenantID).Scan(&paid)
 			_ = tx.QueryRow(ctx, `select coalesce(sum(cl.quantity*cl.unit_cents)::bigint + sum(cl.tax_cents),0) from credit_note_lines cl join credit_notes cn on cn.id=cl.credit_note_id where cn.invoice_id=$1 and cn.status='issued'`, invID).Scan(&credited)
 			if total > 0 && paid+credited >= total {
 				_, _ = tx.Exec(ctx, `update invoices set status='paid' where id=$1 and tenant_id=$2`, invID, tenantID)
@@ -806,9 +815,9 @@ func (s *Service) ListCreditNotes(ctx context.Context) ([]DocView, error) {
 // ---------- Opening balances ----------
 
 type OpeningInput struct {
-	AccountCode   string `json:"account_code"`
-	BalanceCents  int64  `json:"balance_cents"` // debit positive, credit negative
-	AsOfDate      string `json:"as_of_date"`
+	AccountCode  string `json:"account_code"`
+	BalanceCents int64  `json:"balance_cents"` // debit positive, credit negative
+	AsOfDate     string `json:"as_of_date"`
 }
 
 // SetOpeningBalances posts one balanced opening journal per date:
@@ -892,11 +901,11 @@ func (s *Service) ListOpeningBalances(ctx context.Context) ([]OpeningInput, erro
 // ---------- FX rates ----------
 
 type FXInput struct {
-	Base     string `json:"base_currency"`
-	Quote    string `json:"quote_currency"`
-	RateMicros int64 `json:"rate_micros"`
-	Date     string `json:"effective_date"`
-	Source   string `json:"source"`
+	Base       string `json:"base_currency"`
+	Quote      string `json:"quote_currency"`
+	RateMicros int64  `json:"rate_micros"`
+	Date       string `json:"effective_date"`
+	Source     string `json:"source"`
 }
 
 func (s *Service) SetFXRate(ctx context.Context, in FXInput) error {
@@ -970,9 +979,9 @@ func (s *Service) ConvertCents(ctx context.Context, amount int64, from, to, date
 // ---------- Budgets ----------
 
 type BudgetLineInput struct {
-	AccountCode  string `json:"account_code"`
-	Month        int    `json:"month"`
-	AmountCents  int64  `json:"amount_cents"`
+	AccountCode string `json:"account_code"`
+	Month       int    `json:"month"`
+	AmountCents int64  `json:"amount_cents"`
 }
 
 func (s *Service) CreateBudget(ctx context.Context, name string, year int, lines []BudgetLineInput) (string, error) {
@@ -1015,7 +1024,7 @@ type BudgetVariance struct {
 	AccountCode string `json:"account_code"`
 	Month       int    `json:"month"`
 	BudgetCents int64  `json:"budget_cents"`
-	ActualCents int64  `json:"actual_cents"` // debit-positive net for the month
+	ActualCents int64  `json:"actual_cents"`   // debit-positive net for the month
 	Variance    int64  `json:"variance_cents"` // actual - budget
 }
 
@@ -1091,14 +1100,14 @@ func (s *Service) BudgetVsActual(ctx context.Context, budgetID string) ([]Budget
 // ---------- Fixed assets & depreciation ----------
 
 type AssetInput struct {
-	Name               string `json:"name"`
-	AssetAccount       string `json:"asset_account_code"`
-	AccumAccount       string `json:"accum_account_code"`
-	ExpenseAccount     string `json:"expense_account_code"`
-	CostCents          int64  `json:"cost_cents"`
-	SalvageCents       int64  `json:"salvage_cents"`
-	AcquiredDate       string `json:"acquired_date"`
-	UsefulLifeMonths   int    `json:"useful_life_months"`
+	Name             string `json:"name"`
+	AssetAccount     string `json:"asset_account_code"`
+	AccumAccount     string `json:"accum_account_code"`
+	ExpenseAccount   string `json:"expense_account_code"`
+	CostCents        int64  `json:"cost_cents"`
+	SalvageCents     int64  `json:"salvage_cents"`
+	AcquiredDate     string `json:"acquired_date"`
+	UsefulLifeMonths int    `json:"useful_life_months"`
 }
 
 type AssetView struct {
@@ -1296,21 +1305,21 @@ func (s *Service) PostDepreciation(ctx context.Context, assetID, periodMonth str
 // ---------- Bank reconciliation ----------
 
 type BankLineInput struct {
-	Date     string `json:"txn_date"`
-	Text     string `json:"description"`
-	Amount   int64  `json:"amount_cents"` // signed cents
+	Date   string `json:"txn_date"`
+	Text   string `json:"description"`
+	Amount int64  `json:"amount_cents"` // signed cents
 }
 
 type BankRecView struct {
-	ID string `json:"id"`
-	BankAccountCode string `json:"bank_account_code"`
-	StatementDate string `json:"statement_date"`
-	StatementBalance int64 `json:"statement_balance_cents"`
-	LinesTotal int64 `json:"lines_total_cents"`
-	MatchedLines int `json:"matched_lines"`
-	TotalLines int `json:"total_lines"`
-	UnmatchedCents int64 `json:"unmatched_cents"`
-	Reconciled bool `json:"reconciled"`
+	ID               string `json:"id"`
+	BankAccountCode  string `json:"bank_account_code"`
+	StatementDate    string `json:"statement_date"`
+	StatementBalance int64  `json:"statement_balance_cents"`
+	LinesTotal       int64  `json:"lines_total_cents"`
+	MatchedLines     int    `json:"matched_lines"`
+	TotalLines       int    `json:"total_lines"`
+	UnmatchedCents   int64  `json:"unmatched_cents"`
+	Reconciled       bool   `json:"reconciled"`
 }
 
 func (s *Service) CreateReconciliation(ctx context.Context, bankCode, stmtDate string, stmtBalance int64, lines []BankLineInput) (string, error) {
@@ -1456,12 +1465,12 @@ func (s *Service) ListReconciliations(ctx context.Context) ([]BankRecView, error
 // ---------- Recurring journals ----------
 
 type RecurringInput struct {
-	Name      string              `json:"name"`
-	Memo      string              `json:"memo"`
-	Lines     []JournalLineInput  `json:"lines"`
-	Frequency string              `json:"frequency"`
-	NextDate  string              `json:"next_date"`
-	Active    bool                `json:"active"`
+	Name      string             `json:"name"`
+	Memo      string             `json:"memo"`
+	Lines     []JournalLineInput `json:"lines"`
+	Frequency string             `json:"frequency"`
+	NextDate  string             `json:"next_date"`
+	Active    bool               `json:"active"`
 }
 
 func (s *Service) CreateRecurring(ctx context.Context, in RecurringInput) (string, error) {
@@ -1649,12 +1658,12 @@ func (s *Service) PeriodCloseChecklistAndLock(ctx context.Context, periodID stri
 // ---------- Reports: GL, cash flow ----------
 
 type GLLine struct {
-	Date      string `json:"date"`
-	Journal   string `json:"journal_number"`
-	Memo      string `json:"memo,omitempty"`
-	Debit     int64  `json:"debit_cents"`
-	Credit    int64  `json:"credit_cents"`
-	Running   int64  `json:"running_cents"` // debit-positive running balance
+	Date    string `json:"date"`
+	Journal string `json:"journal_number"`
+	Memo    string `json:"memo,omitempty"`
+	Debit   int64  `json:"debit_cents"`
+	Credit  int64  `json:"credit_cents"`
+	Running int64  `json:"running_cents"` // debit-positive running balance
 }
 
 func (s *Service) GeneralLedger(ctx context.Context, accountCode, from, to string) ([]GLLine, int64, error) {
@@ -1755,12 +1764,13 @@ func (s *Service) CashFlow(ctx context.Context, from, to string) (map[string]any
 				op += amt
 			case "depreciation", "asset":
 				inv += amt
+			case "loan", "owner_contribution", "equity", "dividend", "financing", "capital":
+				fin += amt
 			case "opening_balance", "journal", "":
 				oth += amt
 			default:
 				oth += amt
 			}
-			_ = fin
 		}
 		if err := rows.Err(); err != nil {
 			return err

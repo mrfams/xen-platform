@@ -31,10 +31,10 @@ type ApprovalLimitsInput struct {
 }
 
 type ApprovalLimitsView struct {
-	LimitCents     int64  `json:"limit_cents"`
-	SecondApprover bool   `json:"second_approver"`
-	AgentMaxCents  int64  `json:"agent_max_cents"`
-	HasRow         bool   `json:"has_row"`
+	LimitCents     int64 `json:"limit_cents"`
+	SecondApprover bool  `json:"second_approver"`
+	AgentMaxCents  int64 `json:"agent_max_cents"`
+	HasRow         bool  `json:"has_row"`
 }
 
 // approvalDecision is pure: given run gross total, limits, actor

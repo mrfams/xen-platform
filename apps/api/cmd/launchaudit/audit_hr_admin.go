@@ -195,7 +195,7 @@ func (e *env) auditHRAdmin() error {
 	// Custom record type and record: create, list, submit, decide.
 	code, typ, raw := do("custom type", adminToken, "POST", "/v1/hr-custom-record-types", map[string]any{
 		"code": "AUDDOC", "name": "Audit Doc",
-		"fields": []map[string]any{{"key": "amount", "label": "Amount", "type": "number", "required": true}},
+		"fields":         []map[string]any{{"key": "amount", "label": "Amount", "type": "number", "required": true}},
 		"approval_chain": []string{"manager"},
 	}, http.StatusCreated)
 	typeID := jstr(typ, "id")

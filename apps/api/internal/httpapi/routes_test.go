@@ -63,7 +63,13 @@ func TestRouteGateEvidence(t *testing.T) {
 		case "/healthz", "/readyz",
 			"/v1/auth/signup", "/v1/auth/login", "/v1/auth/refresh", "/v1/auth/logout",
 			"/v1/auth/forgot", "/v1/auth/reset", "/v1/auth/verify", "/v1/auth/mfa/verify",
-			"/v1/auth/oidc", "/v1/contact":
+			"/v1/auth/oidc", "/v1/auth/oidc/login", "/v1/auth/oidc/callback",
+			"/v1/auth/sso/resolve", "/v1/auth/sso/start", "/v1/auth/sso/callback",
+			"/v1/auth/sso/saml/acs", "/v1/auth/saml/metadata",
+			"/v1/oauth/token", "/v1/contact":
+			return true
+		}
+		if strings.HasPrefix(path, "/v1/connectors/stripe/webhook/") {
 			return true
 		}
 		return strings.HasPrefix(path, "/v1/invite/")

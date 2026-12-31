@@ -23,13 +23,13 @@ import (
 // those entries through its existing query. There is one path to pay.
 
 type TimeRule struct {
-	Code                 string `json:"code"`
-	Name                 string `json:"name"`
-	OvertimeDaily        int    `json:"overtime_after_daily_hundredths"`
-	OvertimeWeekly       int    `json:"overtime_after_weekly_hundredths"`
-	RoundToMinutes       int    `json:"round_to_minutes"`
-	Active               bool   `json:"active"`
-	Note                 string `json:"note"`
+	Code           string `json:"code"`
+	Name           string `json:"name"`
+	OvertimeDaily  int    `json:"overtime_after_daily_hundredths"`
+	OvertimeWeekly int    `json:"overtime_after_weekly_hundredths"`
+	RoundToMinutes int    `json:"round_to_minutes"`
+	Active         bool   `json:"active"`
+	Note           string `json:"note"`
 }
 
 type TimesheetLine struct {
@@ -187,19 +187,11 @@ func (s *Service) BuildTimesheet(ctx context.Context, employeeID, periodStart, p
 		if err != nil {
 			return err
 		}
-		var snapDaily, snapWeekly *int
-		_ = tx.QueryRow(ctx, `select rule_daily_snapshot, rule_weekly_snapshot from timesheets where id=$1 and tenant_id=$2`,
-			sheetID, httpx.TenantID(ctx)).Scan(&snapDaily, &snapWeekly)
-		if existing != "" && snapDaily != nil {
-			rule.OvertimeDaily = *snapDaily
-			if snapWeekly != nil {
-				rule.OvertimeWeekly = *snapWeekly
-			}
-		} else {
-			if _, err := tx.Exec(ctx, `update timesheets set rule_daily_snapshot=$2, rule_weekly_snapshot=$3
-				where id=$1 and tenant_id=$4`, sheetID, rule.OvertimeDaily, rule.OvertimeWeekly, httpx.TenantID(ctx)); err != nil {
-				return err
-			}
+		// A draft or rejected sheet always rebuilds with the current rule.
+		// Approved and locked sheets are frozen and never reach this path.
+		if _, err := tx.Exec(ctx, `update timesheets set rule_daily_snapshot=$2, rule_weekly_snapshot=$3
+			where id=$1 and tenant_id=$4`, sheetID, rule.OvertimeDaily, rule.OvertimeWeekly, httpx.TenantID(ctx)); err != nil {
+			return err
 		}
 
 		// Approved time entries by day and kind.

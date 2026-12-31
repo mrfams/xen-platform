@@ -3,6 +3,8 @@ package db
 import (
 	"context"
 	"fmt"
+	"os"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -38,6 +40,52 @@ func (queryTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndDa
 // Store wraps the Postgres pool. It is the only writer of business data.
 type Store struct {
 	Pool *pgxpool.Pool
+	// OnTx, when set, is called after each tenant/user transaction with its
+	// duration and result. Tracing uses it for DB spans.
+	OnTx func(ctx context.Context, tenantID string, d time.Duration, err error)
+}
+
+// poolSettings holds the connection pool and safety limits, read from env.
+type poolSettings struct {
+	MaxConns         int32
+	StatementTimeout time.Duration
+	LockTimeout      time.Duration
+	IdleInTxTimeout  time.Duration
+}
+
+// readPoolSettings reads DB_MAX_CONNS (default 10, cap 100),
+// DB_STATEMENT_TIMEOUT_MS (default 15000), DB_LOCK_TIMEOUT_MS (default 5000),
+// and DB_IDLE_IN_TX_TIMEOUT_MS (default 30000). Invalid or zero values fall
+// back to the defaults so a bad env var cannot remove the safety caps.
+func readPoolSettings() poolSettings {
+	return poolSettings{
+		MaxConns:         int32(clampInt(envInt("DB_MAX_CONNS", 10), 1, 100)),
+		StatementTimeout: time.Duration(clampInt(envInt("DB_STATEMENT_TIMEOUT_MS", 15000), 100, 600000)) * time.Millisecond,
+		LockTimeout:      time.Duration(clampInt(envInt("DB_LOCK_TIMEOUT_MS", 5000), 100, 60000)) * time.Millisecond,
+		IdleInTxTimeout:  time.Duration(clampInt(envInt("DB_IDLE_IN_TX_TIMEOUT_MS", 30000), 1000, 600000)) * time.Millisecond,
+	}
+}
+
+func envInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
+}
+
+func clampInt(n, lo, hi int) int {
+	if n < lo {
+		return lo
+	}
+	if n > hi {
+		return hi
+	}
+	return n
 }
 
 // New creates a pool and checks the connection.
@@ -46,9 +94,19 @@ func New(ctx context.Context, url string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse database url: %w", err)
 	}
-	cfg.MaxConns = 10
+	ps := readPoolSettings()
+	cfg.MaxConns = ps.MaxConns
 	cfg.MaxConnLifetime = time.Hour
 	cfg.MaxConnIdleTime = 15 * time.Minute
+	cfg.HealthCheckPeriod = 30 * time.Second
+	// Per-session safety caps: no request can hold a connection forever, and
+	// a stuck lock wait or idle transaction is cancelled by the database.
+	if cfg.ConnConfig.RuntimeParams == nil {
+		cfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	cfg.ConnConfig.RuntimeParams["statement_timeout"] = strconv.FormatInt(ps.StatementTimeout.Milliseconds(), 10)
+	cfg.ConnConfig.RuntimeParams["lock_timeout"] = strconv.FormatInt(ps.LockTimeout.Milliseconds(), 10)
+	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = strconv.FormatInt(ps.IdleInTxTimeout.Milliseconds(), 10)
 	cfg.ConnConfig.Tracer = queryTracer{}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -88,7 +146,13 @@ func (s *Store) WithUser(ctx context.Context, userID string, fn func(pgx.Tx) err
 	return s.withContext(ctx, "", userID, fn)
 }
 
-func (s *Store) withContext(ctx context.Context, tenantID, userID string, fn func(pgx.Tx) error) error {
+func (s *Store) withContext(ctx context.Context, tenantID, userID string, fn func(pgx.Tx) error) (retErr error) {
+	start := time.Now()
+	defer func() {
+		if s.OnTx != nil {
+			s.OnTx(ctx, tenantID, time.Since(start), retErr)
+		}
+	}()
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err

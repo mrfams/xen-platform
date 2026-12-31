@@ -215,11 +215,11 @@ func (s *Service) ListEntities(ctx context.Context) ([]EntityView, error) {
 }
 
 type CostCenterInput struct {
-	Code          string `json:"code"`
-	Name          string `json:"name"`
-	OwnerID       string `json:"owner_employee_id"`
-	DepartmentID  string `json:"department_id"`
-	Active        *bool  `json:"active"`
+	Code         string `json:"code"`
+	Name         string `json:"name"`
+	OwnerID      string `json:"owner_employee_id"`
+	DepartmentID string `json:"department_id"`
+	Active       *bool  `json:"active"`
 }
 
 type CostCenterView struct {
@@ -481,18 +481,17 @@ func (s *Service) SetDepartmentMeta(ctx context.Context, deptID, managerID, cost
 }
 
 type AssignmentInput struct {
-	EmployeeID   string `json:"employee_id"`
-	DepartmentID string `json:"department_id"`
-	EntityID     string `json:"entity_id"`
-	CostCenterID string `json:"cost_center_id"`
-	ProjectID    string `json:"project_id"`
-	PositionID   string `json:"position_id"`
-	Location     string `json:"location"`
+	EmployeeID        string  `json:"employee_id"`
+	DepartmentID      string  `json:"department_id"`
+	EntityID          string  `json:"entity_id"`
+	CostCenterID      string  `json:"cost_center_id"`
+	ProjectID         string  `json:"project_id"`
+	PositionID        string  `json:"position_id"`
+	Location          string  `json:"location"`
 	AllocationPercent float64 `json:"allocation_percent"`
-	EffectiveFrom string `json:"effective_from"`
-	EffectiveTo   string `json:"effective_to,omitempty"`
+	EffectiveFrom     string  `json:"effective_from"`
+	EffectiveTo       string  `json:"effective_to,omitempty"`
 }
-
 
 // AssignEmployee records a dated assignment and mirrors it onto employees.
 // Role history keeps the department move fact with its date.
@@ -577,11 +576,11 @@ func (s *Service) AssignEmployee(ctx context.Context, in AssignmentInput) (strin
 }
 
 type HeadcountPlanInput struct {
-	DepartmentID string `json:"department_id"`
-	EntityID     string `json:"entity_id"`
-	PeriodMonth  string `json:"period_month"`
-	Planned      int    `json:"planned"`
-	PlannedCostCents int64 `json:"planned_cost_cents"`
+	DepartmentID     string `json:"department_id"`
+	EntityID         string `json:"entity_id"`
+	PeriodMonth      string `json:"period_month"`
+	Planned          int    `json:"planned"`
+	PlannedCostCents int64  `json:"planned_cost_cents"`
 }
 
 func (s *Service) UpsertHeadcountPlan(ctx context.Context, in HeadcountPlanInput) error {
@@ -604,16 +603,16 @@ func (s *Service) UpsertHeadcountPlan(ctx context.Context, in HeadcountPlanInput
 }
 
 type HeadcountRow struct {
-	DepartmentID string `json:"department_id"`
-	Department   string `json:"department"`
-	EntityID     string `json:"entity_id"`
-	Entity       string `json:"entity"`
-	Planned      int    `json:"planned"`
-	PlannedCostCents int64 `json:"planned_cost_cents"`
-	Actual       int    `json:"actual"`
-	Variance     int    `json:"variance"`
-	ActualCostCents int64 `json:"actual_cost_cents"`
-	CostVarianceCents int64 `json:"cost_variance_cents"`
+	DepartmentID      string `json:"department_id"`
+	Department        string `json:"department"`
+	EntityID          string `json:"entity_id"`
+	Entity            string `json:"entity"`
+	Planned           int    `json:"planned"`
+	PlannedCostCents  int64  `json:"planned_cost_cents"`
+	Actual            int    `json:"actual"`
+	Variance          int    `json:"variance"`
+	ActualCostCents   int64  `json:"actual_cost_cents"`
+	CostVarianceCents int64  `json:"cost_variance_cents"`
 }
 
 // HeadcountReport compares plans with actual active employees and the
@@ -691,17 +690,17 @@ func (s *Service) HeadcountReport(ctx context.Context, periodMonth string) ([]He
 }
 
 type OrgNode struct {
-	DepartmentID string    `json:"department_id"`
-	Name         string    `json:"name"`
-	Code         string    `json:"code"`
-	ParentID     string    `json:"parent_id,omitempty"`
-	ManagerID    string    `json:"manager_employee_id,omitempty"`
-	ManagerName  string    `json:"manager_name,omitempty"`
-	CostCenterID string    `json:"cost_center_id,omitempty"`
-	EntityID     string    `json:"entity_id,omitempty"`
-	Headcount    int       `json:"headcount"`
+	DepartmentID string         `json:"department_id"`
+	Name         string         `json:"name"`
+	Code         string         `json:"code"`
+	ParentID     string         `json:"parent_id,omitempty"`
+	ManagerID    string         `json:"manager_employee_id,omitempty"`
+	ManagerName  string         `json:"manager_name,omitempty"`
+	CostCenterID string         `json:"cost_center_id,omitempty"`
+	EntityID     string         `json:"entity_id,omitempty"`
+	Headcount    int            `json:"headcount"`
 	Positions    []PositionView `json:"positions"`
-	Children     []OrgNode `json:"children"`
+	Children     []OrgNode      `json:"children"`
 }
 
 // OrgChart builds the department tree with managers, headcounts and slots.
@@ -710,7 +709,7 @@ type OrgNode struct {
 func (s *Service) OrgChart(ctx context.Context, asOf string) ([]OrgNode, error) {
 	type dept struct {
 		id, name, code, parent, manager, managerName, cc, ent string
-		count int
+		count                                                 int
 	}
 	var depts []dept
 	var positions []PositionView
@@ -828,15 +827,15 @@ func (s *Service) OrgChart(ctx context.Context, asOf string) ([]OrgNode, error) 
 }
 
 type DeptCostRow struct {
-	DepartmentID string `json:"department_id"`
-	Department   string `json:"department"`
-	EntityID     string `json:"entity_id"`
-	CostCenterID string `json:"cost_center_id"`
-	CostCenter   string `json:"cost_center"`
-	GrossCents   int64  `json:"gross_cents"`
-	EmployerCents int64 `json:"employer_cost_cents"`
-	NetCents     int64  `json:"net_cents"`
-	Lines        int    `json:"lines"`
+	DepartmentID  string `json:"department_id"`
+	Department    string `json:"department"`
+	EntityID      string `json:"entity_id"`
+	CostCenterID  string `json:"cost_center_id"`
+	CostCenter    string `json:"cost_center"`
+	GrossCents    int64  `json:"gross_cents"`
+	EmployerCents int64  `json:"employer_cost_cents"`
+	NetCents      int64  `json:"net_cents"`
+	Lines         int    `json:"lines"`
 }
 
 // DeptCost sums posted payroll lines by the assignment snapshot taken at

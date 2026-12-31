@@ -99,7 +99,7 @@ func (s *Service) AlertOverdueBills(ctx context.Context) (int, error) {
 			from bills b
 			where b.status in ('draft','approved','partial')
 			  and b.due_date < current_date
-			order by b.due_date`, )
+			order by b.due_date`)
 		if err != nil {
 			return err
 		}

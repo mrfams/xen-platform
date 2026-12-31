@@ -172,7 +172,7 @@ func (s *Server) org(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /v1/invitations/bulk", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Invites       []struct {
+			Invites []struct {
 				Email string `json:"email"`
 				Role  string `json:"role"`
 			} `json:"invites"`

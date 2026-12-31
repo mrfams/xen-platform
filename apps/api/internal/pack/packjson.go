@@ -25,22 +25,22 @@ var packFS embed.FS
 // are data: rates, order, side, base, cumulative flag, account code,
 // tax group, legacy slot and exemption flag. The engine loops lines.
 type PackJSON struct {
-	Key             string         `json:"key"`
-	Name            string         `json:"name"`
-	Year            int            `json:"year"`
-	Country         string         `json:"country"`
-	Currency        string         `json:"currency"`
-	EffectiveFrom   string         `json:"effective_from"`
-	EffectiveTo     *string        `json:"effective_to"`
-	Source          string         `json:"source"`
-	Status          string         `json:"status"` // draft|verified|published; draft installs as approved rules for testing but is labelled draft; published requires tests (already gated)
-	TaxYearStartMD  *TaxYearStart  `json:"tax_year_start"`
-	SupplementalBPS int64          `json:"supplemental_bps"`
-	Accounts        []Account      `json:"accounts"`
-	PayElements     []PayElement   `json:"pay_elements"`
-	Lines           []PackLine     `json:"lines"`
+	Key             string            `json:"key"`
+	Name            string            `json:"name"`
+	Year            int               `json:"year"`
+	Country         string            `json:"country"`
+	Currency        string            `json:"currency"`
+	EffectiveFrom   string            `json:"effective_from"`
+	EffectiveTo     *string           `json:"effective_to"`
+	Source          string            `json:"source"`
+	Status          string            `json:"status"` // draft|verified|published; draft installs as approved rules for testing but is labelled draft; published requires tests (already gated)
+	TaxYearStartMD  *TaxYearStart     `json:"tax_year_start"`
+	SupplementalBPS int64             `json:"supplemental_bps"`
+	Accounts        []Account         `json:"accounts"`
+	PayElements     []PayElement      `json:"pay_elements"`
+	Lines           []PackLine        `json:"lines"`
 	JournalMapping  map[string]string `json:"journal_mapping"`
-	PaymentScheme   string         `json:"payment_scheme"`
+	PaymentScheme   string            `json:"payment_scheme"`
 }
 
 // TaxYearStart is {start_month,start_day} as data.
@@ -51,27 +51,27 @@ type TaxYearStart struct {
 
 // PackLine is one statutory line in a pack file.
 type PackLine struct {
-	Code     string `json:"code"`
-	Name     string `json:"name"`
-	Module   string `json:"module"`
-	Expression string `json:"expression"`
-	Side     string `json:"side"`      // worker|employer|both
-	Base     string `json:"base"`      // taxable|gross
-	Order    int    `json:"order"`
-	Cumulative bool `json:"cumulative"`
-	AccountCode string `json:"account_code"`
-	TaxGroup string `json:"tax_group"`
-	Slot     string `json:"slot"`      // legacy column: federal|state|fica|futa|"" (parity only)
-	ExemptFlag string `json:"exempt_flag"`
-	TrailingEmployerShareBPS int64 `json:"trailing_employer_share_bps"`
-	BeforeTax bool `json:"before_tax"`
-	MirrorEmployer bool `json:"mirror_employer"`
+	Code                     string `json:"code"`
+	Name                     string `json:"name"`
+	Module                   string `json:"module"`
+	Expression               string `json:"expression"`
+	Side                     string `json:"side"` // worker|employer|both
+	Base                     string `json:"base"` // taxable|gross
+	Order                    int    `json:"order"`
+	Cumulative               bool   `json:"cumulative"`
+	AccountCode              string `json:"account_code"`
+	TaxGroup                 string `json:"tax_group"`
+	Slot                     string `json:"slot"` // legacy column: federal|state|fica|futa|"" (parity only)
+	ExemptFlag               string `json:"exempt_flag"`
+	TrailingEmployerShareBPS int64  `json:"trailing_employer_share_bps"`
+	BeforeTax                bool   `json:"before_tax"`
+	MirrorEmployer           bool   `json:"mirror_employer"`
 	// Condition is an optional eligibility rule over employee
 	// attributes (spec section 10). Raw JSON here to avoid an import
 	// cycle: the engine parses it into payroll.Condition when it
 	// loads statutory lines. Nil = always applies.
-	Condition json.RawMessage `json:"condition,omitempty"`
-	Tests    []rulcalc.TestCase `json:"tests"`
+	Condition json.RawMessage    `json:"condition,omitempty"`
+	Tests     []rulcalc.TestCase `json:"tests"`
 }
 
 // LineVersion is "gm-2026" style pack key + version marker stored on payslips.
@@ -234,24 +234,24 @@ func (p PackJSON) Test() error {
 // statutory metadata travels with the expression as data.
 func (l PackLine) ParamsJSON(p PackJSON) map[string]any {
 	m := map[string]any{
-		"statutory":      true,
-		"name":           l.Name,
-		"side":           l.Side,
-		"base":           l.Base,
-		"order":          l.Order,
-		"cumulative":     l.Cumulative,
-		"account_code":   l.AccountCode,
-		"tax_group":      l.TaxGroup,
-		"slot":           l.Slot,
-		"exempt_flag":    l.ExemptFlag,
-		"pack_key":       p.Key,
-		"pack_version":   p.Key,
-		"pack_status":    p.Status,
-		"currency":       p.Currency,
+		"statutory":                   true,
+		"name":                        l.Name,
+		"side":                        l.Side,
+		"base":                        l.Base,
+		"order":                       l.Order,
+		"cumulative":                  l.Cumulative,
+		"account_code":                l.AccountCode,
+		"tax_group":                   l.TaxGroup,
+		"slot":                        l.Slot,
+		"exempt_flag":                 l.ExemptFlag,
+		"pack_key":                    p.Key,
+		"pack_version":                p.Key,
+		"pack_status":                 p.Status,
+		"currency":                    p.Currency,
 		"trailing_employer_share_bps": l.TrailingEmployerShareBPS,
-		"before_tax": l.BeforeTax,
-		"mirror_employer": l.MirrorEmployer,
-		"condition": l.Condition,
+		"before_tax":                  l.BeforeTax,
+		"mirror_employer":             l.MirrorEmployer,
+		"condition":                   l.Condition,
 	}
 	return m
 }

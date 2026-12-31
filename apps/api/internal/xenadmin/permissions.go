@@ -138,36 +138,36 @@ var defaultRoles = []roleSeed{
 }
 
 type ResourceDef struct {
-	Name        string
-	Label       string
-	Group       string
-	Table       string
-	PK          string
-	PKType      string
-	ReadPerm    string
-	WritePerm   string
-	DeletePerm  string
-	SearchCols  []string
-	OrderBy     string
-	Fields      []FieldDef
-	Deletable   bool
-	Versioned   bool
+	Name         string
+	Label        string
+	Group        string
+	Table        string
+	PK           string
+	PKType       string
+	ReadPerm     string
+	WritePerm    string
+	DeletePerm   string
+	SearchCols   []string
+	OrderBy      string
+	Fields       []FieldDef
+	Deletable    bool
+	Versioned    bool
 	ScopeTickets bool
-	Special     string
+	Special      string
 }
 
 type FieldDef struct {
-	Name     string `json:"name"`
-	Label    string `json:"label"`
-	Type     string `json:"type"`
-	Required bool   `json:"required"`
-	Options  []string `json:"options,omitempty"`
-	Ref      string `json:"ref,omitempty"`
-	RefLabel string `json:"ref_label,omitempty"`
-	Help     string `json:"help,omitempty"`
-	ReadOnly bool   `json:"read_only,omitempty"`
-	HideList bool   `json:"hide_list,omitempty"`
-	Sensitive bool  `json:"sensitive,omitempty"`
+	Name      string   `json:"name"`
+	Label     string   `json:"label"`
+	Type      string   `json:"type"`
+	Required  bool     `json:"required"`
+	Options   []string `json:"options,omitempty"`
+	Ref       string   `json:"ref,omitempty"`
+	RefLabel  string   `json:"ref_label,omitempty"`
+	Help      string   `json:"help,omitempty"`
+	ReadOnly  bool     `json:"read_only,omitempty"`
+	HideList  bool     `json:"hide_list,omitempty"`
+	Sensitive bool     `json:"sensitive,omitempty"`
 }
 
 func f(name, label, typ string, req bool, opts ...string) FieldDef {

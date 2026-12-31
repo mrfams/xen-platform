@@ -84,17 +84,17 @@ func (s *Service) alertPaymentFailures(ctx context.Context, runID string, failed
 // AuditLogView is one customer-visible audit row: who did what, when, and
 // the old and new values. Tenant scoped by SQL and by row-level security.
 type AuditLogView struct {
-	ID         int64           `json:"id"`
-	ActorType  string          `json:"actor_type"`
-	ActorID    string          `json:"actor_id"`
-	ActorEmail string          `json:"actor_email"`
-	Action     string          `json:"action"`
-	EntityType string          `json:"entity_type"`
-	EntityID   string          `json:"entity_id"`
-	Before     any             `json:"before"`
-	After      any             `json:"after"`
-	RequestID  string          `json:"request_id"`
-	CreatedAt  string          `json:"created_at"`
+	ID         int64  `json:"id"`
+	ActorType  string `json:"actor_type"`
+	ActorID    string `json:"actor_id"`
+	ActorEmail string `json:"actor_email"`
+	Action     string `json:"action"`
+	EntityType string `json:"entity_type"`
+	EntityID   string `json:"entity_id"`
+	Before     any    `json:"before"`
+	After      any    `json:"after"`
+	RequestID  string `json:"request_id"`
+	CreatedAt  string `json:"created_at"`
 }
 
 // ListAuditLog returns paginated audit rows for this tenant, newest first.

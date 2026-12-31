@@ -107,7 +107,6 @@ func installRuleFor(ctx context.Context, tx pgx.Tx, tenantID, country, effFrom, 
 	return err
 }
 
-
 // PayslipBody is the default payslip template ({{variable}} substitution by the document engine).
 const PayslipBody = `PAYSLIP
 Employee: {{employee_name}}
@@ -125,4 +124,3 @@ Other deductions: {{other_deductions}}
 Net pay: {{net}}
 Employer costs: {{employer_costs}}
 `
-

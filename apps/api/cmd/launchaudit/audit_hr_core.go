@@ -181,7 +181,7 @@ func (e *env) auditHRCore() error {
 		"employee_id": empID, "template_code": "DAY8", "start_date": "2026-02-10",
 		"end_date": "2026-02-14", "repeat_days": 1,
 	}, http.StatusOK)
-			if code == 200 && jnum(rot, "shifts_added") == 0 {
+	if code == 200 && jnum(rot, "shifts_added") == 0 {
 		fail("rotation created no shifts: %s", trunc(raw, 200))
 	}
 

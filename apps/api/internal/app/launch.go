@@ -68,15 +68,9 @@ func (s *Service) LaunchReadiness(ctx context.Context) (LaunchReadiness, error) 
 		true:  "test login shortcut file is absent",
 		false: "test login shortcut file exists; delete it with separate approval before launch",
 	}[removeGone])
-	ready := true
-	for _, c := range checks {
-		if !c.OK {
-			ready = false
-		}
-	}
 	// Email key absence does not block launch by itself (queues).
-	// Recompute ready excluding that informational check.
-	ready = true
+	// ready excludes those informational checks.
+	ready := true
 	for _, c := range checks {
 		if c.Name == "email_key" || c.Name == "sso_secret" || c.Name == "filing_switch" {
 			continue

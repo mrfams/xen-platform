@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -19,12 +20,15 @@ import (
 	"flow/api/internal/db"
 	"flow/api/internal/httpx"
 	"flow/api/internal/outbox"
+	"flow/api/internal/sessioncache"
 )
 
 // Service holds shared dependencies.
 type Service struct {
 	Store *db.Store
 	Cfg   config.Config
+	// Sessions is the shared Redis session cache. Nil means DB only.
+	Sessions *sessioncache.Cache
 }
 
 // Authenticate resolves a session token or API key to (tenant, user, role, actor).
@@ -35,6 +39,36 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 	raw := bearer(r)
 	if raw == "" {
 		return "", "", "", "", nil, httpx.Unauthorized("missing token")
+	}
+	// SCIM bearer token path. Tokens are tenant-scoped and only work on
+	// /scim/v2 routes; the middleware enforces that below.
+	if strings.HasPrefix(raw, "flow_scim_") {
+		hash := auth.HashToken(raw)
+		err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+			var tid, createdBy, tokenID string
+			if _, err := tx.Exec(ctx, `select set_config('app.scim_token_hash', $1, true)`, hash); err != nil {
+				return err
+			}
+			qerr := tx.QueryRow(ctx, `
+				select k.id::text, k.tenant_id, coalesce(k.created_by::text,'') from scim_tokens k
+				join tenants t on t.id=k.tenant_id
+				where k.token_hash=$1 and k.revoked_at is null
+				  and coalesce(t.status,'active')='active'`, hash).Scan(&tokenID, &tid, &createdBy)
+			if qerr != nil {
+				return httpx.Unauthorized("invalid scim token")
+			}
+			tenantID, userID, role, actor = tid, createdBy, "admin", "scim"
+			if _, err := tx.Exec(ctx, `update scim_tokens set last_used_at=now() where token_hash=$1`, hash); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)`, tid, createdBy); err != nil {
+				return err
+			}
+			auditCtx := httpx.WithAuth(ctx, tid, createdBy, "admin", "scim")
+			return audit.Write(auditCtx, tx, tid, "scim.token_use", "scim_token", tokenID, nil,
+				map[string]any{"method": r.Method, "path": r.URL.Path})
+		})
+		return tenantID, userID, role, actor, nil, err
 	}
 	// API key path
 	if strings.HasPrefix(raw, "flow_sk_") {
@@ -58,6 +92,16 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 	}
 	// Session path
 	hash := auth.HashToken(raw)
+	// A logout on another replica marks the token revoked in Redis before
+	// the DB update is visible here. Check that first.
+	if s.Sessions != nil {
+		if revoked, rerr := s.Sessions.IsRevoked(ctx, hash); rerr == nil && revoked {
+			return "", "", "", "", nil, httpx.Unauthorized("invalid or expired session")
+		}
+		if e, ok := s.Sessions.Get(ctx, hash); ok {
+			return e.TenantID, e.UserID, e.Role, "user", nil, nil
+		}
+	}
 	err = s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 		var uid, tid string
 		qerr := tx.QueryRow(ctx, `
@@ -84,7 +128,78 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 		userID, tenantID, role, actor = uid, tid, r2, "user"
 		return nil
 	})
+	if err == nil && s.Sessions != nil && userID != "" {
+		_ = s.Sessions.Put(ctx, hash, sessioncache.Entry{UserID: userID, TenantID: tenantID, Role: role})
+	}
 	return tenantID, userID, role, actor, nil, err
+}
+
+// Cookie names for browser sessions. flow_token and flow_refresh are
+// httpOnly; flow_csrf is readable by the page for the double-submit check.
+const (
+	CookieSession = "flow_token"
+	CookieRefresh = "flow_refresh"
+	CookieCSRF    = "flow_csrf"
+	CSRFHeader    = "X-CSRF-Token"
+)
+
+func hasCookie(r *http.Request, name string) bool {
+	c, err := r.Cookie(name)
+	return err == nil && c.Value != ""
+}
+
+// csrfCheck blocks cookie-authenticated state-changing requests that do not
+// carry the double-submit CSRF header. Bearer-token clients (mobile, API,
+// launch audit) are exempt because a browser cannot attach a bearer header
+// cross-site.
+func csrfCheck(r *http.Request) error {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+	default:
+		return nil
+	}
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		return nil
+	}
+	if !hasCookie(r, CookieSession) && !hasCookie(r, CookieRefresh) {
+		return nil
+	}
+	want, err := r.Cookie(CookieCSRF)
+	if err != nil || want.Value == "" {
+		return httpx.Forbidden("missing csrf token")
+	}
+	got := r.Header.Get(CSRFHeader)
+	if got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want.Value)) != 1 {
+		return httpx.Forbidden("invalid csrf token")
+	}
+	return nil
+}
+
+// LogoutToken revokes the session and refresh token(s) presented by a
+// cookie or bearer client. Knowing the raw token is proof of possession, so
+// this also works after the access token has expired.
+func (s *Service) LogoutToken(ctx context.Context, rawTokens ...string) error {
+	hashes := make([]string, 0, len(rawTokens))
+	for _, raw := range rawTokens {
+		if raw = strings.TrimSpace(raw); raw != "" {
+			hashes = append(hashes, auth.HashToken(raw))
+		}
+	}
+	if len(hashes) == 0 {
+		return nil
+	}
+	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+		for _, h := range hashes {
+			if _, err := tx.Exec(ctx, `update sessions set revoked_at=now() where token_hash=$1 and revoked_at is null`, h); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err == nil && s.Sessions != nil {
+		s.Sessions.Revoke(ctx, hashes...)
+	}
+	return err
 }
 
 func bearer(r *http.Request) string {
@@ -102,7 +217,12 @@ func bearer(r *http.Request) string {
 // it has no active organization membership (for example after removal or
 // before accepting an invitation).
 func allowedWithoutOrg(method, path string) bool {
-	if path == "/v1/me" || path == "/v1/tenants" || path == "/v1/organizations" || path == "/v1/me/profile" {
+	if path == "/v1/me" || path == "/v1/tenants" || path == "/v1/me/profile" {
+		return true
+	}
+	// Listing companies and restoring a paused one work without an active
+	// company, because a paused company gives the caller no active tenant.
+	if path == "/v1/organizations" || strings.HasPrefix(path, "/v1/organizations/") {
 		return true
 	}
 	if strings.HasPrefix(path, "/v1/auth/") && path != "/v1/auth/switch-org" {
@@ -114,9 +234,19 @@ func allowedWithoutOrg(method, path string) bool {
 // Middleware wraps handlers with auth, request ID, permissions, and error handling.
 func (s *Service) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := httpx.WithRequestID(r.Context(), httpx.NewRequestID())
+		ctx := r.Context()
+		if httpx.RequestID(ctx) == "" {
+			ctx = httpx.WithRequestID(ctx, httpx.NewRequestID())
+		}
 		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
 			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+		if !limitRequestBody(w, r) {
+			return
+		}
+		if err := csrfCheck(r); err != nil {
+			httpx.WriteError(w, err)
 			return
 		}
 		if isPublic(r) {
@@ -128,12 +258,24 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			httpx.WriteError(w, err)
 			return
 		}
+		// SCIM tokens are narrow: only /scim/v2, no cookies, no MFA prompt.
+		if actor == "scim" {
+			if !strings.HasPrefix(r.URL.Path, "/scim/") {
+				httpx.WriteError(w, httpx.Forbidden("scim tokens are only valid for /scim/v2 routes"))
+				return
+			}
+			ctx = httpx.WithAuthScopes(ctx, ctid, cuid, "admin", "scim", nil)
+			httpx.SetLogIdentity(ctx, ctid, cuid, "scim")
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
 		if ctid == "" {
 			if !allowedWithoutOrg(r.Method, r.URL.Path) {
 				httpx.WriteError(w, httpx.Forbidden("no active organization membership"))
 				return
 			}
 			ctx = httpx.WithAuthScopes(ctx, "", cuid, "", actor, scopes)
+			httpx.SetLogIdentity(ctx, "", cuid, actor)
 			if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "flow_sk_") {
 				ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
 			}
@@ -159,6 +301,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		ctx = httpx.WithAuthScopes(ctx, ctid, cuid, role, actor, scopes)
+		httpx.SetLogIdentity(ctx, ctid, cuid, actor)
 		routePerm := requiredPermission(r.Method, r.URL.Path)
 		granular := routePerm != ""
 		ctx = httpx.WithPermissions(ctx, perms, rank, granular)
@@ -171,8 +314,95 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 		if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "flow_sk_") {
 			ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
 		}
+		// MFA enforcement for privileged roles on write actions (production default).
+		if mfaEnforced(s.Cfg.MFARequiredForPrivileged, role, r.Method) {
+			var enabled bool
+			_ = s.Store.WithUser(ctx, cuid, func(tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `select totp_enabled from users where id=$1`, cuid).Scan(&enabled)
+			})
+			if !enabled {
+				httpx.WriteError(w, httpx.Forbidden("multi-factor authentication is required for this role; enroll via /v1/auth/mfa/enroll"))
+				return
+			}
+		}
+		// Step-up re-verification for destructive or data-exporting actions.
+		// The caller must send a current TOTP code in X-MFA-Code when the
+		// production MFA rule is on.
+		if s.Cfg.MFARequiredForPrivileged && stepUpRequired(r.Method, r.URL.Path) {
+			if !s.validStepUp(ctx, cuid, r.Header.Get("X-MFA-Code")) {
+				httpx.WriteError(w, &httpx.Error{
+					Code: "mfa_step_up_required", Status: http.StatusForbidden,
+					Message: "enter a current authenticator code to continue; send it in X-MFA-Code",
+				})
+				return
+			}
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// mfaEnforced reports whether this request needs the caller to have TOTP
+// enabled. Only privileged roles on write methods are gated, and only when
+// the deployment turns the rule on (production default).
+func mfaEnforced(cfgMFA bool, role, method string) bool {
+	return cfgMFA && isPrivilegedRole(role) && isWriteMethod(method)
+}
+
+// stepUpRequired reports routes that need a fresh TOTP code even in an
+// already signed-in session: exports, key management, org/tenant deletion,
+// ownership transfer, member removal, and period locks.
+func stepUpRequired(method, path string) bool {
+	switch {
+	case path == "/v1/tenant/export", path == "/v1/audit-report.csv":
+		return true
+	case path == "/v1/tenant" || path == "/v1/tenant/suspend":
+		return method == http.MethodDelete || method == http.MethodPost
+	case strings.HasPrefix(path, "/v1/api-keys"):
+		return method != http.MethodGet && method != http.MethodHead
+	case strings.HasPrefix(path, "/v1/scim/tokens"):
+		return method != http.MethodGet && method != http.MethodHead
+	case path == "/v1/sso/config":
+		return method != http.MethodGet && method != http.MethodHead
+	case path == "/v1/organization":
+		return method == http.MethodDelete
+	case strings.HasPrefix(path, "/v1/ownership/transfers"):
+		return method != http.MethodGet
+	case strings.HasPrefix(path, "/v1/members/"):
+		return method == http.MethodDelete || strings.HasSuffix(path, "/suspend")
+	case strings.HasPrefix(path, "/v1/periods/") && (strings.HasSuffix(path, "/lock") || strings.HasSuffix(path, "/reopen")):
+		return true
+	}
+	return false
+}
+
+// validStepUp checks a TOTP code for the caller without creating a session.
+func (s *Service) validStepUp(ctx context.Context, userID, code string) bool {
+	code = strings.TrimSpace(code)
+	if userID == "" || code == "" {
+		return false
+	}
+	var secret string
+	var enabled bool
+	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select coalesce(totp_secret,''), totp_enabled from users where id=$1`, userID).Scan(&secret, &enabled)
+	})
+	return err == nil && enabled && secret != "" && auth.VerifyTOTP(secret, code)
+}
+
+func isPrivilegedRole(role string) bool {
+	switch role {
+	case "owner", "admin", "payroll_admin", "security_admin":
+		return true
+	}
+	return false
+}
+
+func isWriteMethod(m string) bool {
+	switch m {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	}
+	return false
 }
 
 func isPublic(r *http.Request) bool {
@@ -182,6 +412,9 @@ func isPublic(r *http.Request) bool {
 		p == "/v1/auth/refresh", p == "/v1/auth/logout",
 		p == "/v1/auth/forgot", p == "/v1/auth/reset",
 		p == "/v1/auth/verify", p == "/v1/auth/mfa/verify", p == "/v1/auth/oidc",
+		p == "/v1/auth/oidc/login", p == "/v1/auth/oidc/callback",
+		p == "/v1/auth/sso/resolve", p == "/v1/auth/sso/start", p == "/v1/auth/sso/callback",
+		p == "/v1/oauth/token",
 		p == "/v1/contact":
 		return true
 	case strings.HasPrefix(p, "/v1/invite/"):
@@ -267,6 +500,14 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 		if ierr != nil {
 			return ierr
 		}
+		// Queue an email-verification token (best effort; never blocks signup).
+		if vraw, vhash, verr := auth.NewToken(); verr == nil {
+			_, _ = tx.Exec(ctx, `insert into auth_tokens (user_id, kind, token_hash, expires_at) values ($1,'verify_email',$2,now()+interval '24 hours')`, userID, vhash)
+			_ = outbox.Enqueue(ctx, tx, "", "email", map[string]any{
+				"to": email, "subject": "Verify your Flow email",
+				"body": verifyEmailBody(s.Cfg.AppURL, vraw),
+			}, "verify:"+vhash)
+		}
 		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email, TenantID: "", Role: ""}
 		return nil
 	})
@@ -303,7 +544,19 @@ func (s *Service) Login(ctx context.Context, email, password string) (AuthOutput
 			var suspendedOrgs int
 			_ = tx.QueryRow(ctx, `select count(*) from memberships m join tenants t on t.id=m.tenant_id where m.user_id=$1 and m.status='active' and coalesce(t.status,'active')<>'active'`, userID).Scan(&suspendedOrgs)
 			if suspendedOrgs > 0 {
-				return httpx.Forbidden("organization is suspended")
+				return httpx.Forbidden("this company is paused or closed. An owner can restore it from Settings, or on the restore page.")
+			}
+		}
+		// Enforced SSO: members (not the owner) of a tenant that requires SSO
+		// can not sign in with a password.
+		if tenantID != "" && role != "owner" {
+			if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+				return qerr
+			}
+			var enforced bool
+			_ = tx.QueryRow(ctx, `select coalesce((select enforced from tenant_sso where tenant_id=$1), false)`, tenantID).Scan(&enforced)
+			if enforced {
+				return httpx.Conflict("this organization requires single sign-on. Use the SSO sign-in with your work email.")
 			}
 		}
 		// MFA gate: TOTP enabled means no session tokens yet.
@@ -516,7 +769,19 @@ func (s *Service) DisableMFA(ctx context.Context, code string) error {
 // RevokeAllSessions signs the caller out everywhere (all devices).
 func (s *Service) RevokeAllSessions(ctx context.Context) error {
 	userID := httpx.UserID(ctx)
-	return s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+	var hashes []string
+	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		if s.Sessions != nil {
+			if rows, rerr := tx.Query(ctx, `select token_hash from sessions where user_id=$1 and revoked_at is null limit 200`, userID); rerr == nil {
+				for rows.Next() {
+					var h string
+					if err := rows.Scan(&h); err == nil {
+						hashes = append(hashes, h)
+					}
+				}
+				rows.Close()
+			}
+		}
 		_, qerr := tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID)
 		if qerr != nil {
 			return qerr
@@ -526,6 +791,10 @@ func (s *Service) RevokeAllSessions(ctx context.Context) error {
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "auth.revoke_all", "user", userID, nil, nil)
 	})
+	if err == nil && s.Sessions != nil && len(hashes) > 0 {
+		s.Sessions.Revoke(ctx, hashes...)
+	}
+	return err
 }
 
 // Refresh rotates a refresh token inside its session family. Reuse of a
@@ -543,10 +812,32 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (AuthOutput, erro
 		}
 		if revoked {
 			// Reuse detected: revoke the whole family when known.
+			var kill []string
 			if familyID != "" {
+				if rows, rerr := tx.Query(ctx, `select token_hash from sessions where family_id=$1 and revoked_at is null`, familyID); rerr == nil {
+					for rows.Next() {
+						var h string
+						if err := rows.Scan(&h); err == nil {
+							kill = append(kill, h)
+						}
+					}
+					rows.Close()
+				}
 				_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where family_id=$1 and revoked_at is null`, familyID)
 			} else {
+				if rows, rerr := tx.Query(ctx, `select token_hash from sessions where user_id=$1 and revoked_at is null`, userID); rerr == nil {
+					for rows.Next() {
+						var h string
+						if err := rows.Scan(&h); err == nil {
+							kill = append(kill, h)
+						}
+					}
+					rows.Close()
+				}
 				_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID)
+			}
+			if s.Sessions != nil && len(kill) > 0 {
+				s.Sessions.Revoke(ctx, kill...)
 			}
 			return httpx.Unauthorized("refresh token reuse detected")
 		}
@@ -585,23 +876,29 @@ func (s *Service) ListMemberships(ctx context.Context) ([]map[string]any, error)
 	active := httpx.TenantID(ctx)
 	rows := []map[string]any{}
 	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		// Paused and closed companies stay in the list so their people see
+		// the state instead of a company that vanished.
 		r, err := tx.Query(ctx, `
-			select m.tenant_id::text, t.name, t.slug, t.org_type, t.country, t.currency, t.timezone, m.role
+			select m.tenant_id::text, t.name, t.slug, t.org_type, t.country, t.currency, t.timezone, m.role,
+			       coalesce(t.status,'active'), t.deleted_at
 			from memberships m join tenants t on t.id=m.tenant_id
-			where m.user_id=$1 and m.status='active' order by m.created_at`, userID)
+			where m.user_id=$1 and m.status='active'
+			  and (coalesce(t.status,'active') <> 'deleted' or t.deleted_at > now() - interval '30 days')
+			order by m.created_at`, userID)
 		if err != nil {
 			return err
 		}
 		defer r.Close()
 		for r.Next() {
-			var tid, name, slug, orgType, country, cur, tz, role string
-			if err := r.Scan(&tid, &name, &slug, &orgType, &country, &cur, &tz, &role); err != nil {
+			var tid, name, slug, orgType, country, cur, tz, role, status string
+			var deletedAt *time.Time
+			if err := r.Scan(&tid, &name, &slug, &orgType, &country, &cur, &tz, &role, &status, &deletedAt); err != nil {
 				return err
 			}
 			rows = append(rows, map[string]any{
 				"tenant_id": tid, "name": name, "slug": slug, "org_type": orgType,
 				"country": country, "currency": cur, "timezone": tz, "role": role,
-				"active": tid == active,
+				"active": tid == active, "status": status, "deleted_at": deletedAt,
 			})
 		}
 		return r.Err()
@@ -677,16 +974,25 @@ func (s *Service) MFAStatus(ctx context.Context) (bool, error) {
 }
 
 // MeProfile returns the caller's email and display name for Account settings.
+// email_verified tells the web to show a verify notice and a resend button.
 func (s *Service) MeProfile(ctx context.Context) (map[string]any, error) {
 	userID := httpx.UserID(ctx)
 	var email, name string
+	var verified bool
 	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `select coalesce(email,''), coalesce(name,'') from users where id = $1`, userID).Scan(&email, &name)
+		return tx.QueryRow(ctx, `select coalesce(email,''), coalesce(name,''), email_verified_at is not null from users where id = $1`, userID).Scan(&email, &name, &verified)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"user_id": userID, "email": email, "name": name, "tenant_id": httpx.TenantID(ctx), "role": httpx.Role(ctx)}, nil
+	return map[string]any{"user_id": userID, "email": email, "name": name, "email_verified": verified, "tenant_id": httpx.TenantID(ctx), "role": httpx.Role(ctx)}, nil
+}
+
+// verifyEmailBody builds the verification email. The link opens the web page
+// that posts the token to /v1/auth/verify.
+func verifyEmailBody(appURL, token string) string {
+	link := strings.TrimRight(strings.TrimSpace(appURL), "/") + "/verify-email?token=" + token
+	return fmt.Sprintf("Open this link to verify your email: %s\n\nThe link works once and expires in 24 hours. If you did not sign up, ignore this email.", link)
 }
 
 // ForgotPassword queues a reset email via the outbox (no account leak).
@@ -731,6 +1037,115 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) err
 		_, _ = tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID)
 		return nil
 	})
+}
+
+// RequestEmailVerification queues a fresh verification link for the signed-in
+// user. Old unused links stop working, so only one link is live at a time.
+// sent is false when the email is already verified.
+func (s *Service) RequestEmailVerification(ctx context.Context) (sent bool, err error) {
+	userID := httpx.UserID(ctx)
+	var email string
+	err = s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		var verified bool
+		if qerr := tx.QueryRow(ctx, `select coalesce(email,''), email_verified_at is not null from users where id=$1`, userID).Scan(&email, &verified); qerr != nil || email == "" {
+			return httpx.BadRequest("no email on file")
+		}
+		if verified {
+			return nil
+		}
+		raw, hash, terr := auth.NewToken()
+		if terr != nil {
+			return httpx.Internal("token failed")
+		}
+		if _, qerr := tx.Exec(ctx, `delete from auth_tokens where user_id=$1 and kind='verify_email' and used_at is null`, userID); qerr != nil {
+			return qerr
+		}
+		if _, qerr := tx.Exec(ctx, `insert into auth_tokens (user_id, kind, token_hash, expires_at) values ($1,'verify_email',$2,now()+interval '24 hours')`, userID, hash); qerr != nil {
+			return qerr
+		}
+		if qerr := outbox.Enqueue(ctx, tx, httpx.TenantID(ctx), "email", map[string]any{
+			"to": email, "subject": "Verify your Flow email",
+			"body": verifyEmailBody(s.Cfg.AppURL, raw),
+		}, "verify:"+hash); qerr != nil {
+			return qerr
+		}
+		sent = true
+		return nil
+	})
+	return sent, err
+}
+
+// VerifyEmail consumes a verification token and marks the user's email
+// verified. The token is single-use and expires after 24 hours.
+func (s *Service) VerifyEmail(ctx context.Context, token string) error {
+	if strings.TrimSpace(token) == "" {
+		return httpx.BadRequest("token required")
+	}
+	hash := auth.HashToken(token)
+	return s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+		var userID string
+		qerr := tx.QueryRow(ctx, `
+			select user_id::text from auth_tokens
+			where token_hash=$1 and kind='verify_email' and used_at is null and expires_at > now()`, hash).Scan(&userID)
+		if qerr != nil {
+			return httpx.BadRequest("invalid or expired token")
+		}
+		if _, err := tx.Exec(ctx, `update users set email_verified_at=now() where id=$1`, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `update auth_tokens set used_at=now() where token_hash=$1`, hash); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+// ChangePassword sets a new password after verifying the current one and
+// revokes every active session for the user (revoke-all on password change).
+func (s *Service) ChangePassword(ctx context.Context, current, newPassword string) error {
+	if len(newPassword) < 10 {
+		return httpx.BadRequest("password must be at least 10 characters")
+	}
+	userID := httpx.UserID(ctx)
+	var hashes []string
+	err := s.Store.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		var stored string
+		if qerr := tx.QueryRow(ctx, `select coalesce(password_hash,'') from users where id=$1`, userID).Scan(&stored); qerr != nil {
+			return httpx.Unauthorized("invalid account")
+		}
+		if auth.VerifyPassword(stored, current) != nil {
+			return httpx.Unauthorized("current password is incorrect")
+		}
+		newHash, herr := auth.HashPassword(newPassword)
+		if herr != nil {
+			return httpx.Internal("hash failed")
+		}
+		if _, err := tx.Exec(ctx, `update users set password_hash=$2 where id=$1`, userID, newHash); err != nil {
+			return err
+		}
+		if s.Sessions != nil {
+			if rows, rerr := tx.Query(ctx, `select token_hash from sessions where user_id=$1 and revoked_at is null limit 200`, userID); rerr == nil {
+				for rows.Next() {
+					var h string
+					if err := rows.Scan(&h); err == nil {
+						hashes = append(hashes, h)
+					}
+				}
+				rows.Close()
+			}
+		}
+		if _, err := tx.Exec(ctx, `update sessions set revoked_at=now() where user_id=$1 and revoked_at is null`, userID); err != nil {
+			return err
+		}
+		if httpx.TenantID(ctx) != "" {
+			return audit.Write(ctx, tx, httpx.TenantID(ctx), "auth.password_change", "user", userID, nil, nil)
+		}
+		return nil
+	})
+	if err == nil && s.Sessions != nil {
+		s.Sessions.Revoke(ctx, hashes...)
+	}
+	return err
 }
 
 // CreateAPIKey creates a scoped key. Raw key is returned once.

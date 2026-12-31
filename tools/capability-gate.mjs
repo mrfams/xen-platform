@@ -22,6 +22,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
+
+// Out-of-scope entries (product-signed) are excluded from the catalog so they
+// do not require test evidence. Source of truth: tools/capability-scope.json.
+const scopeList = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/capability-scope.json'), 'utf8')); } catch { return []; } })();
+const outOfScopeKeys = new Set(scopeList.map(s => s.id));
+const outOfScopeNames = new Set(scopeList.map(s => s.name));
 const args = process.argv.slice(2);
 const onlyCategory = args.includes('--category') ? args[args.indexOf('--category') + 1] : null;
 const quiet = args.includes('--quiet');
@@ -48,6 +54,8 @@ const catalog = [];
 const seen = new Set();
 function add(category, id, extra = {}) {
   const key = category + ':' + id;
+  // Skip capabilities declared out of scope (product-signed).
+  if (outOfScopeKeys.has(key) || outOfScopeNames.has(id)) return;
   if (seen.has(key)) return;
   seen.add(key);
   catalog.push({ id: key, category, name: id, ...extra });

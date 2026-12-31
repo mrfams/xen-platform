@@ -97,18 +97,72 @@ func verifyOIDCToken(token string) (oidcClaims, error) {
 	return claims, nil
 }
 
-// LoginWithOIDC exchanges a verified ID token for a Flow session.
+// LoginWithOIDC exchanges a legacy shared-secret ID token for a Flow
+// session (development only; production uses the real OIDC flow).
 // The user must already exist (created by an admin). Unknown
 // emails are refused with a plain message; SSO creates nothing.
 func (s *Service) LoginWithOIDC(ctx context.Context, idToken string) (AuthOutput, error) {
+	if s.Cfg.Env == "production" {
+		return AuthOutput{}, httpx.Conflict("use the OIDC sign-in flow on this server")
+	}
 	claims, err := verifyOIDCToken(idToken)
 	if err != nil {
 		return AuthOutput{}, err
 	}
+	return s.loginOIDCCredentials(ctx, claims.Email, claims.Sub)
+}
+
+// LoginWithVerifiedOIDC issues a session for a user whose email was proven
+// by a real OIDC provider (RS256 ID token with verified email). The user must
+// already exist; SSO never creates accounts on its own.
+func (s *Service) LoginWithVerifiedOIDC(ctx context.Context, email, sub, name string) (AuthOutput, error) {
+	return s.loginOIDCCredentials(ctx, email, sub)
+}
+
+// LoginWithVerifiedOIDCForTenant issues a session only when the verified
+// email is an active member of that exact tenant. Used by per-tenant SSO so
+// a login for one company cannot land in another company's account.
+func (s *Service) LoginWithVerifiedOIDCForTenant(ctx context.Context, tenantID, email, sub string) (AuthOutput, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if tenantID == "" {
+		return AuthOutput{}, httpx.Unauthorized("organization not found for this email domain")
+	}
 	var out AuthOutput
-	err = s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
+		var userID, name, role, status string
+		qerr := tx.QueryRow(ctx, `
+			select u.id::text, u.name, m.role, m.status
+			from users u join memberships m on m.user_id=u.id
+			where lower(u.email)=$1 and m.tenant_id=$2`, email, tenantID).
+			Scan(&userID, &name, &role, &status)
+		if qerr != nil || status != "active" {
+			return httpx.Unauthorized("you are not an active member of this organization. Ask your admin to add you.")
+		}
+		if _, qerr := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", tenantID, userID); qerr != nil {
+			return qerr
+		}
+		rawTok, rawRef, serr := issueSession(ctx, tx, userID, tenantID, "")
+		if serr != nil {
+			return serr
+		}
+		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email,
+			TenantID: tenantID, Role: role}
+		return audit.Write(ctx, tx, tenantID, "auth.login_sso", "user", userID, nil,
+			map[string]any{"email": email, "sub": sub})
+	})
+	if err != nil {
+		return AuthOutput{}, err
+	}
+	out.ExpiresAt = time.Now().Add(15 * time.Minute).Format(time.RFC3339)
+	return out, nil
+}
+
+func (s *Service) loginOIDCCredentials(ctx context.Context, email, sub string) (AuthOutput, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	var out AuthOutput
+	err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 		var userID, name string
-		qerr := tx.QueryRow(ctx, `select id, name from users where lower(email)=$1`, claims.Email).Scan(&userID, &name)
+		qerr := tx.QueryRow(ctx, `select id, name from users where lower(email)=$1`, email).Scan(&userID, &name)
 		if qerr != nil {
 			return httpx.Unauthorized("no Flow user for this email yet. Ask your company admin to add you, then sign in again.")
 		}
@@ -125,10 +179,10 @@ func (s *Service) LoginWithOIDC(ctx context.Context, idToken string) (AuthOutput
 		if serr != nil {
 			return serr
 		}
-		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: claims.Email,
+		out = AuthOutput{Token: rawTok, Refresh: rawRef, UserID: userID, Email: email,
 			TenantID: tenantID, Role: role}
 		return audit.Write(ctx, tx, tenantID, "auth.login_oidc", "user", userID, nil,
-			map[string]any{"email": claims.Email, "sub": claims.Sub})
+			map[string]any{"email": email, "sub": sub})
 	})
 	if err != nil {
 		return AuthOutput{}, err

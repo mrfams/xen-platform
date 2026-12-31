@@ -65,10 +65,10 @@ func (r *Res) finalise() {
 
 // H holds shared services and helpers for the running scenarios.
 type H struct {
-	ctx   context.Context
-	store *db.Store
-	hr    *hr.Service
-	pay   *payroll.Service
+	ctx    context.Context
+	store  *db.Store
+	hr     *hr.Service
+	pay    *payroll.Service
 	acct   *accounting.Service
 	app    *app.Service
 	meta   *meta.Service

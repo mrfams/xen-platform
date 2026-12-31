@@ -114,10 +114,10 @@ func (s *Server) phase34(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			CSV                string `json:"csv"`
-			BankAccountID      string `json:"bank_account_id"`
-			StatementDate      string `json:"statement_date"`
-			StatementBalance   int64  `json:"statement_balance_cents"`
+			CSV              string `json:"csv"`
+			BankAccountID    string `json:"bank_account_id"`
+			StatementDate    string `json:"statement_date"`
+			StatementBalance int64  `json:"statement_balance_cents"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			hx(w, err)

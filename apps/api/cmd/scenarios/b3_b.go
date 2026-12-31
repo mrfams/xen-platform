@@ -81,7 +81,7 @@ func life038(h *H) Res {
 	tid, uid := b3New(h, "Leave Over Balance")
 	ctx := b3Ctx(tid, uid, "admin")
 	e := b3Emp(h, tid, uid, "OverLeave")
-	h.hr.SetLeaveBalance(ctx, e.ID, "pto", 2026, 200, 0) // 2 days
+	h.hr.SetLeaveBalance(ctx, e.ID, "pto", 2026, 200, 0)                // 2 days
 	lv := b3Leave(h, tid, uid, e.ID, "pto", "2026-04-06", "2026-04-10") // 5 days
 	lerr := b3ApproveLeave(h, tid, uid, lv)
 	bs, _ := h.hr.ListLeaveBalances(ctx, e.ID, 2026)

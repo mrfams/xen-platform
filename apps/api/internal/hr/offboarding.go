@@ -34,18 +34,18 @@ type OffboardTask struct {
 }
 
 type OffboardCase struct {
-	ID             string          `json:"id"`
-	EmployeeID     string          `json:"employee_id"`
-	EmployeeName   string          `json:"employee_name"`
-	LastWorkingDay string          `json:"last_working_day"`
-	Reason         string          `json:"reason"`
-	Status         string          `json:"status"`
-	Note           string          `json:"note"`
-	OpenRequired   int             `json:"open_required"`
-	OpenOptional   int             `json:"open_optional"`
-	Tasks          []OffboardTask  `json:"tasks"`
-	CreatedAt      string          `json:"created_at"`
-	CompletedAt    string          `json:"completed_at"`
+	ID             string         `json:"id"`
+	EmployeeID     string         `json:"employee_id"`
+	EmployeeName   string         `json:"employee_name"`
+	LastWorkingDay string         `json:"last_working_day"`
+	Reason         string         `json:"reason"`
+	Status         string         `json:"status"`
+	Note           string         `json:"note"`
+	OpenRequired   int            `json:"open_required"`
+	OpenOptional   int            `json:"open_optional"`
+	Tasks          []OffboardTask `json:"tasks"`
+	CreatedAt      string         `json:"created_at"`
+	CompletedAt    string         `json:"completed_at"`
 }
 
 // defaultOffboardTasks is the starting checklist. Days are counted back

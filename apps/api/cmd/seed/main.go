@@ -83,7 +83,8 @@ func main() {
 
 	// Install US pack.
 	if err := store.WithTenant(ctx, tenantID, userID, func(tx pgx.Tx) error {
-		pk, _ := pack.LoadPack("us/2024"); return pack.InstallPack(ctx, tx, tenantID, pk)
+		pk, _ := pack.LoadPack("us/2024")
+		return pack.InstallPack(ctx, tx, tenantID, pk)
 	}); err != nil {
 		logger.Error("pack", "error", err)
 		os.Exit(1)

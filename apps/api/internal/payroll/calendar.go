@@ -25,17 +25,17 @@ type CalendarInput struct {
 }
 
 type CalendarView struct {
-	ID           string `json:"id"`
-	PayGroupID   string `json:"pay_group_id,omitempty"`
-	GroupCode    string `json:"group_code,omitempty"`
-	Frequency    string `json:"frequency,omitempty"`
-	CutoffDays   int    `json:"cutoff_days_before_period_end"`
-	ApprovalDays int    `json:"approval_days_before_pay"`
+	ID            string `json:"id"`
+	PayGroupID    string `json:"pay_group_id,omitempty"`
+	GroupCode     string `json:"group_code,omitempty"`
+	Frequency     string `json:"frequency,omitempty"`
+	CutoffDays    int    `json:"cutoff_days_before_period_end"`
+	ApprovalDays  int    `json:"approval_days_before_pay"`
 	ReminderEmail string `json:"reminder_email,omitempty"`
-	Active       bool   `json:"active"`
-	NextCutoff   string `json:"next_cutoff,omitempty"`
-	NextApproval string `json:"next_approval_deadline,omitempty"`
-	NextPayDate  string `json:"next_pay_date,omitempty"`
+	Active        bool   `json:"active"`
+	NextCutoff    string `json:"next_cutoff,omitempty"`
+	NextApproval  string `json:"next_approval_deadline,omitempty"`
+	NextPayDate   string `json:"next_pay_date,omitempty"`
 }
 
 // calendarDates computes cut-off, approval deadline and pay date for
