@@ -280,6 +280,17 @@ data class BankAccount(
 )
 
 @Serializable
+data class UnmatchedLine(
+    val id: String = "",
+    val reconciliation_id: String = "",
+    val txn_date: String = "",
+    val description: String = "",
+    val amount_cents: Long = 0,
+    val matched_rule_code: String = "",
+    val suggested_account_code: String = "",
+)
+
+@Serializable
 data class Expense(
     val id: String = "",
     val number: String = "",

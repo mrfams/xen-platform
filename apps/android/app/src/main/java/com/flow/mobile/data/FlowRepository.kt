@@ -549,6 +549,10 @@ class FlowRepository(
     suspend fun bankAccounts(): List<BankAccount> =
         try { json.decodeFromString(ListSerializer(BankAccount.serializer()), api.request("GET", "/v1/bank-accounts")) } catch (_: Exception) { emptyList() }
 
+    // ---------- bank reconciliation ----------
+    suspend fun unmatchedLines(): List<UnmatchedLine> =
+        try { json.decodeFromString(ListSerializer(UnmatchedLine.serializer()), api.request("GET", "/v1/bank-imports/unmatched")) } catch (_: Exception) { emptyList() }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())

@@ -79,6 +79,7 @@ fun MainShell(
     onOpenVat: () -> Unit = {},
     onOpenPeriods: () -> Unit = {},
     onOpenBankAccounts: () -> Unit = {},
+    onOpenUnmatched: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -206,6 +207,7 @@ fun MainShell(
                 onOpenVat = onOpenVat,
                 onOpenPeriods = onOpenPeriods,
                 onOpenBankAccounts = onOpenBankAccounts,
+                onOpenUnmatched = onOpenUnmatched,
                 onOpenOrganization = onOpenOrganization,
                 onOpenNewOrg = onOpenNewOrg,
             )
