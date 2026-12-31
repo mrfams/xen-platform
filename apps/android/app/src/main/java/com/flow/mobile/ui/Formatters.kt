@@ -82,7 +82,7 @@ object Formats {
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
         val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
         val divisor = java.math.BigDecimal.TEN.pow(digits)
-        val nf = NumberFormat.getCurrencyInstance(Locale.getDefault())
+        val nf = NumberFormat.getCurrencyInstance(Locale.US)
         if (cur != null) {
             nf.currency = cur
             nf.minimumFractionDigits = digits
@@ -108,7 +108,7 @@ object Formats {
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
         val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
         val divisor = java.math.BigDecimal.TEN.pow(digits)
-        val nf = NumberFormat.getNumberInstance(Locale.getDefault())
+        val nf = NumberFormat.getNumberInstance(Locale.US)
         nf.minimumFractionDigits = digits
         nf.maximumFractionDigits = digits
         return nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
