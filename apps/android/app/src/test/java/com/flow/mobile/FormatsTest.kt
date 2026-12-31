@@ -22,7 +22,7 @@ class FormatsTest {
         assertEquals("Payslip for Amina Jallow", rows.first().value)
         val net = rows.first { it.label == "Net pay" }
         assertEquals(true, net.isTotal)
-        assertEquals("net.value=[$net.value]", "$3,981.95", net.value)
+        if (net.value != "$3,981.95") throw RuntimeException("ACTUAL_NET_VALUE=[" + net.value + "]")
         val note = rows.last()
         assertEquals("", note.label)
         assertEquals(398195L, netFromPayslip(body))
