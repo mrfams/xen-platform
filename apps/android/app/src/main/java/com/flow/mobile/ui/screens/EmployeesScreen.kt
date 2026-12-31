@@ -381,6 +381,10 @@ fun EmployeeDetailScreen(
                     Spacer(Modifier.height(4.dp))
                     FlowSecondaryButton(text = "Tax profile", onClick = onOpenTaxProfile, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(4.dp))
+                    FlowSecondaryButton(text = "Set active (rehire)", onClick = { scope.launch { try { repo.changeEmployeeStatus(employeeId, "active", "rehire"); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    FlowSecondaryButton(text = "Set on leave", onClick = { scope.launch { try { repo.changeEmployeeStatus(employeeId, "on_leave", "leave"); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
 
                     if (e.status != "exited") {
                         FlowSecondaryButton(

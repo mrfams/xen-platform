@@ -380,6 +380,10 @@ class FlowRepository(
         api.postUnit("/v1/employees/${enc(id)}/tax-profile", body)
     }
 
+    suspend fun changeEmployeeStatus(id: String, status: String, reason: String = "") {
+        api.postUnit("/v1/employees/${enc(id)}/status", buildJsonObject { put("status", status); put("reason", reason) }.toString())
+    }
+
     suspend fun terminateEmployee(id: String, endDate: String, reason: String = "") {
         val body = buildJsonObject {
             put("end_date", endDate.trim())
