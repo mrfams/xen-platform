@@ -82,6 +82,7 @@ fun MainShell(
     onOpenUnmatched: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -212,6 +213,7 @@ fun MainShell(
                 onOpenUnmatched = onOpenUnmatched,
                 onOpenDocuments = onOpenDocuments,
                 onOpenOnboarding = onOpenOnboarding,
+                onOpenSettings = onOpenSettings,
                 onOpenOrganization = onOpenOrganization,
                 onOpenNewOrg = onOpenNewOrg,
             )

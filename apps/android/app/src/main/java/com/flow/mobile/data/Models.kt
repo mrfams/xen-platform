@@ -320,6 +320,23 @@ data class OnboardStep(
 )
 
 @Serializable
+data class ApiKey(
+    val id: String = "",
+    val name: String = "",
+    val scopes: List<String> = emptyList(),
+    val created_at: String = "",
+    val last_used_at: String = "",
+    val revoked: Boolean = false,
+)
+
+@Serializable
+data class Connector(
+    val kind: String = "",
+    val status: String = "",
+    val name: String = "",
+)
+
+@Serializable
 data class Expense(
     val id: String = "",
     val number: String = "",

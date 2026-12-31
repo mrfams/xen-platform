@@ -567,6 +567,15 @@ class FlowRepository(
         }.toString())
     }
 
+    // ---------- settings ----------
+    suspend fun apiKeys(): List<ApiKey> =
+        try { json.decodeFromString(ListSerializer(ApiKey.serializer()), api.request("GET", "/v1/api-keys")) } catch (_: Exception) { emptyList() }
+
+    suspend fun revokeApiKey(id: String) { api.postUnit("/v1/api-keys/${enc(id)}/revoke") }
+
+    suspend fun connectors(): List<Connector> =
+        try { json.decodeFromString(ListSerializer(Connector.serializer()), api.request("GET", "/v1/connectors")) } catch (_: Exception) { emptyList() }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
