@@ -82,16 +82,13 @@ func TestConfigEvidence(t *testing.T) {
 		t.Fatal("production accepted a localhost CORS origin")
 	}
 	set("CORS_ALLOWED_ORIGINS", "https://app.flow.example")
-	// Production requires distributed rate limits (Upstash REST).
+	// Upstash is optional: missing values make rate limits fail open.
 	set("UPSTASH_REDIS_REST_URL", "")
-	if _, err := Load(); err == nil {
-		t.Fatal("production accepted missing UPSTASH_REDIS_REST_URL")
+	set("UPSTASH_REDIS_REST_TOKEN", "")
+	if _, err := Load(); err != nil {
+		t.Fatalf("production rejected missing Upstash: %v", err)
 	}
 	set("UPSTASH_REDIS_REST_URL", "https://eu1-example.upstash.io")
-	set("UPSTASH_REDIS_REST_TOKEN", "")
-	if _, err := Load(); err == nil {
-		t.Fatal("production accepted missing UPSTASH_REDIS_REST_TOKEN")
-	}
 	set("UPSTASH_REDIS_REST_TOKEN", "upstash_test_token")
 	// Production rejects a short JWT secret.
 	set("JWT_SECRET", "short")

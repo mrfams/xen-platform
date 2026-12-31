@@ -71,10 +71,12 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("FLOW_INTERNAL_SECRET must be at least 32 characters in production")
 	}
 	if c.Env == "production" {
-		// Distributed rate limits are required in production: an in-process
-		// map breaks with more than one API replica and resets on deploy.
+		// Distributed rate limits are preferred in production (an in-process
+		// map breaks with more than one API replica and resets on deploy).
+		// Allow running without Upstash for single-instance deploys; rate
+		// limits then fail open.
 		if c.UpstashURL == "" || c.UpstashToken == "" {
-			return Config{}, fmt.Errorf("UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production")
+			fmt.Fprintln(os.Stderr, "warning: UPSTASH_REDIS_REST_URL/TOKEN not set; rate limits fail open")
 		}
 		// Private webhook targets are a local test option only.
 		if os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE") == "1" {
