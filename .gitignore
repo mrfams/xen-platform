@@ -26,3 +26,12 @@ apps/android/tools/gen-icons.ps1
 apps/agent/data/
 *.exe
 *.tsbuildinfo
+
+# Android release and local build files
+.gradle/
+local.properties
+google-services.json
+*.jks
+*.keystore
+*.aab
+*.apk

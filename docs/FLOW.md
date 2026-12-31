@@ -61,6 +61,33 @@ Customers can:
 | Flexibility | Nothing in the core is specific to one country, industry, or company. Variation is data. |
 | First milestone | Full skeleton: auth, tenancy, DB, both modules stubbed, agent runtime. Then go deep. |
 
+### Frontend component stack (GenUI)
+
+Decided 2026-12-26 for the Generative UI build. Modular approach:
+no single all-in-one UI framework.
+
+| Area | Decision |
+|---|---|
+| Core design system | shadcn/ui (copy-in components, owns the code) |
+| Styling | Tailwind CSS, adopted now (Flow had none before) |
+| Data tables | TanStack Table |
+| Charts | Recharts |
+| Forms | React Hook Form + Zod |
+| Date picker | React DayPicker |
+| Agent-to-frontend / GenUI | AG-UI protocol (transport). CopilotKit is not a dependency: its open source components (cards, etc.) are reused as patterns and copied in. |
+| Vercel AI SDK | Only where it complements the existing agent service |
+| Design language | Must match Flow's existing tokens in `apps/web/app/globals.css` |
+| Duplicates | Avoid libraries that solve the same problem |
+| Registry | Central component registry; modules register without editing core |
+| Composition | AI composes interfaces from registered components |
+| Extensibility | New ERP modules register their own components |
+| Dependencies | Only with clear architectural benefit |
+| Pre-install rule | Inspect existing codebase before installing or replacing |
+| Priority | Maintainability, performance, consistency, flexibility |
+
+Transport, validation location, and registry shape for GenUI are still
+resolved in Phase 0 of `docs/plans/GENUI-TODO.md`.
+
 ### Why custom auth
 
 - The Go API needs machine credentials anyway: agents, API keys, service accounts.
