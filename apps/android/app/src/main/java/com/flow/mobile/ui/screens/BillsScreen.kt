@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +56,7 @@ import kotlinx.coroutines.launch
 private val billStatuses = listOf("" to "All", "draft" to "Draft", "approved" to "Approved", "posted" to "Posted", "paid" to "Paid")
 
 @Composable
-fun BillsScreen(app: AppContainer, onBack: () -> Unit) {
+fun BillsScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<Bill>>(emptyList()) }
@@ -86,6 +87,9 @@ fun BillsScreen(app: AppContainer, onBack: () -> Unit) {
                 Text("Accounts payable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            IconButton(onClick = onNew) {
+                Icon(Icons.Rounded.Add, contentDescription = "New", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             IconButton(onClick = { load() }, enabled = !refreshing) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

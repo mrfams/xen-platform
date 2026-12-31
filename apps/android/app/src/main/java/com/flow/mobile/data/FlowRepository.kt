@@ -592,6 +592,9 @@ class FlowRepository(
     // ---------- invoices create ----------
     suspend fun createInvoiceRaw(body: String): String = api.post("/v1/invoices", body)
 
+    // ---------- bills create ----------
+    suspend fun createBillRaw(body: String): String = api.post("/v1/bills", body)
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
