@@ -525,6 +525,17 @@ class FlowRepository(
     suspend fun approveTimesheet(id: String) { api.postUnit("/v1/timesheets/${enc(id)}/approve") }
     suspend fun rejectTimesheet(id: String, reason: String) { api.postUnit("/v1/timesheets/${enc(id)}/reject", buildJsonObject { put("reason", reason) }.toString()) }
 
+    // ---------- VAT filings ----------
+    suspend fun vatFilings(): List<VATFiling> =
+        try { json.decodeFromString(ListSerializer(VATFiling.serializer()), api.request("GET", "/v1/vat-filings")) } catch (_: Exception) { emptyList() }
+
+    suspend fun createVATFiling(from: String, to: String, note: String = ""): VATFiling =
+        json.decodeFromString(VATFiling.serializer(), api.post("/v1/vat-filings", buildJsonObject { put("from", from); put("to", to); if (note.isNotBlank()) put("note", note) }.toString()))
+
+    suspend fun fileVATFiling(id: String, reference: String = "") {
+        api.postUnit("/v1/vat-filings/${enc(id)}/file", buildJsonObject { if (reference.isNotBlank()) put("reference", reference) }.toString())
+    }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())

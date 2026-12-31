@@ -237,6 +237,29 @@ data class TrialBalance(
 )
 
 @Serializable
+data class VATRow(
+    val box: String = "",
+    val label: String = "",
+    val amount_cents: Long = 0,
+)
+
+@Serializable
+data class VATFiling(
+    val id: String = "",
+    val from: String = "",
+    val to: String = "",
+    val status: String = "",
+    val rows: List<VATRow> = emptyList(),
+    val output_cents: Long = 0,
+    val input_cents: Long = 0,
+    val net_cents: Long = 0,
+    val reference: String = "",
+    val note: String = "",
+    val filed_at: String = "",
+    val created_at: String = "",
+)
+
+@Serializable
 data class Expense(
     val id: String = "",
     val number: String = "",
