@@ -81,17 +81,17 @@ object Formats {
         val code = currencyCode?.uppercase().orEmpty()
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
         val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
-        val divisor = Math.pow(10.0, digits.toDouble())
+        val divisor = java.math.BigDecimal.TEN.pow(digits)
         val nf = NumberFormat.getCurrencyInstance(Locale.getDefault())
         if (cur != null) {
             nf.currency = cur
             nf.minimumFractionDigits = digits
             nf.maximumFractionDigits = digits
-            return nf.format(cents / divisor)
+            return nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
         }
         nf.minimumFractionDigits = digits
         nf.maximumFractionDigits = digits
-        val num = nf.format(cents / divisor)
+        val num = nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
         return if (code.isNotBlank()) "$code $num" else num
     }
 
@@ -99,11 +99,11 @@ object Formats {
         val code = currencyCode?.uppercase().orEmpty()
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
         val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
-        val divisor = Math.pow(10.0, digits.toDouble())
+        val divisor = java.math.BigDecimal.TEN.pow(digits)
         val nf = NumberFormat.getNumberInstance(Locale.getDefault())
         nf.minimumFractionDigits = digits
         nf.maximumFractionDigits = digits
-        return nf.format(cents / divisor)
+        return nf.format(java.math.BigDecimal(cents).divide(divisor, java.math.RoundingMode.HALF_UP))
     }
 
     /** Leave is stored in hundredths of a day (2500 = 25 days). */

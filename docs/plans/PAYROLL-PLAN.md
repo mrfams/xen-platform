@@ -5,7 +5,7 @@ Status: **awaiting your approval of this expanded version. No code will be built
 
 **Correction (14 Dec 2026):** the first version of this plan grouped your spec into phase headings and hid the detail. That made the work look far smaller than your spec. Sections 11–12 below now list **every named item** from the spec as its own task. The phase table in §4 is only the order of work — it is not a cut-down scope.
 Sources merged: `docs/Flow's Payroll — Complete Engineering.md` (your new spec, 24 sections),
-`docs/STATUTORY-RULES.md`, `docs/LAUNCH-PLAN.md`, `docs/PARITY-RESEARCH.md` (§5.6, §5.7, basic gaps 1, 7, 16, 17),
+`docs/STATUTORY-RULES.md`, `docs/PRODUCTION-TODO.md`, `docs/PARITY-RESEARCH.md` (§5.6, §5.7, basic gaps 1, 7, 16, 17),
 and the current code itself.
 
 Scope of Flow: **any organisation, any size, any country, any type of worker.**

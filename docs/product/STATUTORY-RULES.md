@@ -1,6 +1,6 @@
 # Statutory rules: how Flow works out tax
 
-Status: **agreed design, not built yet.** Next step is Gambia (P0.1 in `docs/LAUNCH-PLAN.md`).
+Status: **agreed design, not built yet.** Next step is Gambia (see `docs/PRODUCTION-TODO.md` / `docs/plans/MOBILE-RELEASE-PLAN.md` Phase 7).
 
 Scope: any organisation, any country, any size. Not only small companies.
 
