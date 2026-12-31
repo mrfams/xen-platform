@@ -4,6 +4,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -392,11 +393,6 @@ class FlowRepository(
         api.postUnit("/v1/employees/${enc(id)}/terminate", body)
     }
 
-    suspend fun changeEmployeeStatus(id: String, status: String) {
-        val body = buildJsonObject { put("status", status.trim()) }.toString()
-        api.postUnit("/v1/employees/${enc(id)}/status", body)
-    }
-
     suspend fun addTerm(
         employeeId: String,
         kind: String,
@@ -417,9 +413,6 @@ class FlowRepository(
         }.toString()
         api.postUnit("/v1/employees/terms", body)
     }
-
-    suspend fun taxProfile(id: String): JsonObject? =
-        try { json.decodeFromString(JsonObject.serializer(), api.request("GET", "/v1/employees/${enc(id)}/tax-profile")) } catch (_: Exception) { null }
 
     suspend fun saveTaxProfile(id: String, fields: Map<String, String>) {
         val body = buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString()
@@ -468,8 +461,6 @@ class FlowRepository(
     suspend fun bill(id: String): Bill? =
         try { json.decodeFromString(Bill.serializer(), api.request("GET", "/v1/bills/${enc(id)}")) } catch (_: Exception) { null }
 
-    suspend fun approveBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/approve") }
-    suspend fun postBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/post") }
     suspend fun holdBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/hold") }
     suspend fun releaseBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/release") }
 
@@ -526,13 +517,12 @@ class FlowRepository(
     }
 
     // ---------- leave (team) ----------
-    suspend fun leaveRequests(status: String = ""): List<LeaveRequest> =
+    suspend fun leaveRequestsByStatus(status: String = ""): List<LeaveRequest> =
         try { json.decodeFromString(ListSerializer(LeaveRequest.serializer()), api.request("GET", "/v1/leave-requests?status=${enc(status)}")) } catch (_: Exception) { emptyList() }
 
-    suspend fun decideLeave(id: String, approve: Boolean) { api.postUnit("/v1/leave-requests/${enc(id)}/decide", buildJsonObject { put("approve", approve) }.toString()) }
 
     // ---------- timesheets ----------
-    suspend fun timesheets(status: String = ""): List<Timesheet> =
+    suspend fun timesheetsByStatus(status: String = ""): List<Timesheet> =
         try { json.decodeFromString(ListSerializer(Timesheet.serializer()), api.request("GET", "/v1/timesheets?status=${enc(status)}")) } catch (_: Exception) { emptyList() }
 
     suspend fun approveTimesheet(id: String) { api.postUnit("/v1/timesheets/${enc(id)}/approve") }

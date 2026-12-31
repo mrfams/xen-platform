@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -159,7 +160,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                         if (inv.status != "paid" && inv.status != "void") {
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FlowSecondaryButton(text = "Record payment", onClick = { paySheet = inv; payAmount = Formats.minorToPlain(inv.remaining_cents, inv.currency); payError = "" }, modifier = Modifier.weight(1f))
+                                FlowSecondaryButton(text = "Record payment", onClick = { paySheet = inv; payAmount = Formats.plainAmount(inv.remaining_cents, inv.currency); payError = "" }, modifier = Modifier.weight(1f))
                                 if (inv.status == "open") {
                                     FlowSecondaryButton(text = "Void", onClick = {
                                         scope.launch { try { repo.voidInvoice(inv.id); load() } catch (e: ApiException) { error = e.message } }

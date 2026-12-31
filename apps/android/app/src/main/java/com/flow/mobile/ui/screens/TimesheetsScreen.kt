@@ -62,7 +62,7 @@ fun TimesheetsScreen(app: AppContainer, onBack: () -> Unit) {
         scope.launch {
             refreshing = true
             error = ""
-            try { items = repo.timesheets(filter) } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
+            try { items = repo.timesheetsByStatus(filter) } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
         }
     }
     LaunchedEffect(filter) { load() }

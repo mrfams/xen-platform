@@ -54,7 +54,7 @@ fun LeaveTeamScreen(app: AppContainer, onBack: () -> Unit) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<LeaveRequest>>(emptyList()) }
-    var employees by remember { mutableStateOf<List<EmployeeListOut>>(emptyList()) }
+    var employees by remember { mutableStateOf<List<Employee>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -65,7 +65,7 @@ fun LeaveTeamScreen(app: AppContainer, onBack: () -> Unit) {
             refreshing = true
             error = ""
             try {
-                items = repo.leaveRequests(filter)
+                items = repo.leaveRequestsByStatus(filter)
                 employees = repo.employees()
             } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
         }

@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -163,9 +164,9 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
                                     futa_exempt = futaExempt,
                                     filing_status = filingStatus,
                                     allowances = allowances.toIntOrNull() ?: 0,
-                                    extra_withholding_cents = (extraWithholding.toDoubleOrNull() ?: 0.0) * 100,
+                                    extra_withholding_cents = ((extraWithholding.toDoubleOrNull() ?: 0.0) * 100).toLong(),
                                     state_code = stateCode,
-                                    guaranteed_net_cents = (guaranteedNet.toDoubleOrNull() ?: 0.0) * 100,
+                                    guaranteed_net_cents = ((guaranteedNet.toDoubleOrNull() ?: 0.0) * 100).toLong(),
                                 ).let { it },
                             )
                             notice = "Tax profile saved."
