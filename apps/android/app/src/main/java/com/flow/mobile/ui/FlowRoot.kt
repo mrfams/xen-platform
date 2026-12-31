@@ -31,6 +31,7 @@ import com.flow.mobile.ui.screens.LeaveScreen
 import com.flow.mobile.ui.screens.BillsScreen
 import com.flow.mobile.ui.screens.EmployeesScreen
 import com.flow.mobile.ui.screens.InvoicesScreen
+import com.flow.mobile.ui.screens.InvoiceCreateScreen
 import com.flow.mobile.ui.screens.PayRunsScreen
 import com.flow.mobile.ui.screens.ExpensesScreen
 import com.flow.mobile.ui.screens.LeaveTeamScreen
@@ -176,7 +177,10 @@ private fun SignedInNav(app: AppContainer) {
             OrgStructureScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("invoices") {
-            InvoicesScreen(app = app, onBack = { nav.popBackStack() })
+            InvoicesScreen(app = app, onBack = { nav.popBackStack() }, onNew = { nav.navigate("invoices/new") })
+        }
+        composable("invoices/new") {
+            InvoiceCreateScreen(app = app, onBack = { nav.popBackStack() }, onCreated = { })
         }
         composable("bills") {
             BillsScreen(app = app, onBack = { nav.popBackStack() })

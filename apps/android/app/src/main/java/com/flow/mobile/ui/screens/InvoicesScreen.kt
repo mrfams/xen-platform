@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,7 +67,7 @@ private val invoiceStatuses = listOf("" to "All", "open" to "Open", "paid" to "P
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InvoicesScreen(app: AppContainer, onBack: () -> Unit) {
+fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<Invoice>>(emptyList()) }
@@ -104,6 +105,9 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit) {
                 Text("Accounts receivable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            IconButton(onClick = onNew) {
+                Icon(Icons.Rounded.Add, contentDescription = "New", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             IconButton(onClick = { load() }, enabled = !refreshing) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

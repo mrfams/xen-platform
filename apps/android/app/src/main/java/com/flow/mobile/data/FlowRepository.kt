@@ -589,6 +589,9 @@ class FlowRepository(
     suspend fun connectors(): List<Connector> =
         try { json.decodeFromString(ListSerializer(Connector.serializer()), api.request("GET", "/v1/connectors")) } catch (_: Exception) { emptyList() }
 
+    // ---------- invoices create ----------
+    suspend fun createInvoiceRaw(body: String): String = api.post("/v1/invoices", body)
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
