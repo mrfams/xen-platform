@@ -33,7 +33,7 @@
     "@types/multer": "^2.0.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "@langchain/langgraph-sdk": "2.0.0"
