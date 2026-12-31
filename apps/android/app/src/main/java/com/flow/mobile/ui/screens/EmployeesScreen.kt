@@ -291,6 +291,7 @@ fun EmployeeDetailScreen(
     app: AppContainer,
     employeeId: String,
     onBack: () -> Unit,
+    onOpenTaxProfile: () -> Unit = {},
 ) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
@@ -377,6 +378,8 @@ fun EmployeeDetailScreen(
                     }
 
                     FlowButton(text = "Add pay term", onClick = { termSheet = true })
+                    Spacer(Modifier.height(4.dp))
+                    FlowSecondaryButton(text = "Tax profile", onClick = onOpenTaxProfile, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(4.dp))
 
                     if (e.status != "exited") {

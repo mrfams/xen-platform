@@ -237,6 +237,20 @@ data class TrialBalance(
 )
 
 @Serializable
+data class TaxProfile(
+    val employee_id: String = "",
+    val fed_exempt: Boolean = false,
+    val fica_exempt: Boolean = false,
+    val state_exempt: Boolean = false,
+    val futa_exempt: Boolean = false,
+    val filing_status: String = "single",
+    val allowances: Int = 0,
+    val extra_withholding_cents: Long = 0,
+    val state_code: String = "",
+    val guaranteed_net_cents: Long = 0,
+)
+
+@Serializable
 data class PayRun(
     val id: String = "",
     val label: String = "",

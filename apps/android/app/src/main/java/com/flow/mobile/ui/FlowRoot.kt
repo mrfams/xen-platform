@@ -32,6 +32,7 @@ import com.flow.mobile.ui.screens.BillsScreen
 import com.flow.mobile.ui.screens.EmployeesScreen
 import com.flow.mobile.ui.screens.InvoicesScreen
 import com.flow.mobile.ui.screens.PayRunsScreen
+import com.flow.mobile.ui.screens.TaxProfileScreen
 import com.flow.mobile.ui.screens.JournalsScreen
 import com.flow.mobile.ui.screens.ReportsScreen
 import com.flow.mobile.ui.screens.EmployeeCreateScreen
@@ -136,7 +137,16 @@ private fun SignedInNav(app: AppContainer) {
             )
         }
         composable("employees/{id}") { entry ->
+            val eid = entry.arguments?.getString("id") ?: ""
             EmployeeDetailScreen(
+                app = app,
+                employeeId = eid,
+                onBack = { nav.popBackStack() },
+                onOpenTaxProfile = { nav.navigate("employees/$eid/tax-profile") },
+            )
+        }
+        composable("employees/{id}/tax-profile") { entry ->
+            TaxProfileScreen(
                 app = app,
                 employeeId = entry.arguments?.getString("id") ?: "",
                 onBack = { nav.popBackStack() },

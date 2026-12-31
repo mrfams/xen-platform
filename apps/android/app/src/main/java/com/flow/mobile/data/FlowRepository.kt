@@ -362,6 +362,24 @@ class FlowRepository(
         return json.decodeFromString(Employee.serializer(), raw)
     }
 
+    suspend fun taxProfile(id: String): TaxProfile =
+        try { api.get("/v1/employees/${enc(id)}/tax-profile", TaxProfile.serializer()) } catch (_: Exception) { TaxProfile(employee_id = id) }
+
+    suspend fun saveTaxProfile(id: String, tp: TaxProfile) {
+        val body = buildJsonObject {
+            put("fed_exempt", tp.fed_exempt)
+            put("fica_exempt", tp.fica_exempt)
+            put("state_exempt", tp.state_exempt)
+            put("futa_exempt", tp.futa_exempt)
+            put("filing_status", tp.filing_status)
+            put("allowances", tp.allowances)
+            put("extra_withholding_cents", tp.extra_withholding_cents)
+            put("state_code", tp.state_code)
+            put("guaranteed_net_cents", tp.guaranteed_net_cents)
+        }.toString()
+        api.postUnit("/v1/employees/${enc(id)}/tax-profile", body)
+    }
+
     suspend fun terminateEmployee(id: String, endDate: String, reason: String = "") {
         val body = buildJsonObject {
             put("end_date", endDate.trim())
