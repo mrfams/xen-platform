@@ -88,10 +88,18 @@ fun AgingScreen(app: AppContainer, onBack: () -> Unit) {
             } else {
                 item {
                     FlowCard {
-                        Text(raw.ifBlank { "No data." }, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                        Text(prettyReport(raw).ifBlank { "No data." }, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
     }
+}
+
+private fun prettyReport(raw: String): String {
+    val t = raw.trim()
+    if (t.isEmpty()) return ""
+    return try {
+        if (t.startsWith("{")) org.json.JSONObject(t).toString(2) else if (t.startsWith("[")) org.json.JSONArray(t).toString(2) else t
+    } catch (_: Exception) { t }
 }

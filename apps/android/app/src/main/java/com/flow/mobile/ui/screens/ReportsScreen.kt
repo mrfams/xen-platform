@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -95,7 +97,7 @@ fun ReportsScreen(app: AppContainer, onBack: () -> Unit) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(modifier = Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.padding(horizontal = 20.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = mode == "tb", onClick = { mode = "tb" }, label = { Text("Trial balance") })
             FilterChip(selected = mode == "pl", onClick = { mode = "pl" }, label = { Text("P&L") })
             FilterChip(selected = mode == "bs", onClick = { mode = "bs" }, label = { Text("Balance sheet") })
@@ -157,7 +159,7 @@ fun ReportsScreen(app: AppContainer, onBack: () -> Unit) {
                     } else {
                         item {
                             FlowCard {
-                                Text(raw.ifBlank { "No data." }, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                                Text(prettyReport(raw).ifBlank { "No data." }, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -165,4 +167,12 @@ fun ReportsScreen(app: AppContainer, onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun prettyReport(raw: String): String {
+    val t = raw.trim()
+    if (t.isEmpty()) return ""
+    return try {
+        if (t.startsWith("{")) org.json.JSONObject(t).toString(2) else if (t.startsWith("[")) org.json.JSONArray(t).toString(2) else t
+    } catch (_: Exception) { t }
 }

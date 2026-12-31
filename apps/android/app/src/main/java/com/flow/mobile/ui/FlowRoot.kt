@@ -151,6 +151,7 @@ private fun SignedInNav(app: AppContainer) {
                 onBack = { nav.popBackStack() },
                 onOpenEmployee = { id -> nav.navigate("employees/$id") },
                 onCreate = { nav.navigate("employees/new") },
+                onOpenMembers = { nav.navigate("members") },
             )
         }
         composable("employees/new") {

@@ -266,12 +266,19 @@ fun OrgSetupScreen(
                 enabled = !busy,
             )
             Spacer(Modifier.height(12.dp))
-            FlowTextField(
-                value = orgType,
-                onValueChange = { orgType = it; error = "" },
+            RefPickerField(
                 label = "Organization type",
-                placeholder = "company, nonprofit, government…",
+                value = orgType,
+                options = listOf(
+                    "company" to "Company",
+                    "nonprofit" to "Nonprofit",
+                    "government" to "Government",
+                    "partnership" to "Partnership",
+                    "sole_proprietor" to "Sole proprietor",
+                    "other" to "Other",
+                ),
                 enabled = !busy,
+                onPick = { orgType = it; error = "" },
             )
             Spacer(Modifier.height(12.dp))
             RefPickerField(
@@ -728,7 +735,7 @@ fun OrganizationScreen(
                     Spacer(Modifier.height(12.dp))
                     FlowTextField(value = legalName, onValueChange = { legalName = it }, label = "Legal name", enabled = !saving)
                     Spacer(Modifier.height(12.dp))
-                    FlowTextField(value = orgType, onValueChange = { orgType = it }, label = "Organization type", enabled = !saving)
+                    RefPickerField(label = "Organization type", value = orgType, options = listOf("company" to "Company", "nonprofit" to "Nonprofit", "government" to "Government", "partnership" to "Partnership", "sole_proprietor" to "Sole proprietor", "other" to "Other"), enabled = !saving, onPick = { orgType = it })
                     Spacer(Modifier.height(12.dp))
                     RefPickerField(
                         label = "Country",

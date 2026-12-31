@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +78,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var statusFilter by rememberSaveable { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Invoice?>(null) }
 
     var paySheet by remember { mutableStateOf<Invoice?>(null) }
     var payAmount by remember { mutableStateOf("") }
@@ -114,7 +117,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
             }
         }
 
-        Row(modifier = Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.padding(horizontal = 20.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             invoiceStatuses.forEach { (key, label) ->
                 FilterChip(
                     selected = statusFilter == key,
@@ -144,7 +147,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                 item { EmptyState(icon = Icons.Rounded.Refresh, title = "No invoices", body = "Invoices you create appear here.") }
             } else {
                 items(items, key = { it.id }) { inv ->
-                    FlowCard {
+                    FlowCard(onClick = { selected = inv }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(inv.number.ifBlank { "Invoice" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -207,6 +210,32 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                 )
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = { if (!payBusy) paySheet = null }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+
+    selected?.let { inv ->
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface, dragHandle = null) {
+            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
+                Text(inv.number.ifBlank { "Invoice" }, style = MaterialTheme.typography.headlineMedium)
+                Text(inv.counterparty.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                KeyValueRow("Status", Formats.titleCase(inv.status))
+                DividerLine()
+                KeyValueRow("Total", Formats.money(inv.total_cents, inv.currency))
+                DividerLine()
+                KeyValueRow("Paid", Formats.money(inv.paid_cents, inv.currency))
+                DividerLine()
+                KeyValueRow("Remaining", Formats.money(inv.remaining_cents, inv.currency))
+                DividerLine()
+                KeyValueRow("Due", Formats.date(inv.due_date))
+                if (inv.status != "paid" && inv.status != "void") {
+                    Spacer(Modifier.height(12.dp))
+                    FlowSecondaryButton(text = "Record payment", onClick = { selected = null; paySheet = inv; payAmount = Formats.plainAmount(inv.remaining_cents, inv.currency); payError = "" }, modifier = Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }
                 Spacer(Modifier.height(8.dp))
             }
         }

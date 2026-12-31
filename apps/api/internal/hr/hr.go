@@ -187,6 +187,14 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 		}
 		if strings.TrimSpace(in.Email) != "" {
 			_, _ = tx.Exec(ctx, `insert into employment_links (tenant_id, employee_id, person_key, email) values ($1,$2,$3,$4)`, httpx.TenantID(ctx), out.ID, strings.ToLower(in.Email), in.Email)
+			// Auto-link any existing login with the same email so the person
+			// can use self-service tabs without a manual linking step.
+			_, _ = tx.Exec(ctx, `
+				update memberships m set employee_id=$1::uuid
+				from users u
+				where m.tenant_id=$2 and m.user_id=u.id
+				  and lower(u.email)=lower($3)
+				  and m.employee_id is null`, out.ID, httpx.TenantID(ctx), in.Email)
 		}
 		return audit.Write(ctx, tx, httpx.TenantID(ctx), "employee.create", "employee", out.ID, nil,
 			map[string]any{"name": in.FirstName + " " + in.LastName})

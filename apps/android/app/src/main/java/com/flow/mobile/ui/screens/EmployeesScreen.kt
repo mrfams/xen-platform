@@ -110,6 +110,7 @@ fun EmployeesScreen(
     onBack: () -> Unit,
     onOpenEmployee: (String) -> Unit = {},
     onCreate: () -> Unit = {},
+    onOpenMembers: () -> Unit = {},
 ) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
@@ -177,6 +178,7 @@ fun EmployeesScreen(
             }
 
             FlowButton(text = "Add employee", icon = Icons.Rounded.Add, onClick = onCreate)
+            FlowSecondaryButton(text = "Members & invitations", onClick = onOpenMembers, modifier = Modifier.fillMaxWidth())
         }
 
         LazyColumn(

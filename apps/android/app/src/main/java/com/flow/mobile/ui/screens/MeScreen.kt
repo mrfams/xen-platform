@@ -225,9 +225,7 @@ fun MeScreen(
                 DividerLine()
                 val canManagePeople = state.isManager || state.isAdmin
                 if (canManagePeople) {
-                    MenuRow("Members & invitations", "Invite people, change roles, suspend or remove") { onOpenMembers() }
-                    DividerLine()
-                    MenuRow("People", "Employees, terms, and job details") { onOpenEmployees() }
+                    MenuRow("People", "Members, invitations, employees, terms, and job details") { onOpenEmployees() }
                     DividerLine()
                     MenuRow("Departments & locations", "Structure for this organization") { onOpenStructure() }
                     DividerLine()

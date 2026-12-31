@@ -552,6 +552,14 @@ class FlowRepository(
     suspend fun bankAccounts(): List<BankAccount> =
         try { json.decodeFromString(ListSerializer(BankAccount.serializer()), api.request("GET", "/v1/bank-accounts")) } catch (_: Exception) { emptyList() }
 
+    suspend fun createBankAccount(code: String, name: String, currency: String, accountCode: String, openingCents: Long) {
+        val body = buildJsonObject {
+            put("code", code.trim()); put("name", name.trim()); put("currency", currency.trim().uppercase())
+            put("account_code", accountCode.trim()); put("opening_cents", openingCents)
+        }.toString()
+        api.postUnit("/v1/bank-accounts", body)
+    }
+
     // ---------- bank reconciliation ----------
     suspend fun unmatchedLines(): List<UnmatchedLine> =
         try { json.decodeFromString(ListSerializer(UnmatchedLine.serializer()), api.request("GET", "/v1/bank-imports/unmatched")) } catch (_: Exception) { emptyList() }

@@ -309,6 +309,18 @@ func (s *Service) UpdateOrganization(ctx context.Context, in OrgUpdateInput) (Or
 	return s.GetOrganization(ctx)
 }
 
+// splitOwnerName splits a full name into first and last.
+func splitOwnerName(full string) (string, string) {
+	parts := strings.Fields(strings.TrimSpace(full))
+	if len(parts) == 0 {
+		return "", ""
+	}
+	if len(parts) == 1 {
+		return parts[0], ""
+	}
+	return parts[0], strings.Join(parts[1:], " ")
+}
+
 // CreateOrganization adds a new independent organization owned by the
 // signed-in account. It never creates a second user account.
 func (s *Service) CreateOrganization(ctx context.Context, in OrgCreateInput) (OrgView, error) {
@@ -410,6 +422,23 @@ func (s *Service) CreateOrganization(ctx context.Context, in OrgCreateInput) (Or
 		}
 		if err := seedOrganizationTx(ctx, tx, tenantID, name, country, currency, timezone); err != nil {
 			return err
+		}
+		// Make the company owner a staff member too, so Today/Time/Leave/Pay
+		// tabs work without a separate linking step.
+		var ownerName, ownerEmail string
+		_ = tx.QueryRow(ctx, `select coalesce(name,''), coalesce(email,'') from users where id=$1`, uid).Scan(&ownerName, &ownerEmail)
+		first, last := splitOwnerName(ownerName)
+		if first == "" {
+			first = "Owner"
+		}
+		var leID string
+		_ = tx.QueryRow(ctx, `select id::text from legal_entities where tenant_id=$1 and code='MAIN' limit 1`, tenantID).Scan(&leID)
+		var empID string
+		if qerr := tx.QueryRow(ctx, `
+			insert into employees (tenant_id, first_name, last_name, email, status, start_date, legal_entity_id, custom_fields)
+			values ($1,$2,$3,nullif($4,''),'active',current_date,nullif($5,'')::uuid,'{}'::jsonb)
+			returning id`, tenantID, first, last, ownerEmail, leID).Scan(&empID); qerr == nil && empID != "" {
+			_, _ = tx.Exec(ctx, `update memberships set employee_id=$1::uuid where tenant_id=$2 and user_id=$3`, empID, tenantID, uid)
 		}
 		if hash != "" {
 			if err := setSessionFamilyTenant(ctx, tx, uid, hash, tenantID); err != nil {

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -27,7 +29,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,8 +50,10 @@ import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.Bill
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
+import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
+import com.flow.mobile.ui.KeyValueRow
 import com.flow.mobile.ui.Formats
 import com.flow.mobile.ui.PillTone
 import com.flow.mobile.ui.StatusPill
@@ -64,6 +70,7 @@ fun BillsScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var statusFilter by rememberSaveable { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Bill?>(null) }
 
     fun load() {
         scope.launch {
@@ -95,7 +102,7 @@ fun BillsScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
             }
         }
 
-        Row(modifier = Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.padding(horizontal = 20.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             billStatuses.forEach { (key, label) ->
                 FilterChip(
                     selected = statusFilter == key,
@@ -125,7 +132,7 @@ fun BillsScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
                 item { EmptyState(icon = Icons.Rounded.Refresh, title = "No bills", body = "Bills you record appear here.") }
             } else {
                 items(items, key = { it.id }) { b ->
-                    FlowCard {
+                    FlowCard(onClick = { selected = b }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(b.number.ifBlank { "Bill" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -156,6 +163,26 @@ fun BillsScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    selected?.let { b ->
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface, dragHandle = null) {
+            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
+                Text(b.number.ifBlank { "Bill" }, style = MaterialTheme.typography.headlineMedium)
+                Text(b.counterparty.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                KeyValueRow("Status", Formats.titleCase(b.status))
+                DividerLine()
+                KeyValueRow("Total", Formats.money(b.total_cents, b.currency))
+                DividerLine()
+                KeyValueRow("Paid", Formats.money(b.paid_cents, b.currency))
+                DividerLine()
+                KeyValueRow("Due", Formats.date(b.due_date))
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

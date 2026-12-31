@@ -62,6 +62,72 @@ func (s *Service) MyEmployeeID(ctx context.Context) (string, error) {
 	return id, err
 }
 
+// EnsureEmployeeLink makes sure the signed-in login has a staff (employee)
+// record. If the membership already points at one, it returns it. Otherwise
+// it links to an existing employee with the same email, or creates a new
+// employee record for the user and links it. This keeps self-service tabs
+// (Today, Time, Leave, Pay) working for every login, including the company
+// owner and newly invited members.
+func (s *Service) EnsureEmployeeLink(ctx context.Context) (string, error) {
+	tid := httpx.TenantID(ctx)
+	uid := httpx.UserID(ctx)
+	if tid == "" || uid == "" {
+		return "", nil
+	}
+	var mine string
+	err := s.Store.WithTenant(ctx, tid, uid, func(tx pgx.Tx) error {
+		qerr := tx.QueryRow(ctx, `select coalesce(employee_id::text,'') from memberships where tenant_id=$1 and user_id=$2`, tid, uid).Scan(&mine)
+		if qerr != nil {
+			return qerr
+		}
+		if mine != "" {
+			return nil
+		}
+		var name, email string
+		if err := tx.QueryRow(ctx, `select coalesce(name,''), coalesce(email,'') from users where id=$1`, uid).Scan(&name, &email); err != nil {
+			return err
+		}
+		// Reuse an existing employee with the same email when present.
+		if email != "" {
+			_ = tx.QueryRow(ctx, `select id::text from employees where tenant_id=$1 and lower(coalesce(email,''))=lower($2) order by created_at asc limit 1`, tid, email).Scan(&mine)
+		}
+		if mine == "" {
+			first, last := splitPersonName(name)
+			if first == "" {
+				first = "User"
+			}
+			var leID string
+			_ = tx.QueryRow(ctx, `select id::text from legal_entities where tenant_id=$1 and code='MAIN' limit 1`, tid).Scan(&leID)
+			var newID string
+			qerr := tx.QueryRow(ctx, `
+				insert into employees (tenant_id, first_name, last_name, email, status, start_date, legal_entity_id, custom_fields)
+				values ($1,$2,$3,nullif($4,''),'active',current_date,nullif($5,'')::uuid,'{}'::jsonb)
+				returning id`, tid, first, last, email, leID).Scan(&newID)
+			if qerr != nil {
+				return qerr
+			}
+			mine = newID
+		}
+		if _, err := tx.Exec(ctx, `update memberships set employee_id=$1::uuid where tenant_id=$2 and user_id=$3`, mine, tid, uid); err != nil {
+			return err
+		}
+		return nil
+	})
+	return mine, err
+}
+
+// splitPersonName splits a full name into first and last.
+func splitPersonName(full string) (string, string) {
+	parts := strings.Fields(strings.TrimSpace(full))
+	if len(parts) == 0 {
+		return "", ""
+	}
+	if len(parts) == 1 {
+		return parts[0], ""
+	}
+	return parts[0], strings.Join(parts[1:], " ")
+}
+
 // Profile fields an employee may edit on themself without approval.
 var selfFields = map[string]bool{"phone": true, "emergency_contact": true}
 
@@ -382,6 +448,12 @@ type SelfView struct {
 }
 
 func (s *Service) SelfMe(ctx context.Context) (SelfView, error) {
+	// Make sure this login has a staff record; create one on demand so
+	// self-service tabs (Today, Time, Leave, Pay) always work.
+	if _, err := s.EnsureEmployeeLink(ctx); err != nil {
+		// Best effort; fall through to the existing link check.
+		_ = err
+	}
 	mine, err := s.MyEmployeeID(ctx)
 	if err != nil {
 		return SelfView{}, err

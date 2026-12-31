@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
@@ -23,7 +25,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,8 +45,10 @@ import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.Journal
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
+import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
+import com.flow.mobile.ui.KeyValueRow
 import com.flow.mobile.ui.Formats
 import com.flow.mobile.ui.PillTone
 import com.flow.mobile.ui.StatusPill
@@ -56,6 +62,7 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Journal?>(null) }
 
     fun load() {
         scope.launch {
@@ -99,7 +106,7 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
                 item { EmptyState(icon = Icons.Rounded.Refresh, title = "No journals", body = "Journal entries appear here.") }
             } else {
                 items(items, key = { it.id }) { j ->
-                    FlowCard {
+                    FlowCard(onClick = { selected = j }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(j.number.ifBlank { "Journal" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -121,6 +128,24 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    selected?.let { j ->
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface, dragHandle = null) {
+            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
+                Text(j.number.ifBlank { "Journal" }, style = MaterialTheme.typography.headlineMedium)
+                Text(j.memo.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                KeyValueRow("Status", Formats.titleCase(j.status))
+                DividerLine()
+                KeyValueRow("Date", Formats.date(j.date))
+                DividerLine()
+                KeyValueRow("Total debit", Formats.money(j.total_debit_cents, null))
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

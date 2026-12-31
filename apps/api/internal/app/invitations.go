@@ -525,6 +525,28 @@ func (s *Service) AcceptInvitation(ctx context.Context, token, bearerToken, name
 				return err
 			}
 		}
+		// Give the new member a staff record so self-service tabs work.
+		// Reuse an existing employee with the same email when present.
+		var empID string
+		if uemail != "" {
+			_ = tx.QueryRow(ctx, `select id::text from employees where tenant_id=$1 and lower(coalesce(email,''))=lower($2) order by created_at asc limit 1`, tenantID, uemail).Scan(&empID)
+		}
+		if empID == "" {
+			first, last := splitOwnerName(uname)
+			if first == "" {
+				first = "Member"
+			}
+			var leID string
+			_ = tx.QueryRow(ctx, `select id::text from legal_entities where tenant_id=$1 and code='MAIN' limit 1`, tenantID).Scan(&leID)
+			_ = tx.QueryRow(ctx, `
+				insert into employees (tenant_id, first_name, last_name, email, status, start_date, legal_entity_id, custom_fields)
+				values ($1,$2,$3,nullif($4,''),'active',current_date,nullif($5,'')::uuid,'{}'::jsonb)
+				returning id`, tenantID, first, last, uemail, leID).Scan(&empID)
+		}
+		if empID != "" {
+			_, _ = tx.Exec(ctx, `update memberships set employee_id=$1::uuid where tenant_id=$2 and user_id=$3 and employee_id is null`, empID, tenantID, uid)
+		}
+
 		newUses := uses + 1
 		nextStatus := "pending"
 		if kind == "email" || newUses >= maxUses {
