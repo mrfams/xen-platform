@@ -82,6 +82,13 @@ fun MeScreen(
     state: MainUiState,
     modifier: Modifier = Modifier,
     onOpenMembers: () -> Unit = {},
+    onOpenEmployees: () -> Unit = {},
+    onOpenStructure: () -> Unit = {},
+    onOpenInvoices: () -> Unit = {},
+    onOpenBills: () -> Unit = {},
+    onOpenJournals: () -> Unit = {},
+    onOpenReports: () -> Unit = {},
+    onOpenPayRuns: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -208,6 +215,20 @@ fun MeScreen(
                 val canManagePeople = state.isManager || state.isAdmin
                 if (canManagePeople) {
                     MenuRow("Members & invitations", "Invite people, change roles, suspend or remove") { onOpenMembers() }
+                    DividerLine()
+                    MenuRow("People", "Employees, terms, and job details") { onOpenEmployees() }
+                    DividerLine()
+                    MenuRow("Departments & locations", "Structure for this organization") { onOpenStructure() }
+                    DividerLine()
+                    MenuRow("Invoices", "Accounts receivable") { onOpenInvoices() }
+                    DividerLine()
+                    MenuRow("Bills", "Accounts payable") { onOpenBills() }
+                    DividerLine()
+                    MenuRow("Journals", "Manual and posted journals") { onOpenJournals() }
+                    DividerLine()
+                    MenuRow("Reports", "Trial balance and more") { onOpenReports() }
+                    DividerLine()
+                    MenuRow("Pay runs", "Calculate, approve, and post") { onOpenPayRuns() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

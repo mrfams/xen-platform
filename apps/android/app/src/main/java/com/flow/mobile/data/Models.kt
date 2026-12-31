@@ -219,6 +219,65 @@ data class Bill(
 )
 
 @Serializable
+data class ReportRow(
+    val code: String = "",
+    val name: String = "",
+    val type: String = "",
+    val debit_cents: Long = 0,
+    val credit_cents: Long = 0,
+    val balance_cents: Long = 0,
+)
+
+@Serializable
+data class TrialBalance(
+    val rows: List<ReportRow> = emptyList(),
+    val total_debit_cents: Long = 0,
+    val total_credit_cents: Long = 0,
+    val balanced: Boolean = false,
+)
+
+@Serializable
+data class PayRun(
+    val id: String = "",
+    val label: String = "",
+    val period_start: String = "",
+    val period_end: String = "",
+    val pay_date: String = "",
+    val status: String = "",
+    val run_type: String = "",
+    val currency: String = "",
+    val journal_id: String = "",
+)
+
+@Serializable
+data class Journal(
+    val id: String = "",
+    val number: String = "",
+    val date: String = "",
+    val memo: String = "",
+    val status: String = "",
+    val total_debit_cents: Long = 0,
+)
+
+@Serializable
+data class Invoice(
+    val id: String = "",
+    val number: String = "",
+    val counterparty: String = "",
+    val status: String = "",
+    val issue_date: String = "",
+    val due_date: String = "",
+    val currency: String = "",
+    val subtotal_cents: Long = 0,
+    val tax_cents: Long = 0,
+    val total_cents: Long = 0,
+    val paid_cents: Long = 0,
+    val credited_cents: Long = 0,
+    val remaining_cents: Long = 0,
+    val journal_id: String = "",
+)
+
+@Serializable
 data class OpsAlert(
     val id: String = "",
     val kind: String = "",
@@ -296,6 +355,12 @@ data class TeamMember(
 
 @Serializable
 data class BankChangeOut(val id: String = "")
+
+@Serializable
+data class EmployeeListOut(
+    val items: List<Employee> = emptyList(),
+    val total: Int = 0,
+)
 
 @Serializable
 data class ErrorBody(

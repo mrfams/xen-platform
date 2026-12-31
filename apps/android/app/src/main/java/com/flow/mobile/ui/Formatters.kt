@@ -95,6 +95,14 @@ object Formats {
         return if (code.isNotBlank()) "$code $num" else num
     }
 
+    fun minorFromMajor(value: String, currencyCode: String?): Long {
+        val code = currencyCode?.uppercase().orEmpty()
+        val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }
+        val digits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
+        val n = value.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+        return (n * Math.pow(10.0, digits.toDouble())).toLong()
+    }
+
     fun plainAmount(cents: Long, currencyCode: String? = null): String {
         val code = currencyCode?.uppercase().orEmpty()
         val cur = try { if (code.isNotBlank()) Currency.getInstance(code) else null } catch (_: Exception) { null }

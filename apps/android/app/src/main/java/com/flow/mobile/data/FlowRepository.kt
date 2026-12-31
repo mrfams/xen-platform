@@ -330,6 +330,158 @@ class FlowRepository(
         } catch (_: Exception) { /* ignore malformed event */ }
     }
 
+    // ---------- employees ----------
+
+    suspend fun employees(): List<Employee> =
+        api.get("/v1/employees", EmployeeListOut.serializer()).items
+
+    suspend fun employee(id: String): Employee = api.get("/v1/employees/${enc(id)}", Employee.serializer())
+
+    suspend fun createEmployee(
+        firstName: String,
+        lastName: String,
+        email: String,
+        jobTitle: String,
+        startDate: String,
+        workerType: String = "employee",
+    ): Employee {
+        val body = buildJsonObject {
+            put("first_name", firstName.trim())
+            put("last_name", lastName.trim())
+            if (email.isNotBlank()) put("email", email.trim())
+            if (jobTitle.isNotBlank()) put("job_title", jobTitle.trim())
+            put("start_date", startDate.trim())
+            if (workerType.isNotBlank()) put("worker_type", workerType.trim())
+        }.toString()
+        return api.post("/v1/employees", body, Employee.serializer())
+    }
+
+    suspend fun updateEmployee(id: String, fields: Map<String, String>): Employee {
+        val body = buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString()
+        val raw = api.request("PATCH", "/v1/employees/${enc(id)}", body)
+        return json.decodeFromString(Employee.serializer(), raw)
+    }
+
+    suspend fun terminateEmployee(id: String, endDate: String, reason: String = "") {
+        val body = buildJsonObject {
+            put("end_date", endDate.trim())
+            if (reason.isNotBlank()) put("reason", reason.trim())
+        }.toString()
+        api.postUnit("/v1/employees/${enc(id)}/terminate", body)
+    }
+
+    suspend fun changeEmployeeStatus(id: String, status: String) {
+        val body = buildJsonObject { put("status", status.trim()) }.toString()
+        api.postUnit("/v1/employees/${enc(id)}/status", body)
+    }
+
+    suspend fun addTerm(
+        employeeId: String,
+        kind: String,
+        amountCents: Long,
+        payFrequency: String,
+        effectiveFrom: String,
+        hoursPerPeriod: String = "",
+        fte: String = "",
+    ) {
+        val body = buildJsonObject {
+            put("employee_id", employeeId)
+            put("kind", kind.trim())
+            put("amount_cents", amountCents)
+            put("pay_frequency", payFrequency.trim())
+            put("effective_from", effectiveFrom.trim())
+            if (hoursPerPeriod.isNotBlank()) put("hours_per_period", hoursPerPeriod.trim())
+            if (fte.isNotBlank()) put("fte", fte.trim())
+        }.toString()
+        api.postUnit("/v1/employees/terms", body)
+    }
+
+    suspend fun taxProfile(id: String): JsonObject? =
+        try { json.decodeFromString(JsonObject.serializer(), api.request("GET", "/v1/employees/${enc(id)}/tax-profile")) } catch (_: Exception) { null }
+
+    suspend fun saveTaxProfile(id: String, fields: Map<String, String>) {
+        val body = buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString()
+        api.postUnit("/v1/employees/${enc(id)}/tax-profile", body)
+    }
+
+    suspend fun departments(): List<JsonObject> =
+        try { json.decodeFromString(ListSerializer(JsonObject.serializer()), api.request("GET", "/v1/departments")) } catch (_: Exception) { emptyList() }
+
+    suspend fun createDepartment(name: String) {
+        val body = buildJsonObject { put("name", name.trim()) }.toString()
+        api.postUnit("/v1/departments", body)
+    }
+
+    suspend fun teams(): List<JsonObject> =
+        try { json.decodeFromString(ListSerializer(JsonObject.serializer()), api.request("GET", "/v1/teams")) } catch (_: Exception) { emptyList() }
+
+    suspend fun locations(): List<JsonObject> =
+        try { json.decodeFromString(ListSerializer(JsonObject.serializer()), api.request("GET", "/v1/locations")) } catch (_: Exception) { emptyList() }
+
+    suspend fun createLocation(name: String) {
+        val body = buildJsonObject { put("name", name.trim()) }.toString()
+        api.postUnit("/v1/locations", body)
+    }
+
+    // ---------- accounting: invoices and bills ----------
+
+    suspend fun invoices(status: String = ""): List<Invoice> {
+        val q = if (status.isBlank()) "" else "?status=${enc(status)}"
+        return try { json.decodeFromString(ListSerializer(Invoice.serializer()), api.request("GET", "/v1/invoices$q")) } catch (_: Exception) { emptyList() }
+    }
+
+    suspend fun invoice(id: String): Invoice? =
+        try { json.decodeFromString(Invoice.serializer(), api.request("GET", "/v1/invoices/${enc(id)}")) } catch (_: Exception) { null }
+
+    suspend fun voidInvoice(id: String) { api.postUnit("/v1/invoices/${enc(id)}/void") }
+    suspend fun holdInvoice(id: String) { api.postUnit("/v1/invoices/${enc(id)}/hold") }
+    suspend fun releaseInvoice(id: String) { api.postUnit("/v1/invoices/${enc(id)}/release") }
+    suspend fun writeOffInvoice(id: String) { api.postUnit("/v1/invoices/${enc(id)}/write-off") }
+
+    suspend fun bills(status: String = ""): List<Bill> {
+        val q = if (status.isBlank()) "" else "?status=${enc(status)}"
+        return try { json.decodeFromString(ListSerializer(Bill.serializer()), api.request("GET", "/v1/bills$q")) } catch (_: Exception) { emptyList() }
+    }
+
+    suspend fun bill(id: String): Bill? =
+        try { json.decodeFromString(Bill.serializer(), api.request("GET", "/v1/bills/${enc(id)}")) } catch (_: Exception) { null }
+
+    suspend fun approveBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/approve") }
+    suspend fun postBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/post") }
+    suspend fun holdBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/hold") }
+    suspend fun releaseBill(id: String) { api.postUnit("/v1/bills/${enc(id)}/release") }
+
+    suspend fun recordPayment(invoiceId: String? = null, billId: String? = null, amountCents: Long, date: String, method: String = "bank") {
+        val body = buildJsonObject {
+            if (!invoiceId.isNullOrBlank()) put("invoice_id", invoiceId)
+            if (!billId.isNullOrBlank()) put("bill_id", billId)
+            put("amount_cents", amountCents)
+            put("date", date)
+            put("method", method)
+        }.toString()
+        api.postUnit("/v1/payments", body)
+    }
+
+    // ---------- journals ----------
+    suspend fun journals(): List<Journal> =
+        try { json.decodeFromString(ListSerializer(Journal.serializer()), api.request("GET", "/v1/journals")) } catch (_: Exception) { emptyList() }
+
+    suspend fun postJournal(id: String) { api.postUnit("/v1/journals/${enc(id)}/post") }
+    suspend fun reverseJournal(id: String) { api.postUnit("/v1/journals/${enc(id)}/reverse") }
+
+    // ---------- reports ----------
+    suspend fun trialBalance(asOf: String = ""): TrialBalance =
+        try { json.decodeFromString(TrialBalance.serializer(), api.request("GET", "/v1/reports/trial-balance?as_of=${enc(asOf.ifBlank { java.time.LocalDate.now().toString() })}")) } catch (_: Exception) { TrialBalance() }
+
+    // ---------- payroll: pay runs ----------
+    suspend fun payRuns(): List<PayRun> =
+        try { json.decodeFromString(ListSerializer(PayRun.serializer()), api.request("GET", "/v1/pay-runs")) } catch (_: Exception) { emptyList() }
+
+    suspend fun calculatePayRun(id: String) { api.postUnit("/v1/pay-runs/${enc(id)}/calculate") }
+    suspend fun approvePayRun(id: String) { api.postUnit("/v1/pay-runs/${enc(id)}/approve") }
+    suspend fun postPayRun(id: String) { api.postUnit("/v1/pay-runs/${enc(id)}/post") }
+    suspend fun voidPayRun(id: String) { api.postUnit("/v1/pay-runs/${enc(id)}/void") }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())

@@ -28,8 +28,17 @@ import com.flow.mobile.ui.chat.ChatConversationScreen
 import com.flow.mobile.ui.chat.ChatListScreen
 import com.flow.mobile.ui.main.MainShell
 import com.flow.mobile.ui.screens.LeaveScreen
+import com.flow.mobile.ui.screens.BillsScreen
+import com.flow.mobile.ui.screens.EmployeesScreen
+import com.flow.mobile.ui.screens.InvoicesScreen
+import com.flow.mobile.ui.screens.PayRunsScreen
+import com.flow.mobile.ui.screens.JournalsScreen
+import com.flow.mobile.ui.screens.ReportsScreen
+import com.flow.mobile.ui.screens.EmployeeCreateScreen
+import com.flow.mobile.ui.screens.EmployeeDetailScreen
 import com.flow.mobile.ui.screens.MembersScreen
 import com.flow.mobile.ui.screens.OrgSetupScreen
+import com.flow.mobile.ui.screens.OrgStructureScreen
 import com.flow.mobile.ui.screens.OrganizationScreen
 import com.flow.mobile.ui.screens.PayslipDetailScreen
 import com.flow.mobile.ui.screens.TimesheetDetailScreen
@@ -90,6 +99,13 @@ private fun SignedInNav(app: AppContainer) {
                 onOpenPayslip = { lineId -> nav.navigate("payslip/$lineId") },
                 onOpenTimesheet = { id -> nav.navigate("timesheet/$id") },
                 onOpenMembers = { nav.navigate("members") },
+                onOpenEmployees = { nav.navigate("employees") },
+                onOpenStructure = { nav.navigate("structure") },
+                onOpenInvoices = { nav.navigate("invoices") },
+                onOpenBills = { nav.navigate("bills") },
+                onOpenJournals = { nav.navigate("journals") },
+                onOpenReports = { nav.navigate("reports") },
+                onOpenPayRuns = { nav.navigate("payruns") },
                 onOpenOrganization = { nav.navigate("organization") },
                 onOpenNewOrg = { nav.navigate("new-org") },
             )
@@ -103,6 +119,46 @@ private fun SignedInNav(app: AppContainer) {
                 myUserId = app.session.userId,
                 onBack = { nav.popBackStack() },
             )
+        }
+        composable("employees") {
+            EmployeesScreen(
+                app = app,
+                onBack = { nav.popBackStack() },
+                onOpenEmployee = { id -> nav.navigate("employees/$id") },
+                onCreate = { nav.navigate("employees/new") },
+            )
+        }
+        composable("employees/new") {
+            EmployeeCreateScreen(
+                app = app,
+                onBack = { nav.popBackStack() },
+                onCreated = { id -> nav.navigate("employees/$id") { popUpTo("employees") } },
+            )
+        }
+        composable("employees/{id}") { entry ->
+            EmployeeDetailScreen(
+                app = app,
+                employeeId = entry.arguments?.getString("id") ?: "",
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable("structure") {
+            OrgStructureScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("invoices") {
+            InvoicesScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("bills") {
+            BillsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("journals") {
+            JournalsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("reports") {
+            ReportsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("payruns") {
+            PayRunsScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("organization") {
             OrganizationScreen(
