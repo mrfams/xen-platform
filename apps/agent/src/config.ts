@@ -18,7 +18,9 @@ function loadDotEnv(): void {
           if (val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
           if (process.env[key] === undefined) process.env[key] = val;
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       return;
     }
     const parent = dirname(dir);
@@ -64,11 +66,16 @@ export function hasKeyFor(modelSpec: string): boolean {
 
 export function providerEnvName(provider: string): string {
   switch (provider) {
-    case "anthropic": return "ANTHROPIC_API_KEY";
-    case "openai": return "OPENAI_API_KEY";
-    case "google-genai": return "GOOGLE_API_KEY";
-    case "deepseek": return "DEEPSEEK_API_KEY";
-    default: return `${provider.toUpperCase()}_API_KEY`;
+    case "anthropic":
+      return "ANTHROPIC_API_KEY";
+    case "openai":
+      return "OPENAI_API_KEY";
+    case "google-genai":
+      return "GOOGLE_API_KEY";
+    case "deepseek":
+      return "DEEPSEEK_API_KEY";
+    default:
+      return `${provider.toUpperCase()}_API_KEY`;
   }
 }
 

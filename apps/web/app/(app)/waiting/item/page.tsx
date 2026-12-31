@@ -7,11 +7,26 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { agentApi, api, streamChatTurn, userActionFor, type AgentPending } from "../../../../lib/api";
 import {
-  fetchWaiting, parseWaitingKey, waitingHref, waitingKey, notifyWaitingChanged, WAITING_EVENT,
-  itemKindLabel, billTitle, billVendor, billTotal, billNeedsPost,
-  type WaitingItem, type WaitingBill,
+  agentApi,
+  api,
+  streamChatTurn,
+  userActionFor,
+  type AgentPending,
+} from "../../../../lib/api";
+import {
+  fetchWaiting,
+  parseWaitingKey,
+  waitingHref,
+  waitingKey,
+  notifyWaitingChanged,
+  WAITING_EVENT,
+  billTitle,
+  billVendor,
+  billTotal,
+  billNeedsPost,
+  type WaitingItem,
+  type WaitingBill,
 } from "../../../../lib/waiting";
 import { humanKey, moneyFmt } from "../../../../lib/ui";
 import { Steps } from "../../../../lib/timeline";
@@ -54,7 +69,15 @@ function qtyNum(q: any): number {
 
 export default function WaitingDetailPage() {
   return (
-    <Suspense fallback={<div className="wait-detail"><div className="wait-center"><div className="rec-empty">Loading the item…</div></div></div>}>
+    <Suspense
+      fallback={
+        <div className="wait-detail">
+          <div className="wait-center">
+            <div className="rec-empty">Loading the item…</div>
+          </div>
+        </div>
+      }
+    >
       <WaitingDetailInner />
     </Suspense>
   );
@@ -88,14 +111,18 @@ function WaitingDetailInner() {
 
   const load = useCallback(async () => {
     setError("");
-    if (!kind || !id) { setLoading(false); return; }
+    if (!kind || !id) {
+      setLoading(false);
+      return;
+    }
     try {
       const list = await fetchWaiting();
       setItems(list);
       const found = list.find((i) => i.key === key) ?? null;
       if (found) {
         itemRef.current = found;
-        if (found.kind === "alert") alertRef.current = { title: found.title, desc: found.desc, when: found.when };
+        if (found.kind === "alert")
+          alertRef.current = { title: found.title, desc: found.desc, when: found.when };
       }
       const cur = found ?? itemRef.current;
       if (kind === "bill" || kind === "billpost") {
@@ -137,23 +164,36 @@ function WaitingDetailInner() {
     if (!chatId) return;
     let live = true;
     setThreadLoading(true);
-    agentApi.getChat(chatId)
-      .then((out) => { if (live) setThread({ messages: out.messages ?? [], pending: out.pending ?? null }); })
-      .catch(() => { if (live) setThread(null); })
-      .finally(() => { if (live) setThreadLoading(false); });
-    return () => { live = false; };
+    agentApi
+      .getChat(chatId)
+      .then((out) => {
+        if (live) setThread({ messages: out.messages ?? [], pending: out.pending ?? null });
+      })
+      .catch(() => {
+        if (live) setThread(null);
+      })
+      .finally(() => {
+        if (live) setThreadLoading(false);
+      });
+    return () => {
+      live = false;
+    };
   }, [chatId]);
 
   const pending = kind === "approval" ? (thread?.pending ?? item?.pending ?? null) : null;
   const pendingArgs = (pending?.args?.args ?? {}) as Record<string, any>;
-  const pendingFields = Object.entries(pendingArgs).filter(([, v]) => v !== null && v !== undefined && v !== "");
+  const pendingFields = Object.entries(pendingArgs).filter(
+    ([, v]) => v !== null && v !== undefined && v !== "",
+  );
 
   async function refreshThread() {
     if (!chatId) return;
     try {
       const out = await agentApi.getChat(chatId);
       setThread({ messages: out.messages ?? [], pending: out.pending ?? null });
-    } catch { /* keep what we have */ }
+    } catch {
+      /* keep what we have */
+    }
   }
 
   async function act(kindOfAction: "approve" | "post" | "seen" | "agree" | "reject") {
@@ -165,7 +205,12 @@ function WaitingDetailInner() {
       if (kindOfAction === "approve" && bill) {
         await api.approveBill(bill.id);
         notifyWaitingChanged();
-        try { const fresh = await api.bill(bill.id); if (fresh?.id) setBill(fresh as WaitingBill); } catch { /* old data is fine */ }
+        try {
+          const fresh = await api.bill(bill.id);
+          if (fresh?.id) setBill(fresh as WaitingBill);
+        } catch {
+          /* old data is fine */
+        }
         setNotice(`Bill ${billTitle(bill)} approved. Next, post it to the ledger.`);
         // The same bill now waits as "ready to post".
         const nextKey = waitingKey("billpost", bill.id);
@@ -177,7 +222,12 @@ function WaitingDetailInner() {
         setDone("posted");
         setNotice(`Bill ${billTitle(bill)} posted to the ledger. It is in the audit log.`);
         notifyWaitingChanged();
-        try { const fresh = await api.bill(bill.id); if (fresh?.id) setBill(fresh as WaitingBill); } catch { /* keep */ }
+        try {
+          const fresh = await api.bill(bill.id);
+          if (fresh?.id) setBill(fresh as WaitingBill);
+        } catch {
+          /* keep */
+        }
         await load();
         return;
       }
@@ -193,15 +243,20 @@ function WaitingDetailInner() {
       if ((kindOfAction === "agree" || kindOfAction === "reject") && chatId) {
         await streamChatTurn(
           `/v1/agent/chats/${chatId}/resume`,
-          { decision: kindOfAction === "agree"
-            ? { type: "approve" }
-            : { type: "reject", message: "Rejected here. Nothing changed." } },
+          {
+            decision:
+              kindOfAction === "agree"
+                ? { type: "approve" }
+                : { type: "reject", message: "Rejected here. Nothing changed." },
+          },
           { onError: () => setError("Something went wrong. Try again.") },
         );
         setDone(kindOfAction === "agree" ? "agreed" : "rejected");
-        setNotice(kindOfAction === "agree"
-          ? "Approved. The change runs now and is in the audit log."
-          : "Rejected. Nothing changed.");
+        setNotice(
+          kindOfAction === "agree"
+            ? "Approved. The change runs now and is in the audit log."
+            : "Rejected. Nothing changed.",
+        );
         setPanelOpen(false);
         notifyWaitingChanged();
         await refreshThread();
@@ -217,11 +272,15 @@ function WaitingDetailInner() {
 
   function askToChange() {
     if (kind === "bill" || kind === "billpost") {
-      router.push(`/chat?draft=${encodeURIComponent(`Change bill ${bill ? billTitle(bill) : ""}: `)}`);
+      router.push(
+        `/chat?draft=${encodeURIComponent(`Change bill ${bill ? billTitle(bill) : ""}: `)}`,
+      );
     } else if (kind === "approval" && chatId) {
       router.push(`/chat?c=${chatId}`);
     } else {
-      router.push(`/chat?draft=${encodeURIComponent(item?.title ? `About "${item.title}": ` : "")}`);
+      router.push(
+        `/chat?draft=${encodeURIComponent(item?.title ? `About "${item.title}": ` : "")}`,
+      );
     }
     taRef.current?.blur();
   }
@@ -230,7 +289,8 @@ function WaitingDetailInner() {
     e?.preventDefault();
     const q = text.trim();
     if (!q) return;
-    const prefix = kind === "bill" || kind === "billpost" ? `About bill ${bill ? billTitle(bill) : ""}: ` : "";
+    const prefix =
+      kind === "bill" || kind === "billpost" ? `About bill ${bill ? billTitle(bill) : ""}: ` : "";
     if (kind === "approval" && chatId) {
       router.push(`/chat?c=${chatId}&draft=${encodeURIComponent(q)}`);
     } else {
@@ -240,18 +300,42 @@ function WaitingDetailInner() {
 
   const alertData = alertRef.current;
   const isBill = kind === "bill" || kind === "billpost";
-  const doneTitle = done === "posted" && bill ? `Bill ${billTitle(bill)} posted`
-    : done === "seen" ? (alertData?.title ?? "Alert")
-    : done === "agreed" ? "Approved"
-    : done === "rejected" ? "Rejected" : "";
+  const doneTitle =
+    done === "posted" && bill
+      ? `Bill ${billTitle(bill)} posted`
+      : done === "seen"
+        ? (alertData?.title ?? "Alert")
+        : done === "agreed"
+          ? "Approved"
+          : done === "rejected"
+            ? "Rejected"
+            : "";
   const title = item?.title || doneTitle || "";
 
-  const showPanel = panelOpen && !loading && (isBill || kind === "alert" || kind === "approval") && Boolean(
-    (isBill && bill) || kind === "alert" || (kind === "approval" && (pending || thread || item)),
-  );
+  const showPanel =
+    panelOpen &&
+    !loading &&
+    (isBill || kind === "alert" || kind === "approval") &&
+    Boolean(
+      (isBill && bill) || kind === "alert" || (kind === "approval" && (pending || thread || item)),
+    );
 
-  const headerBadge = done === "posted" ? "Done" : done === "seen" ? "Done" : done === "agreed" ? "Approved" : done === "rejected" ? "Rejected"
-    : kind === "bill" ? "Bill" : kind === "billpost" ? "Ready to post" : kind === "alert" ? "Alert" : "Needs your OK";
+  const headerBadge =
+    done === "posted"
+      ? "Done"
+      : done === "seen"
+        ? "Done"
+        : done === "agreed"
+          ? "Approved"
+          : done === "rejected"
+            ? "Rejected"
+            : kind === "bill"
+              ? "Bill"
+              : kind === "billpost"
+                ? "Ready to post"
+                : kind === "alert"
+                  ? "Alert"
+                  : "Needs your OK";
 
   const alertTitle = item?.title ?? alertData?.title ?? "Alert";
   const alertDesc = item?.desc ?? alertData?.desc ?? "";
@@ -272,19 +356,44 @@ function WaitingDetailInner() {
               <h2 className="bill-vendor">{billVendor(bill)}</h2>
               <p className="bill-number">{billTitle(bill)}</p>
             </div>
-            <span className={`badge ${done === "posted" || bill.journal_id ? "good" : "accent"}`}>{done === "posted" ? "Posted" : billStatusLabel(bill)}</span>
+            <span className={`badge ${done === "posted" || bill.journal_id ? "good" : "accent"}`}>
+              {done === "posted" ? "Posted" : billStatusLabel(bill)}
+            </span>
           </div>
           <div className="bill-meta-grid">
-            <div><span className="bill-k">Issued</span><span className="bill-v">{bill.issue_date ? String(bill.issue_date).slice(0, 10) : "—"}</span></div>
-            <div><span className="bill-k">Due</span><span className="bill-v">{bill.due_date ? String(bill.due_date).slice(0, 10) : "—"}</span></div>
-            <div><span className="bill-k">Currency</span><span className="bill-v">{bill.currency || "USD"}</span></div>
-            <div><span className="bill-k">Status</span><span className="bill-v">{bill.journal_id ? "Posted" : humanKey(bill.status ?? "—")}</span></div>
+            <div>
+              <span className="bill-k">Issued</span>
+              <span className="bill-v">
+                {bill.issue_date ? String(bill.issue_date).slice(0, 10) : "—"}
+              </span>
+            </div>
+            <div>
+              <span className="bill-k">Due</span>
+              <span className="bill-v">
+                {bill.due_date ? String(bill.due_date).slice(0, 10) : "—"}
+              </span>
+            </div>
+            <div>
+              <span className="bill-k">Currency</span>
+              <span className="bill-v">{bill.currency || "USD"}</span>
+            </div>
+            <div>
+              <span className="bill-k">Status</span>
+              <span className="bill-v">
+                {bill.journal_id ? "Posted" : humanKey(bill.status ?? "—")}
+              </span>
+            </div>
           </div>
         </div>
 
         {lines.length > 0 && (
           <div className="bill-lines">
-            <div className="bill-lines-head"><span>Description</span><span>Qty</span><span>Unit</span><span>Total</span></div>
+            <div className="bill-lines-head">
+              <span>Description</span>
+              <span>Qty</span>
+              <span>Unit</span>
+              <span>Total</span>
+            </div>
             {lines.map((l, i) => {
               const q = qtyNum(l);
               const unit = Number(l.unit_cents ?? 0);
@@ -302,35 +411,67 @@ function WaitingDetailInner() {
         )}
 
         <div className="result-fields">
-          <div className="result-field"><span className="result-k">Subtotal</span><span className="result-v">{moneyFmt(bill.subtotal_cents ?? 0)}</span></div>
-          <div className="result-field"><span className="result-k">Tax</span><span className="result-v">{moneyFmt(bill.tax_cents ?? 0)}</span></div>
-          <div className="result-field bill-total-row"><span className="result-k">Total</span><span className="result-v big">{moneyFmt(billTotal(bill))}</span></div>
+          <div className="result-field">
+            <span className="result-k">Subtotal</span>
+            <span className="result-v">{moneyFmt(bill.subtotal_cents ?? 0)}</span>
+          </div>
+          <div className="result-field">
+            <span className="result-k">Tax</span>
+            <span className="result-v">{moneyFmt(bill.tax_cents ?? 0)}</span>
+          </div>
+          <div className="result-field bill-total-row">
+            <span className="result-k">Total</span>
+            <span className="result-v big">{moneyFmt(billTotal(bill))}</span>
+          </div>
           {typeof bill.paid_cents === "number" && bill.paid_cents > 0 && (
-            <div className="result-field"><span className="result-k">Paid</span><span className="result-v">{moneyFmt(bill.paid_cents)}</span></div>
+            <div className="result-field">
+              <span className="result-k">Paid</span>
+              <span className="result-v">{moneyFmt(bill.paid_cents)}</span>
+            </div>
           )}
           {typeof bill.remaining_cents === "number" && bill.remaining_cents !== billTotal(bill) && (
-            <div className="result-field"><span className="result-k">Left to pay</span><span className="result-v">{moneyFmt(bill.remaining_cents)}</span></div>
+            <div className="result-field">
+              <span className="result-k">Left to pay</span>
+              <span className="result-v">{moneyFmt(bill.remaining_cents)}</span>
+            </div>
           )}
           {bill.journal_id && (
-            <div className="result-field"><span className="result-k">Journal entry</span><span className="result-v">In the ledger</span></div>
+            <div className="result-field">
+              <span className="result-k">Journal entry</span>
+              <span className="result-v">In the ledger</span>
+            </div>
           )}
         </div>
 
         {done === "posted" ? (
-          <div className="result-banner">Posted. The journal entry is in the ledger and in the audit log.</div>
+          <div className="result-banner">
+            Posted. The journal entry is in the ledger and in the audit log.
+          </div>
         ) : (
           <div className="result-actions">
             {canApprove && (
-              <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => void act("approve")}>
+              <button
+                type="button"
+                className="primary"
+                disabled={Boolean(busy)}
+                onClick={() => void act("approve")}
+              >
                 {busy === "approve" ? "Approving…" : "Approve bill"}
               </button>
             )}
             {canPost && (
-              <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => void act("post")}>
+              <button
+                type="button"
+                className="primary"
+                disabled={Boolean(busy)}
+                onClick={() => void act("post")}
+              >
                 {busy === "post" ? "Posting…" : "Post to ledger"}
               </button>
             )}
-            <button type="button" className="ghost" onClick={askToChange}>Ask Flow to change this</button>
+            <button type="button" className="ghost" onClick={askToChange}>
+              Ask Flow to change this
+            </button>
           </div>
         )}
         <p className="result-note">
@@ -352,7 +493,12 @@ function WaitingDetailInner() {
           <div className="result-banner">Marked as seen.</div>
         ) : (
           <div className="result-actions">
-            <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => void act("seen")}>
+            <button
+              type="button"
+              className="primary"
+              disabled={Boolean(busy)}
+              onClick={() => void act("seen")}
+            >
               {busy === "seen" ? "Saving…" : "Mark as seen"}
             </button>
           </div>
@@ -363,8 +509,15 @@ function WaitingDetailInner() {
   } else if (kind === "approval") {
     panelBody = pending ? (
       <>
-        <h2 className="result-title">{pending.name ? humanKey(String(pending.name).replace(/[._]/g, " ")) : title || "Agent change"}</h2>
-        <p className="result-desc">{pending.description || "Review this change, then approve or reject. Nothing runs until you approve."}</p>
+        <h2 className="result-title">
+          {pending.name
+            ? humanKey(String(pending.name).replace(/[._]/g, " "))
+            : title || "Agent change"}
+        </h2>
+        <p className="result-desc">
+          {pending.description ||
+            "Review this change, then approve or reject. Nothing runs until you approve."}
+        </p>
         {pendingFields.length > 0 && (
           <div className="result-fields">
             {pendingFields.slice(0, 12).map(([k, v]) => {
@@ -372,7 +525,9 @@ function WaitingDetailInner() {
               const big = isMoney && MONEY_BIG.test(k);
               return (
                 <div key={k} className="result-field">
-                  <span className="result-k">{humanKey(k.replace(/_cents$/, "").replace(/_id$/, ""))}</span>
+                  <span className="result-k">
+                    {humanKey(k.replace(/_cents$/, "").replace(/_id$/, ""))}
+                  </span>
                   <span className={`result-v${big ? " big" : ""}`}>{fieldValue(k, v)}</span>
                 </div>
               );
@@ -381,22 +536,50 @@ function WaitingDetailInner() {
         )}
         <div className="result-actions">
           <div className="row">
-            <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => void act("agree")}>{busy === "agree" ? "Approving…" : "Approve"}</button>
-            <button type="button" className="ghost" disabled={Boolean(busy)} onClick={() => void act("reject")}>{busy === "reject" ? "Rejecting…" : "Reject"}</button>
+            <button
+              type="button"
+              className="primary"
+              disabled={Boolean(busy)}
+              onClick={() => void act("agree")}
+            >
+              {busy === "agree" ? "Approving…" : "Approve"}
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              disabled={Boolean(busy)}
+              onClick={() => void act("reject")}
+            >
+              {busy === "reject" ? "Rejecting…" : "Reject"}
+            </button>
           </div>
-          {chatId && <Link className="ghost" href={`/chat?c=${chatId}`} style={{ textAlign: "center" }}>Open in chat to edit</Link>}
+          {chatId && (
+            <Link className="ghost" href={`/chat?c=${chatId}`} style={{ textAlign: "center" }}>
+              Open in chat to edit
+            </Link>
+          )}
         </div>
-        <p className="result-note">Approve runs the change now and writes it to the audit log. Reject changes nothing.</p>
+        <p className="result-note">
+          Approve runs the change now and writes it to the audit log. Reject changes nothing.
+        </p>
       </>
     ) : done === "agreed" ? (
       <>
         <div className="result-banner">Approved. The change ran. It is in the audit log.</div>
-        {chatId && <Link className="ghost" href={`/chat?c=${chatId}`} style={{ textAlign: "center" }}>Open in chat</Link>}
+        {chatId && (
+          <Link className="ghost" href={`/chat?c=${chatId}`} style={{ textAlign: "center" }}>
+            Open in chat
+          </Link>
+        )}
       </>
     ) : done === "rejected" ? (
       <>
         <div className="result-banner info">Rejected. Nothing changed.</div>
-        {chatId && <Link className="ghost" href={`/chat?c=${chatId}`} style={{ textAlign: "center" }}>Open in chat</Link>}
+        {chatId && (
+          <Link className="ghost" href={`/chat?c=${chatId}`} style={{ textAlign: "center" }}>
+            Open in chat
+          </Link>
+        )}
       </>
     ) : (
       <p className="result-desc">This approval is done or no longer waits.</p>
@@ -407,9 +590,15 @@ function WaitingDetailInner() {
     <div className="wait-detail">
       <section className="wait-center" aria-label="Brief">
         <header className="thread-top">
-          <Link className="ghost btn-sm" href="/waiting">← Waiting</Link>
+          <Link className="ghost btn-sm" href="/waiting">
+            ← Waiting
+          </Link>
           <span className="thread-top-title">{title || "Waiting item"}</span>
-          {headerBadge && <span className={`badge ${done ? "good" : kind === "alert" ? "warn" : "accent"}`}>{headerBadge}</span>}
+          {headerBadge && (
+            <span className={`badge ${done ? "good" : kind === "alert" ? "warn" : "accent"}`}>
+              {headerBadge}
+            </span>
+          )}
           <span className="spacer" />
           {!panelOpen && !loading && (
             <button type="button" className="ghost btn-sm" onClick={() => setPanelOpen(true)}>
@@ -417,30 +606,51 @@ function WaitingDetailInner() {
             </button>
           )}
           {(kind === "approval" || done === "agreed" || done === "rejected") && chatId && (
-            <Link className="ghost btn-sm" href={`/chat?c=${chatId}`}>Open in chat</Link>
+            <Link className="ghost btn-sm" href={`/chat?c=${chatId}`}>
+              Open in chat
+            </Link>
           )}
         </header>
 
         <div className="thread-scroll">
           <div className="thread-inner">
             {notice && <div className="result-banner">{notice}</div>}
-            {error && <div className="error" role="alert">{error}</div>}
+            {error && (
+              <div className="error" role="alert">
+                {error}
+              </div>
+            )}
 
             {loading ? (
               <p className="muted">Loading the item…</p>
             ) : !item && !done ? (
               <div className="wait-gone">
-                <span className="wait-clear-icon"><IconCheck width={18} height={18} /></span>
+                <span className="wait-clear-icon">
+                  <IconCheck width={18} height={18} />
+                </span>
                 <h2>This is no longer waiting</h2>
                 <p>It may be done already, or someone else took care of it.</p>
                 <div className="row">
-                  <Link className="primary" href="/waiting" style={{ padding: "8px 16px", borderRadius: 11, fontWeight: 560 }}>Back to Waiting</Link>
-                  <Link className="ghost" href="/home">Go to Home</Link>
+                  <Link
+                    className="primary"
+                    href="/waiting"
+                    style={{ padding: "8px 16px", borderRadius: 11, fontWeight: 560 }}
+                  >
+                    Back to Waiting
+                  </Link>
+                  <Link className="ghost" href="/home">
+                    Go to Home
+                  </Link>
                 </div>
               </div>
             ) : isBill && bill ? (
               <div className="msg-agent">
-                <div className="agent-head"><span className="agent-ava"><IconList width={13} height={13} /></span><span>Flow agent</span></div>
+                <div className="agent-head">
+                  <span className="agent-ava">
+                    <IconList width={13} height={13} />
+                  </span>
+                  <span>Flow agent</span>
+                </div>
                 <div className="brief">
                   <span className="brief-title">
                     {done === "posted"
@@ -449,7 +659,10 @@ function WaitingDetailInner() {
                         ? `Bill ${billTitle(bill)} is ready for your OK`
                         : `Bill ${billTitle(bill)} is approved and ready to post`}
                   </span>
-                  <p className="brief-line">From {billVendor(bill)}. Total {moneyFmt(billTotal(bill))}{bill.due_date ? `, due ${String(bill.due_date).slice(0, 10)}` : ""}.</p>
+                  <p className="brief-line">
+                    From {billVendor(bill)}. Total {moneyFmt(billTotal(bill))}
+                    {bill.due_date ? `, due ${String(bill.due_date).slice(0, 10)}` : ""}.
+                  </p>
                   <p className="brief-line">
                     {done === "posted"
                       ? "The journal entry is in the ledger. Nothing else is needed."
@@ -461,33 +674,66 @@ function WaitingDetailInner() {
               </div>
             ) : kind === "alert" ? (
               <div className="msg-agent">
-                <div className="agent-head"><span className="agent-ava"><IconAlert width={13} height={13} /></span><span>Flow watch</span></div>
-                <p className="agent-body" style={{ margin: 0 }}>{alertDesc}</p>
-                {alertWhen && <p className="muted" style={{ fontSize: 12, margin: 0 }}>{whenFull(alertWhen)}</p>}
+                <div className="agent-head">
+                  <span className="agent-ava">
+                    <IconAlert width={13} height={13} />
+                  </span>
+                  <span>Flow watch</span>
+                </div>
+                <p className="agent-body" style={{ margin: 0 }}>
+                  {alertDesc}
+                </p>
+                {alertWhen && (
+                  <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                    {whenFull(alertWhen)}
+                  </p>
+                )}
               </div>
             ) : kind === "approval" ? (
               threadLoading && !thread ? (
                 <p className="muted">Loading the thread…</p>
               ) : thread ? (
                 <>
-                  {thread.messages.length === 0 && <p className="muted">No messages in this thread yet.</p>}
-                  {thread.messages.map((m, i) => m.role === "user" ? (
-                    <div key={m.id ?? i} className="msg-user"><div className="bubble">{m.body}</div></div>
-                  ) : (
-                    <div key={m.id ?? i} className="msg-agent">
-                      <div className="agent-head"><span className="agent-ava"><IconBot width={13} height={13} /></span><span>Flow agent</span></div>
-                      {m.body && <div className="agent-body">{m.body}</div>}
-                      {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
-                        <Steps tools={m.tool_calls.map((t: any) => ({ name: t.name, live: Boolean(t.live) && t.result === undefined }))} />
-                      )}
-                    </div>
-                  ))}
+                  {thread.messages.length === 0 && (
+                    <p className="muted">No messages in this thread yet.</p>
+                  )}
+                  {thread.messages.map((m, i) =>
+                    m.role === "user" ? (
+                      <div key={m.id ?? i} className="msg-user">
+                        <div className="bubble">{m.body}</div>
+                      </div>
+                    ) : (
+                      <div key={m.id ?? i} className="msg-agent">
+                        <div className="agent-head">
+                          <span className="agent-ava">
+                            <IconBot width={13} height={13} />
+                          </span>
+                          <span>Flow agent</span>
+                        </div>
+                        {m.body && <div className="agent-body">{m.body}</div>}
+                        {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
+                          <Steps
+                            tools={m.tool_calls.map((t: any) => ({
+                              name: t.name,
+                              live: Boolean(t.live) && t.result === undefined,
+                            }))}
+                          />
+                        )}
+                      </div>
+                    ),
+                  )}
                   {thread.pending && (
-                    <div className="result-banner info">Flow waits for your OK. Review the change in the panel{panelOpen ? "." : ", then open it again."}</div>
+                    <div className="result-banner info">
+                      Flow waits for your OK. Review the change in the panel
+                      {panelOpen ? "." : ", then open it again."}
+                    </div>
                   )}
                 </>
               ) : (
-                <><p className="muted">This thread could not be loaded.</p>{chatId && <Link href={`/chat?c=${chatId}`}>Open it in chat</Link>}</>
+                <>
+                  <p className="muted">This thread could not be loaded.</p>
+                  {chatId && <Link href={`/chat?c=${chatId}`}>Open it in chat</Link>}
+                </>
               )
             ) : (
               <p className="muted">Nothing to show.</p>
@@ -503,16 +749,37 @@ function WaitingDetailInner() {
                 rows={1}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askAbout(); } }}
-                placeholder={kind === "approval" && chatId ? "Message Flow about this…" : "Ask Flow about this…"}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    askAbout();
+                  }
+                }}
+                placeholder={
+                  kind === "approval" && chatId
+                    ? "Message Flow about this…"
+                    : "Ask Flow about this…"
+                }
                 aria-label="Ask Flow about this"
               />
               <div className="composer-bar">
-                <span className="composer-hint" style={{ display: "block" }}>Goes to chat. Nothing changes without your OK.</span>
-                <button type="submit" className="send-btn" disabled={!text.trim()} title="Send" aria-label="Send"><IconSend width={17} height={17} /></button>
+                <span className="composer-hint" style={{ display: "block" }}>
+                  Goes to chat. Nothing changes without your OK.
+                </span>
+                <button
+                  type="submit"
+                  className="send-btn"
+                  disabled={!text.trim()}
+                  title="Send"
+                  aria-label="Send"
+                >
+                  <IconSend width={17} height={17} />
+                </button>
               </div>
             </form>
-            <p className="thread-note">Flow never approves its own work. Every approval is kept in the audit log.</p>
+            <p className="thread-note">
+              Flow never approves its own work. Every approval is kept in the audit log.
+            </p>
           </div>
         </div>
       </section>
@@ -528,7 +795,6 @@ function WaitingDetailInner() {
           <div className="artifact-content">{panelBody}</div>
         </ArtifactPanel>
       )}
-
     </div>
   );
 }

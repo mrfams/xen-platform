@@ -1,5 +1,7 @@
 import { config } from "./config.js";
 import { getOnboarding, upsertOnboarding } from "./db.js";
+import { getCtx } from "./context.js";
+import { makeTraceparent } from "./observability.js";
 
 export type OrgFacts = {
   legal_name?: string;
@@ -27,7 +29,10 @@ export type OrgFacts = {
 // Which parts of Flow a company asked for. No answer yet means all three,
 // so the start still works for people who skip the question.
 export function partsOf(a: OrgFacts): { pay: boolean; books: boolean; people: boolean } {
-  const list = String(a.needs ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const list = String(a.needs ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
   const has = (k: string) => list.length === 0 || list.includes(k);
   return { pay: has("payroll"), books: has("accounting"), people: has("hr") };
 }
@@ -48,16 +53,27 @@ const PACK_BY_COUNTRY: Record<string, string> = {
 };
 
 const DEFAULT_LATER: OnboardingData["later"] = [
-  { id: "later-tax-rules", title: "Add your tax rules", detail: "Tax rules can come later. Flow will show what is missing before you run pay.", href: "/settings" },
+  {
+    id: "later-tax-rules",
+    title: "Add your tax rules",
+    detail: "Tax rules can come later. Flow will show what is missing before you run pay.",
+    href: "/settings",
+  },
 ];
 
-const OPENING_BALANCES_LATER: OnboardingData["later"][number] = { id: "later-opening-balances", title: "Add opening balances (only if you already traded)", detail: "If your books already started, add the balances on your start date. New companies can skip this.", href: "/records" };
+const OPENING_BALANCES_LATER: OnboardingData["later"][number] = {
+  id: "later-opening-balances",
+  title: "Add opening balances (only if you already traded)",
+  detail:
+    "If your books already started, add the balances on your start date. New companies can skip this.",
+  href: "/records",
+};
 
 export function emptyOnboarding(): OnboardingData {
   return { status: "not_started", answers: {}, steps: [], later: [] };
 }
 
-export async function readOnboarding(tenantId: string, userId: string): Promise<OnboardingData> {
+export async function readOnboarding(tenantId: string, _userId: string): Promise<OnboardingData> {
   const row = await getOnboarding(tenantId).catch(() => null);
   if (!row?.data) return emptyOnboarding();
   const d = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
@@ -70,7 +86,11 @@ export async function readOnboarding(tenantId: string, userId: string): Promise<
   };
 }
 
-export async function saveOnboarding(tenantId: string, userId: string, data: OnboardingData): Promise<OnboardingData> {
+export async function saveOnboarding(
+  tenantId: string,
+  userId: string,
+  data: OnboardingData,
+): Promise<OnboardingData> {
   const row = await upsertOnboarding(tenantId, userId, data);
   return { ...data, updated_at: row.updated_at };
 }
@@ -78,7 +98,15 @@ export async function saveOnboarding(tenantId: string, userId: string, data: Onb
 function countryLabel(a: OrgFacts): string {
   if (a.country_name?.trim()) return a.country_name.trim();
   const c = (a.country ?? "").toUpperCase();
-  return c === "US" ? "United States" : c === "GB" || c === "UK" ? "United Kingdom" : c === "GM" ? "Gambia" : c === "KE" ? "Kenya" : c || "your country";
+  return c === "US"
+    ? "United States"
+    : c === "GB" || c === "UK"
+      ? "United Kingdom"
+      : c === "GM"
+        ? "Gambia"
+        : c === "KE"
+          ? "Kenya"
+          : c || "your country";
 }
 
 function fiscalStartMonth(a: OrgFacts): number {
@@ -102,40 +130,54 @@ export function planSteps(answers: OrgFacts): OnboardingData["steps"] {
     steps.push({
       id: "country-money",
       title: `Add the ready-made accounts and tax rules for ${countryLabel(answers)}`,
-      detail: "Basic money accounts, pay items, and tax rules for your country. You can change them later.",
+      detail:
+        "Basic money accounts, pay items, and tax rules for your country. You can change them later.",
       state: "pending",
     });
   } else {
     steps.push({
       id: "country-money",
       title: `Start accounts and tax rules for ${countryLabel(answers)}`,
-      detail: "Flow has no ready-made set for this country yet. Basic accounts and tax rules stay on your Later list. Nothing is blocked.",
+      detail:
+        "Flow has no ready-made set for this country yet. Basic accounts and tax rules stay on your Later list. Nothing is blocked.",
       state: "pending",
     });
   }
   const parts = partsOf(answers);
   const who = answers.who ?? "";
   const freq = answers.pay_frequency ?? "";
-  const freqWord = freq === "weekly" ? "every week" : freq === "biweekly" ? "every two weeks" : freq === "semimonthly" ? "twice a month" : "once a month";
+  const freqWord =
+    freq === "weekly"
+      ? "every week"
+      : freq === "biweekly"
+        ? "every two weeks"
+        : freq === "semimonthly"
+          ? "twice a month"
+          : "once a month";
   if (!parts.pay && !parts.people) {
     steps.push({
       id: "pay",
       title: "No pay setup needed",
-      detail: "You said you do not need payroll. Nothing is set for pay. You can turn it on later in chat.",
+      detail:
+        "You said you do not need payroll. Nothing is set for pay. You can turn it on later in chat.",
       state: "pending",
     });
   } else if (who === "contractors") {
     steps.push({
       id: "pay",
       title: "Set up contractor pay",
-      detail: "Contractors are paid by invoice, not by a worker pay run. Flow will note this and will not set a worker pay group. You can change this later.",
+      detail:
+        "Contractors are paid by invoice, not by a worker pay run. Flow will note this and will not set a worker pay group. You can change this later.",
       state: "pending",
     });
   } else if (who) {
     steps.push({
       id: "pay",
       title: `Set how you pay: ${freqWord}`,
-      detail: who === "team_contractors" ? "One main pay group. Contractors can be added later. You can change the rhythm later." : "This only records how often you pay people. You can change it later.",
+      detail:
+        who === "team_contractors"
+          ? "One main pay group. Contractors can be added later. You can change the rhythm later."
+          : "This only records how often you pay people. You can change it later.",
       state: "pending",
     });
   } else {
@@ -151,15 +193,21 @@ export function planSteps(answers: OrgFacts): OnboardingData["steps"] {
     steps.push({
       id: "books",
       title: "No books start needed",
-      detail: "You said you do not need accounting. Nothing is set for books. You can turn it on later in chat.",
+      detail:
+        "You said you do not need accounting. Nothing is set for books. You can turn it on later in chat.",
       state: "pending",
     });
-  } else steps.push({
-    id: "books",
-    title: fresh ? "Start your books fresh" : "Set your book start",
-    detail: fresh ? "New books. Flow will not ask for opening balances. You can add them later if you need them." : answers.books_fresh === "no" ? "Opening balances go on your Later list. Flow will not block you if this waits." : "Opening balances can wait. Flow will not block you if this waits.",
-    state: "pending",
-  });
+  } else
+    steps.push({
+      id: "books",
+      title: fresh ? "Start your books fresh" : "Set your book start",
+      detail: fresh
+        ? "New books. Flow will not ask for opening balances. You can add them later if you need them."
+        : answers.books_fresh === "no"
+          ? "Opening balances go on your Later list. Flow will not block you if this waits."
+          : "Opening balances can wait. Flow will not block you if this waits.",
+      state: "pending",
+    });
   return steps;
 }
 
@@ -172,30 +220,74 @@ export function laterFromSkipped(data: OnboardingData): OnboardingData["later"] 
   for (const s of skipped) {
     const id = `later-${s.id}`;
     if (have.has(id)) continue;
-    later.push({ id, title: s.title, detail: "You skipped this for now. Open Set up Flow again when you are ready.", href: hrefFor(s.id) });
+    later.push({
+      id,
+      title: s.title,
+      detail: "You skipped this for now. Open Set up Flow again when you are ready.",
+      href: hrefFor(s.id),
+    });
   }
   for (const item of DEFAULT_LATER) {
     if (!have.has(item.id) && !later.some((l) => l.id === item.id)) later.push(item);
   }
   // HR asked for means people and their terms come later, not in the start.
   if (partsOf(data.answers).people && !later.some((l) => l.id === "later-people")) {
-    later.push({ id: "later-people", title: "Add your people and their terms", detail: "Names, roles and pay terms. Add them on Access or ask Flow in chat when you are ready.", href: "/access" });
+    later.push({
+      id: "later-people",
+      title: "Add your people and their terms",
+      detail:
+        "Names, roles and pay terms. Add them on Access or ask Flow in chat when you are ready.",
+      href: "/access",
+    });
   }
   // Opening balances only matter if the company traded before or books
   // do not start fresh. A fresh start never gets this item.
   const traded = data.answers?.paid_before === "yes" || data.answers?.books_fresh === "no";
-  if (partsOf(data.answers).books && traded && !later.some((l) => l.id === OPENING_BALANCES_LATER.id)) later.push(OPENING_BALANCES_LATER);
+  if (
+    partsOf(data.answers).books &&
+    traded &&
+    !later.some((l) => l.id === OPENING_BALANCES_LATER.id)
+  )
+    later.push(OPENING_BALANCES_LATER);
   // A skipped pay step with no who answer means pay was never answered.
   // Keep the Later title honest instead of claiming a rhythm exists.
-  if (data.answers?.books_fresh === "yes") return later.filter((l) => l.id !== OPENING_BALANCES_LATER.id && l.id !== "later-bank-details" && l.id !== "later-departments");
+  if (data.answers?.books_fresh === "yes")
+    return later.filter(
+      (l) =>
+        l.id !== OPENING_BALANCES_LATER.id &&
+        l.id !== "later-bank-details" &&
+        l.id !== "later-departments",
+    );
   return later.filter((l) => l.id !== "later-bank-details" && l.id !== "later-departments");
 }
 
-async function erpPost(path: string, token: string, body: unknown = {}): Promise<{ ok: boolean; status: number; text: string }> {
+let currentTraceId: string | undefined;
+try {
+  currentTraceId = getCtx().traceId;
+} catch {
+  /* no request context */
+}
+
+async function erpPost(
+  path: string,
+  token: string,
+  body: unknown = {},
+): Promise<{ ok: boolean; status: number; text: string }> {
+  let traceId: string | undefined;
+  try {
+    traceId = getCtx().traceId;
+  } catch {
+    traceId = currentTraceId;
+  }
   try {
     const res = await fetch(`${config.apiUrl}${path}`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Traceparent: makeTraceparent(traceId),
+      },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30000),
     });
@@ -203,6 +295,39 @@ async function erpPost(path: string, token: string, body: unknown = {}): Promise
     return { ok: res.ok, status: res.status, text: text.slice(0, 400) };
   } catch {
     return { ok: false, status: 502, text: "The company server could not be reached." };
+  }
+}
+
+async function erpGet(
+  path: string,
+  token: string,
+): Promise<{ ok: boolean; status: number; data: any }> {
+  let traceId: string | undefined;
+  try {
+    traceId = getCtx().traceId;
+  } catch {
+    traceId = currentTraceId;
+  }
+  try {
+    const res = await fetch(`${config.apiUrl}${path}`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        Traceparent: makeTraceparent(traceId),
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    const text = await res.text();
+    let data: any = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 502, data: null };
   }
 }
 
@@ -215,7 +340,11 @@ export async function runApprovedStep(
   const country = (a.country ?? "").toUpperCase();
   if (stepId === "company") {
     const name = a.legal_name?.trim();
-    if (!name) return { ok: false, message: "Add your company name first, then confirm this step. Nothing changed." };
+    if (!name)
+      return {
+        ok: false,
+        message: "Add your company name first, then confirm this step. Nothing changed.",
+      };
     const result = await erpPost("/v1/entities", token, {
       code: "MAIN",
       name,
@@ -225,21 +354,65 @@ export async function runApprovedStep(
     });
     return result.ok
       ? { ok: true, message: `${name} is now your main company record.` }
-      : { ok: false, message: "The company record could not be saved. Nothing changed for this step. Try again." };
+      : {
+          ok: false,
+          message:
+            "The company record could not be saved. Nothing changed for this step. Try again.",
+        };
   }
   if (stepId === "country-money") {
     const packPath = PACK_BY_COUNTRY[country];
-    if (!packPath) return { ok: true, message: "No ready-made set was added for this country. Accounts and tax rules stay on your Later list." };
+    if (!packPath)
+      return {
+        ok: true,
+        message:
+          "No ready-made set was added for this country. Accounts and tax rules stay on your Later list.",
+      };
     const result = await erpPost(packPath, token);
     return result.ok
-      ? { ok: true, message: `Ready-made accounts and tax rules for ${countryLabel(a)} were added.` }
-      : { ok: false, message: "The ready-made accounts and tax rules could not be added. Nothing changed for this step." };
+      ? {
+          ok: true,
+          message: `Ready-made accounts and tax rules for ${countryLabel(a)} were added.`,
+        }
+      : {
+          ok: false,
+          message:
+            "The ready-made accounts and tax rules could not be added. Nothing changed for this step.",
+        };
   }
   if (stepId === "pay") {
-    if (a.who === "contractors") return { ok: true, message: "Contractor pay noted. No worker pay group was set. Contractors are paid by invoice later." };
+    if (a.who === "contractors")
+      return {
+        ok: true,
+        message:
+          "Contractor pay noted. No worker pay group was set. Contractors are paid by invoice later.",
+      };
     const freq = a.pay_frequency ?? "";
-    if (a.who && !freq) return { ok: false, message: "Add how often you pay in Step 2 first, then finish. Nothing changed for this step." };
-    if (!a.who) return { ok: true, message: "No pay rhythm was set. Who you pay and how often wait on your Later list." };
+    if (a.who && !freq)
+      return {
+        ok: false,
+        message:
+          "Add how often you pay in Step 2 first, then finish. Nothing changed for this step.",
+      };
+    if (!a.who)
+      return {
+        ok: true,
+        message: "No pay rhythm was set. Who you pay and how often wait on your Later list.",
+      };
+    // Retry-safe: if a former try already made the main pay group, keep it.
+    const existing = await erpGet("/v1/pay-groups", token);
+    if (existing.ok && Array.isArray(existing.data)) {
+      const mine = existing.data.find(
+        (g: any) => String(g?.code ?? "").toUpperCase() === "MAIN-PAY",
+      );
+      if (mine) {
+        const had = String(mine.frequency ?? freq);
+        return {
+          ok: true,
+          message: `Main pay already exists${had ? ` (${had})` : ""}. Nothing new was added.`,
+        };
+      }
+    }
     const result = await erpPost("/v1/pay-groups", token, {
       code: "MAIN-PAY",
       label: "Main pay",
@@ -247,12 +420,24 @@ export async function runApprovedStep(
       frequency: freq,
       worker_type: "employee",
     });
+    if (result.status === 409) {
+      return {
+        ok: true,
+        message: "Main pay already exists. Nothing new was added. You can change it later.",
+      };
+    }
     return result.ok
       ? { ok: true, message: `Pay is set to ${freq}. You can change it later.` }
-      : { ok: false, message: "The pay setting could not be saved. Nothing changed for this step." };
+      : {
+          ok: false,
+          message: "The pay setting could not be saved. Nothing changed for this step. Try again.",
+        };
   }
   if (stepId === "books") {
-    return { ok: true, message: "Book start noted. Opening balances can wait and stay on your Later list." };
+    return {
+      ok: true,
+      message: "Book start noted. Opening balances can wait and stay on your Later list.",
+    };
   }
   return { ok: false, message: "That step was not found. Nothing changed." };
 }
@@ -275,7 +460,8 @@ export function draftSummary(data: OnboardingData): string {
     "",
     "Draft plan (each part needs the user's yes before it runs):",
   ];
-  for (const s of data.steps.length ? data.steps : planSteps(a)) lines.push(`- ${s.title} — ${s.detail} [${s.state ?? "pending"}]`);
+  for (const s of data.steps.length ? data.steps : planSteps(a))
+    lines.push(`- ${s.title} — ${s.detail} [${s.state ?? "pending"}]`);
   if (data.later?.length) {
     lines.push("", "Later list:");
     for (const l of data.later) lines.push(`- ${l.title} — ${l.detail}`);

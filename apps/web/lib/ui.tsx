@@ -6,7 +6,9 @@ export function moneyFmt(cents: number | null | undefined): string {
 }
 
 export function humanKey(s: string): string {
-  const t = String(s || "").replace(/_/g, " ").trim();
+  const t = String(s || "")
+    .replace(/_/g, " ")
+    .trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
 
@@ -41,14 +43,32 @@ export function prettyTool(key?: string): string {
   if (TITLES[k]) return TITLES[k];
   const parts = k.split(".");
   const last = humanKey(parts[parts.length - 1].replace(/_run$/, " run"));
-  return parts.length > 1 ? `${humanKey(parts[0])}: ${last.charAt(0).toLowerCase()}${last.slice(1)}` : last;
+  return parts.length > 1
+    ? `${humanKey(parts[0])}: ${last.charAt(0).toLowerCase()}${last.slice(1)}`
+    : last;
 }
 
 export function badgeClass(status?: string): string {
   const s = String(status || "").toLowerCase();
-  if (["approved", "posted", "paid", "sent", "active", "enabled", "completed", "done", "reconciled", "balanced", "ok"].includes(s)) return "good";
+  if (
+    [
+      "approved",
+      "posted",
+      "paid",
+      "sent",
+      "active",
+      "enabled",
+      "completed",
+      "done",
+      "reconciled",
+      "balanced",
+      "ok",
+    ].includes(s)
+  )
+    return "good";
   if (["pending", "draft", "open", "warning", "warn"].includes(s)) return "warn";
-  if (["rejected", "failed", "error", "void", "voided", "disabled", "blocked"].includes(s)) return "bad";
+  if (["rejected", "failed", "error", "void", "voided", "disabled", "blocked"].includes(s))
+    return "bad";
   return "";
 }
 
@@ -66,7 +86,8 @@ function fmtVal(k: string, v: any): string {
   if (typeof v === "number") return v.toLocaleString();
   if (Array.isArray(v)) {
     if (!v.length) return "—";
-    if (v.every((x) => x === null || typeof x !== "object")) return v.length <= 3 ? v.map((x) => String(x)).join(", ") : `${v.length} items`;
+    if (v.every((x) => x === null || typeof x !== "object"))
+      return v.length <= 3 ? v.map((x) => String(x)).join(", ") : `${v.length} items`;
     return k === "lines" ? `${v.length} lines` : `${v.length} items`;
   }
   if (typeof v === "object") return "—";
@@ -91,7 +112,15 @@ export function PayloadFields({ payload }: { payload: any }) {
   );
 }
 
-export function ActionCard({ a, busy, onDecide }: { a: any; busy?: boolean; onDecide?: (id: string, approve: boolean) => void }) {
+export function ActionCard({
+  a,
+  busy,
+  onDecide,
+}: {
+  a: any;
+  busy?: boolean;
+  onDecide?: (id: string, approve: boolean) => void;
+}) {
   const id = a.action_id || a.id;
   const pending = String(a.status || "").toLowerCase() === "pending";
   return (
@@ -104,11 +133,19 @@ export function ActionCard({ a, busy, onDecide }: { a: any; busy?: boolean; onDe
         </span>
       </div>
       <PayloadFields payload={a.payload} />
-      {a.created_at && <div className="muted" style={{ fontSize: 12 }}>{String(a.created_at).replace("T", " ").slice(0, 16)}</div>}
+      {a.created_at && (
+        <div className="muted" style={{ fontSize: 12 }}>
+          {String(a.created_at).replace("T", " ").slice(0, 16)}
+        </div>
+      )}
       {pending && onDecide && id && (
         <div className="row">
-          <button className="primary btn-sm" disabled={busy} onClick={() => onDecide(id, true)}>Approve</button>
-          <button className="danger btn-sm" disabled={busy} onClick={() => onDecide(id, false)}>Reject</button>
+          <button className="primary btn-sm" disabled={busy} onClick={() => onDecide(id, true)}>
+            Approve
+          </button>
+          <button className="danger btn-sm" disabled={busy} onClick={() => onDecide(id, false)}>
+            Reject
+          </button>
         </div>
       )}
     </div>

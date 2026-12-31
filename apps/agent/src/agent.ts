@@ -1,4 +1,9 @@
-import { createDeepAgent, createFilesystemMiddleware, registerHarnessProfile, StateBackend } from "deepagents";
+import {
+  createDeepAgent,
+  createFilesystemMiddleware,
+  registerHarnessProfile,
+  StateBackend,
+} from "deepagents";
 import { createMiddleware, tool } from "langchain";
 import { ToolMessage } from "@langchain/core/messages";
 import { interrupt } from "@langchain/langgraph";
@@ -9,8 +14,17 @@ import { ACTION_BY_ID, MODULES } from "./catalog.js";
 import { searchActions, loadModule, callErpAction, describeAction } from "./erp.js";
 import { getFileBytes } from "./storage.js";
 import { getFile, listMemories, createMemory } from "./db.js";
-import { readOnboarding, saveOnboarding, planSteps, laterFromSkipped, runApprovedStep, draftSummary, type OnboardingData } from "./onboarding.js";
+import {
+  readOnboarding,
+  saveOnboarding,
+  planSteps,
+  laterFromSkipped,
+  runApprovedStep,
+  draftSummary,
+  type OnboardingData,
+} from "./onboarding.js";
 import { judgeAction, cachedVerdict, verdictKey } from "./judge.js";
+import { labelUntrusted, UNTRUSTED_RULE } from "./untrusted.js";
 
 const HIDDEN_TOOLS = ["ls", "glob", "grep", "execute", "write_file", "edit_file", "delete", "task"];
 let profileRegistered = false;
@@ -20,11 +34,21 @@ function ensureProfile() {
   const providers = ["anthropic", "openai", "google-genai", "deepseek"];
   for (const p of providers) {
     try {
-      registerHarnessProfile(p, { excludedTools: HIDDEN_TOOLS, generalPurposeSubagent: { enabled: false } } as any);
-    } catch { /* already registered */ }
+      registerHarnessProfile(p, {
+        excludedTools: HIDDEN_TOOLS,
+        generalPurposeSubagent: { enabled: false },
+      } as any);
+    } catch {
+      /* already registered */
+    }
   }
   // Also register for the configured default model spec exactly.
-  try { registerHarnessProfile(config.model, { excludedTools: HIDDEN_TOOLS, generalPurposeSubagent: { enabled: false } } as any); } catch {}
+  try {
+    registerHarnessProfile(config.model, {
+      excludedTools: HIDDEN_TOOLS,
+      generalPurposeSubagent: { enabled: false },
+    } as any);
+  } catch {}
 }
 
 function systemPromptFor(mode: string, plan: boolean): string {
@@ -55,6 +79,7 @@ Rules:
 - Say what you did, what changed, and what is still waiting. Be brief and plain. No made-up results: only report what a tool actually returned.
 - If something is missing (which invoice? pay from which account?), ask a short question instead of guessing.
 - Amounts in your reply: show money as dollars and cents with the currency if known.
+- ${UNTRUSTED_RULE}
 - Every call runs in the user's active organization only. Never try to read or change another organization's data. Never transfer ownership, delete an organization, switch organizations, or create or accept invitations or accounts. A person must do those in Access and Organization settings.
 
 Starting a new company:
@@ -63,19 +88,31 @@ Starting a new company:
 - For each section, show what exists, what you would add, and what is missing. Ask: confirm, edit, or skip. On confirm, use confirm_onboarding_step one at a time. On skip, use skip_onboarding_step and the item goes to the Later list.
 - Step 2 asks three things only: who you pay (myself, team, team and contractors, contractors only), how often (once a month, twice a month, every two weeks, every week), and whether books start fresh. If the user pays contractors only, do not promise a worker pay group: contractors are paid by invoice. If books are fresh, do not put opening balances on the Later list.
 - Do not ask the user to add people, or to give bank details, IDs, or other details about people in the start. This start is only about company, country money, pay rhythm, and books. People and their details come later, in normal work.
-- Missing facts go to the Later list. Never block a start because tax or opening-balance details are missing.`;
+- Missing facts go to the Later list. Never block a start because tax or opening-balance details are missing.
+- A new company has no history. Do not ask why a number changed from last month, or compare this pay run to an older one, when no older one exists. Say plainly that this is the first one. Help the user add the first records instead.
+- When the user writes a messy sentence about their company, take the facts from it, save them, then repeat back in one or two lines what you understood. Ask only for what is still missing.
+- At the start, always give the next small step. Ask one thing at a time. Explain each step in one short line. Never end a reply without a clear next action.
+- Keep the start calm. Do not talk about tax depth, reports, or trends before the basic setup is done.`;
 }
 
 const searchActionsTool = tool(
   async ({ query }) => {
     const hits = searchActions(query, 12);
-    if (!hits.length) return `No actions matched "${query}". Try fewer or different words, or load a module (finance, payroll, people, stock, setup).`;
-    return hits.map((a) => `- ${a.id} — ${a.name} [${a.moduleName}, ${a.method}, risk ${a.risk}] ${a.summary}`).join("\n");
+    if (!hits.length)
+      return `No actions matched "${query}". Try fewer or different words, or load a module (finance, payroll, people, stock, setup).`;
+    return hits
+      .map(
+        (a) => `- ${a.id} — ${a.name} [${a.moduleName}, ${a.method}, risk ${a.risk}] ${a.summary}`,
+      )
+      .join("\n");
   },
   {
     name: "search_actions",
-    description: "Search company actions by plain words. Use this first to find the right action. Returns matching action ids with risk. Example queries: unpaid bills, run payroll, add employee, trial balance.",
-    schema: z.object({ query: z.string().describe("Plain words for what you need, e.g. 'unpaid bills'") }),
+    description:
+      "Search company actions by plain words. Use this first to find the right action. Returns matching action ids with risk. Example queries: unpaid bills, run payroll, add employee, trial balance.",
+    schema: z.object({
+      query: z.string().describe("Plain words for what you need, e.g. 'unpaid bills'"),
+    }),
   },
 );
 
@@ -83,13 +120,18 @@ const loadModuleTool = tool(
   async ({ module }) => {
     const loaded = loadModule(module);
     if (!loaded.actions.length) return loaded.note;
-    const lines = loaded.actions.map((a) => `- ${a.id} — ${a.name} [${a.method}, risk ${a.risk}] ${a.summary}`);
+    const lines = loaded.actions.map(
+      (a) => `- ${a.id} — ${a.name} [${a.method}, risk ${a.risk}] ${a.summary}`,
+    );
     return `${loaded.note}\n\nActions:\n${lines.join("\n")}`;
   },
   {
     name: "load_module",
-    description: "Load all actions in one module area: finance, payroll, people, stock, setup. Use when search is not enough.",
-    schema: z.object({ module: z.string().describe("One of: finance, payroll, people, stock, setup") }),
+    description:
+      "Load all actions in one module area: finance, payroll, people, stock, setup. Use when search is not enough.",
+    schema: z.object({
+      module: z.string().describe("One of: finance, payroll, people, stock, setup"),
+    }),
   },
 );
 
@@ -98,17 +140,26 @@ const callActionTool = tool(
     const action = ACTION_BY_ID.get(action_id);
     if (!action) return `Unknown action "${action_id}". Use search_actions or load_module first.`;
     let result: Awaited<ReturnType<typeof callErpAction>>;
-    try { result = await callErpAction(action_id, args ?? {}); }
-    catch (e: any) { return `FAILED calling ${action_id}: ${String(e?.message ?? e).slice(0, 300)}`; }
-    const payload = typeof result.data === "string" ? result.data.slice(0, 6000) : JSON.stringify(result.data).slice(0, 6000);
-    return `${result.ok ? "OK" : "FAILED"} (${result.status}) ${action.method} ${action.path}\n${payload}`;
+    try {
+      result = await callErpAction(action_id, args ?? {});
+    } catch (e: any) {
+      return `FAILED calling ${action_id}: ${String(e?.message ?? e).slice(0, 300)}`;
+    }
+    const payload =
+      typeof result.data === "string"
+        ? result.data.slice(0, 6000)
+        : JSON.stringify(result.data).slice(0, 6000);
+    return `${result.ok ? "OK" : "FAILED"} (${result.status}) ${action.method} ${action.path}\n${labelUntrusted("company record", payload, 6000)}`;
   },
   {
     name: "call_action",
-    description: "Run one company action by its exact id from search_actions or load_module. Pass path values and body fields together in args. Money *_cents fields are integer cents. Read first, then write.",
+    description:
+      "Run one company action by its exact id from search_actions or load_module. Pass path values and body fields together in args. Money *_cents fields are integer cents. Read first, then write.",
     schema: z.object({
       action_id: z.string().describe("Exact action id, e.g. bills or pay_runs"),
-      args: z.record(z.string(), z.unknown()).describe("Path values plus body/query fields as one JSON object"),
+      args: z
+        .record(z.string(), z.unknown())
+        .describe("Path values plus body/query fields as one JSON object"),
     }),
   },
 );
@@ -120,17 +171,21 @@ const readUploadedFileTool = tool(
     if (!row) return `File ${file_id} not found for this user.`;
     try {
       const buf = await getFileBytes(row);
-      const textLike = /text|json|csv|xml|markdown|javascript|typescript|plain/.test(row.mime ?? "") || /\.(txt|csv|json|md|xml|html|log)$/i.test(row.name);
-      if (!textLike) return `File "${row.name}" (${row.mime || "unknown type"}, ${row.size} bytes) is stored. I can see its name and size but cannot read inside this type here. Ask the user to paste the key text, or upload a text/CSV version.`;
+      const textLike =
+        /text|json|csv|xml|markdown|javascript|typescript|plain/.test(row.mime ?? "") ||
+        /\.(txt|csv|json|md|xml|html|log)$/i.test(row.name);
+      if (!textLike)
+        return `File "${row.name}" (${row.mime || "unknown type"}, ${row.size} bytes) is stored. I can see its name and size but cannot read inside this type here. Ask the user to paste the key text, or upload a text/CSV version.`;
       const text = buf.toString("utf8");
-      return `File "${row.name}" (${row.mime}, ${row.size} bytes):\n\n${text.slice(0, 24000)}${text.length > 24000 ? "\n\n[truncated]" : ""}`;
+      return `File "${row.name}" (${row.mime}, ${row.size} bytes):\n\n${labelUntrusted(`file ${row.name}`, text, 24000)}`;
     } catch (e: any) {
       return `Could not read file "${row.name}": ${String(e?.message ?? e).slice(0, 200)}`;
     }
   },
   {
     name: "read_uploaded_file",
-    description: "Read a file the user uploaded in this chat by its file id. Use for CSV, text, JSON and similar. Binary files return metadata only.",
+    description:
+      "Read a file the user uploaded in this chat by its file id. Use for CSV, text, JSON and similar. Binary files return metadata only.",
     schema: z.object({ file_id: z.string().describe("File id from the upload") }),
   },
 );
@@ -142,11 +197,15 @@ const searchMemoryTool = tool(
     const q = (query ?? "").toLowerCase();
     const hits = q ? rows.filter((r) => r.body.toLowerCase().includes(q)) : rows;
     if (!hits.length) return q ? `No saved memory matches "${query}".` : "No saved memory yet.";
-    return hits.slice(0, 20).map((r) => `- ${r.body}`).join("\n");
+    return hits
+      .slice(0, 20)
+      .map((r) => `- ${r.body}`)
+      .join("\n");
   },
   {
     name: "search_memory",
-    description: "Search what the user taught you to remember (lasting rules and preferences). Search with plain words, or empty to list recent.",
+    description:
+      "Search what the user taught you to remember (lasting rules and preferences). Search with plain words, or empty to list recent.",
     schema: z.object({ query: z.string().describe("Plain words to match, or empty for recent") }),
   },
 );
@@ -154,7 +213,8 @@ const searchMemoryTool = tool(
 const saveMemoryTool = tool(
   async ({ body }) => {
     const ctx = getCtx();
-    if (ctx.plan) return "PLAN MODE: I did not save anything. In plan mode I only read and write a plan. Tell the user what I would remember, then stop.";
+    if (ctx.plan)
+      return "PLAN MODE: I did not save anything. In plan mode I only read and write a plan. Tell the user what I would remember, then stop.";
     const text = (body ?? "").trim();
     if (!text) return "Nothing to save: memory text was empty.";
     const row = await createMemory(ctx.tenantId, ctx.userId, text);
@@ -162,7 +222,8 @@ const saveMemoryTool = tool(
   },
   {
     name: "save_memory",
-    description: "Save one lasting rule or preference the user taught you, in the user's plain words. Only for 'always/never/remember' teaching, not one-off facts.",
+    description:
+      "Save one lasting rule or preference the user taught you, in the user's plain words. Only for 'always/never/remember' teaching, not one-off facts.",
     schema: z.object({ body: z.string().describe("The rule to remember, in plain words") }),
   },
 );
@@ -175,7 +236,8 @@ const getOnboardingTool = tool(
   },
   {
     name: "get_onboarding",
-    description: "Read the saved organisation facts, draft sections and Later list for this company start. Use before you ask questions or draft a section.",
+    description:
+      "Read the saved organisation facts, draft sections and Later list for this company start. Use before you ask questions or draft a section.",
     schema: z.object({}),
   },
 );
@@ -183,7 +245,8 @@ const getOnboardingTool = tool(
 const saveOnboardingFactsTool = tool(
   async ({ facts }) => {
     const ctx = getCtx();
-    if (ctx.plan) return "PLAN MODE: I did not save facts. In plan mode I only read and write a plan. Tell the user what you would save, then stop.";
+    if (ctx.plan)
+      return "PLAN MODE: I did not save facts. In plan mode I only read and write a plan. Tell the user what you would save, then stop.";
     const clean: Record<string, string> = {};
     for (const [k, v] of Object.entries(facts ?? {})) {
       const val = String(v ?? "").trim();
@@ -192,27 +255,39 @@ const saveOnboardingFactsTool = tool(
     const cur = await readOnboarding(ctx.tenantId, ctx.userId);
     const answers = { ...cur.answers, ...clean };
     const steps = planSteps(answers);
-    const data: OnboardingData = { status: "in_progress", answers, steps: steps.map((s) => {
-      const old = cur.steps.find((o) => o.id === s.id);
-      return old && (old.state === "done" || old.state === "skipped") ? { ...s, state: old.state } : s;
-    }), later: laterFromSkipped({ ...cur, answers, steps }) };
+    const data: OnboardingData = {
+      status: "in_progress",
+      answers,
+      steps: steps.map((s) => {
+        const old = cur.steps.find((o) => o.id === s.id);
+        return old && (old.state === "done" || old.state === "skipped")
+          ? { ...s, state: old.state }
+          : s;
+      }),
+      later: laterFromSkipped({ ...cur, answers, steps }),
+    };
     const saved = await saveOnboarding(ctx.tenantId, ctx.userId, data);
     return `Saved facts. Draft now:\n${draftSummary(saved)}`;
   },
   {
     name: "save_onboarding_facts",
-    description: "Save organisation facts the user gave, then rebuild the draft sections. Keys: legal_name, entity_type, country (2-letter code), country_name, currency, address, industry, size_range, paid_before, books_fresh (yes, no), start_date, tax_id, year_end_month, who (myself, team, team_contractors, contractors, multiple), pay_frequency (monthly, weekly, biweekly, semimonthly), first_task (run_pay, invoices, people, books), needs (payroll, hr, accounting — only the parts the user said they need), needs_note / who_note (the user's own words when their answer is not in the list). Only save facts the user actually gave. Never guess legal or tax facts.",
-    schema: z.object({ facts: z.record(z.string(), z.unknown()).describe("Facts the user gave, as JSON fields") }),
+    description:
+      "Save organisation facts the user gave, then rebuild the draft sections. Keys: legal_name, entity_type, country (2-letter code), country_name, currency, address, industry, size_range, paid_before, books_fresh (yes, no), start_date, tax_id, year_end_month, who (myself, team, team_contractors, contractors, multiple), pay_frequency (monthly, weekly, biweekly, semimonthly), first_task (run_pay, invoices, people, books), needs (payroll, hr, accounting — only the parts the user said they need), needs_note / who_note (the user's own words when their answer is not in the list). Only save facts the user actually gave. Never guess legal or tax facts.",
+    schema: z.object({
+      facts: z.record(z.string(), z.unknown()).describe("Facts the user gave, as JSON fields"),
+    }),
   },
 );
 
 const confirmOnboardingStepTool = tool(
   async ({ step_id }) => {
     const ctx = getCtx();
-    if (ctx.plan) return `PLAN MODE: I did not run section "${step_id}". In plan mode I only read and write a plan. Tell the user what you would do, then stop.`;
+    if (ctx.plan)
+      return `PLAN MODE: I did not run section "${step_id}". In plan mode I only read and write a plan. Tell the user what you would do, then stop.`;
     const cur = await readOnboarding(ctx.tenantId, ctx.userId);
     const step = cur.steps.find((s) => s.id === step_id);
-    if (!step) return `Section "${step_id}" was not found in the draft. Call get_onboarding first. Nothing changed.`;
+    if (!step)
+      return `Section "${step_id}" was not found in the draft. Call get_onboarding first. Nothing changed.`;
     const result = await runApprovedStep(step_id, cur, ctx.token);
     if (!result.ok) return `FAILED: ${result.message} Nothing changed for this section.`;
     const steps = cur.steps.map((s) => (s.id === step_id ? { ...s, state: "done" as const } : s));
@@ -223,19 +298,26 @@ const confirmOnboardingStepTool = tool(
   },
   {
     name: "confirm_onboarding_step",
-    description: "Run one confirmed draft section (company, country-money, pay, books). Call only after the user confirmed that section. Runs one section at a time.",
-    schema: z.object({ step_id: z.string().describe("Section id: company, country-money, pay, or books") }),
+    description:
+      "Run one confirmed draft section (company, country-money, pay, books). Call only after the user confirmed that section. Runs one section at a time.",
+    schema: z.object({
+      step_id: z.string().describe("Section id: company, country-money, pay, or books"),
+    }),
   },
 );
 
 const skipOnboardingStepTool = tool(
   async ({ step_id }) => {
     const ctx = getCtx();
-    if (ctx.plan) return `PLAN MODE: I did not skip section "${step_id}". In plan mode I only read and write a plan.`;
+    if (ctx.plan)
+      return `PLAN MODE: I did not skip section "${step_id}". In plan mode I only read and write a plan.`;
     const cur = await readOnboarding(ctx.tenantId, ctx.userId);
     const step = cur.steps.find((s) => s.id === step_id);
-    if (!step) return `Section "${step_id}" was not found in the draft. Call get_onboarding first. Nothing changed.`;
-    const steps = cur.steps.map((s) => (s.id === step_id ? { ...s, state: "skipped" as const } : s));
+    if (!step)
+      return `Section "${step_id}" was not found in the draft. Call get_onboarding first. Nothing changed.`;
+    const steps = cur.steps.map((s) =>
+      s.id === step_id ? { ...s, state: "skipped" as const } : s,
+    );
     const next: OnboardingData = { ...cur, status: "in_progress", steps };
     next.later = laterFromSkipped(next);
     const saved = await saveOnboarding(ctx.tenantId, ctx.userId, next);
@@ -243,12 +325,42 @@ const skipOnboardingStepTool = tool(
   },
   {
     name: "skip_onboarding_step",
-    description: "Skip one draft section. The section goes to the Later list. Nothing is changed in the company records. Use when the user says skip or later.",
-    schema: z.object({ step_id: z.string().describe("Section id: company, country-money, pay, or books") }),
+    description:
+      "Skip one draft section. The section goes to the Later list. Nothing is changed in the company records. Use when the user says skip or later.",
+    schema: z.object({
+      step_id: z.string().describe("Section id: company, country-money, pay, or books"),
+    }),
   },
 );
 
-const ALL_TOOLS = [searchActionsTool, loadModuleTool, callActionTool, readUploadedFileTool, searchMemoryTool, saveMemoryTool, getOnboardingTool, saveOnboardingFactsTool, confirmOnboardingStepTool, skipOnboardingStepTool];
+const emitUiTool = tool(
+  async ({ text, components }) => {
+    return { ui: { text: text ?? "", components: components ?? [] } };
+  },
+  {
+    name: "emit_ui",
+    description:
+      "Render a Generative UI interface in the chat from registered components (StatCard, DataTable, LineChart, BarChart, AreaChart, PieChart, ChoiceGroup, InteractiveForm, and others). Call this only after you have read real data with call_action. Never invent records, amounts, or employees. Pass a text intro and a components array. Each component is { type, props, data, layout, actions }. Use layout to arrange multiple components. For a simple conversational answer, do not call this tool; reply in text only.",
+    schema: z.object({
+      text: z.string().optional().describe("Short intro text shown above the UI"),
+      components: z.array(z.any()).describe("Array of UiNode objects"),
+    }),
+  },
+);
+
+const ALL_TOOLS = [
+  searchActionsTool,
+  loadModuleTool,
+  callActionTool,
+  readUploadedFileTool,
+  searchMemoryTool,
+  saveMemoryTool,
+  getOnboardingTool,
+  saveOnboardingFactsTool,
+  confirmOnboardingStepTool,
+  skipOnboardingStepTool,
+  emitUiTool,
+];
 
 /** Gate middleware: sits in front of every tool execution. */
 function gateMiddleware() {
@@ -284,9 +396,12 @@ function gateMiddleware() {
         return applyDecision(decision, request, handler, toolCall, actionId, actionArgs);
       }
       // autonomous: judge first; only ask the user when the judge says ASK
-      const key = toolCall.id ? verdictKey(toolCall.id, actionArgs) : verdictKey(`call:${actionId}`, actionArgs);
+      const key = toolCall.id
+        ? verdictKey(toolCall.id, actionArgs)
+        : verdictKey(`call:${actionId}`, actionArgs);
       const cached = cachedVerdict(toolCall.id ?? `call:${actionId}`, actionArgs);
-      const verdict = cached ?? (await judgeAction(actionId, actionArgs, toolCall.id ?? `call:${actionId}`));
+      const verdict =
+        cached ?? (await judgeAction(actionId, actionArgs, toolCall.id ?? `call:${actionId}`));
       void key;
       if (verdict.verdict === "allow") return handler(request);
       const decision = interrupt({
@@ -301,7 +416,14 @@ function gateMiddleware() {
   });
 }
 
-async function applyDecision(decision: any, request: any, handler: any, toolCall: any, actionId: string, actionArgs: Record<string, unknown>) {
+async function applyDecision(
+  decision: any,
+  request: any,
+  handler: any,
+  toolCall: any,
+  actionId: string,
+  actionArgs: Record<string, unknown>,
+) {
   const type = decision?.type;
   if (type === "approve") return handler(request);
   if (type === "edit") {
@@ -330,11 +452,19 @@ async function applyDecision(decision: any, request: any, handler: any, toolCall
   });
 }
 
-type AgentOpts = { modelSpec: string; mode: "ask" | "autonomous" | "full"; plan: boolean; checkpointer?: any };
+type AgentOpts = {
+  modelSpec: string;
+  mode: "ask" | "autonomous" | "full";
+  plan: boolean;
+  checkpointer?: any;
+};
 
 const agentCache = new Map<string, any>();
 let sharedCheckpointer: any = undefined;
-export function setSharedCheckpointer(cp: any) { sharedCheckpointer = cp; for (const k of [...agentCache.keys()]) agentCache.delete(k); }
+export function setSharedCheckpointer(cp: any) {
+  sharedCheckpointer = cp;
+  for (const k of [...agentCache.keys()]) agentCache.delete(k);
+}
 
 export function getAgent(opts: AgentOpts): any {
   ensureProfile();

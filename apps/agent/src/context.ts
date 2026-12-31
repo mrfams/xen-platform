@@ -9,6 +9,7 @@ export type UserCtx = {
   mode: "ask" | "autonomous" | "full";
   plan: boolean;
   userText: string;
+  traceId?: string;
 };
 
 export const ctxStorage = new AsyncLocalStorage<UserCtx>();

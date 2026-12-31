@@ -21,7 +21,7 @@ export function logForAdmin(entry: {
     appendFileSync(
       logPath,
       JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n",
-      "utf8"
+      "utf8",
     );
   } catch {
     // Logging must never break a request.

@@ -15,12 +15,16 @@ export default function OnboardingPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!token()) { redirectToSignIn(); return; }
+    if (!token()) {
+      redirectToSignIn();
+      return;
+    }
     setReady(true);
   }, []);
 
   function ask(question: string) {
-    router.push(`/chat?draft=${encodeURIComponent(question)}`);
+    // send=1 makes the chat page send the question, not only fill the box.
+    router.push(`/chat?draft=${encodeURIComponent(question)}&send=1`);
   }
 
   return (
@@ -39,11 +43,12 @@ export default function OnboardingPage() {
         <div className="onboarding-intro">
           <span className="eyebrow">Company setup</span>
           <h1>Let&apos;s set up Flow for your company</h1>
-          <p>Answer a few short questions. Flow only asks about the parts you need. Nothing is added until you say so. You can change any answer, or come back here later.</p>
+          <p>
+            Answer a few short questions. Flow only asks about the parts you need. Nothing is added
+            until you say so. You can change any answer, or come back here later.
+          </p>
         </div>
-        <div className="onboarding-card">
-          {ready && <StartWizard onAsk={ask} />}
-        </div>
+        <div className="onboarding-card">{ready && <StartWizard onAsk={ask} />}</div>
       </main>
 
       <footer className="onboarding-foot">

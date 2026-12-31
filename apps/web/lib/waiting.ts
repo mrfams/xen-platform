@@ -37,7 +37,14 @@ export type WaitingItem = {
   pending?: AgentPending;
 };
 
-type Alert = { id: string; kind?: string; message?: string; ref_id?: string; acknowledged?: boolean; created_at?: string };
+type Alert = {
+  id: string;
+  kind?: string;
+  message?: string;
+  ref_id?: string;
+  acknowledged?: boolean;
+  created_at?: string;
+};
 
 export const WAITING_EVENT = "flow-waiting-changed";
 
@@ -55,12 +62,17 @@ export function waitingHref(key: string): string {
 
 export function parseWaitingKey(raw: string): { kind: WaitingKind | ""; id: string } {
   let key = raw;
-  try { key = decodeURIComponent(raw); } catch { /* keep raw */ }
+  try {
+    key = decodeURIComponent(raw);
+  } catch {
+    /* keep raw */
+  }
   const cut = key.indexOf("-");
   if (cut < 0) return { kind: "", id: key };
   const head = key.slice(0, cut);
   const id = key.slice(cut + 1);
-  if (head === "bill" || head === "billpost" || head === "approval" || head === "alert") return { kind: head, id };
+  if (head === "bill" || head === "billpost" || head === "approval" || head === "alert")
+    return { kind: head, id };
   return { kind: "", id: key };
 }
 
@@ -148,8 +160,11 @@ export async function fetchWaiting(): Promise<WaitingItem[]> {
   if (chats.length) {
     const entries = await Promise.all(
       chats.slice(0, 24).map(async (c) => {
-        try { return [c, await agentApi.pending(c.id)] as const; }
-        catch { return [c, null] as const; }
+        try {
+          return [c, await agentApi.pending(c.id)] as const;
+        } catch {
+          return [c, null] as const;
+        }
       }),
     );
     for (const [c, p] of entries) {

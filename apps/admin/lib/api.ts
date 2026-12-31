@@ -12,7 +12,10 @@ export function getToken(): string {
   return localStorage.getItem("xen_admin_token") || "";
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: any } = {}): Promise<T> {
+export async function api<T = any>(
+  path: string,
+  opts: { method?: string; body?: any } = {},
+): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
@@ -26,7 +29,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   } catch {
     throw new Error("Cannot reach the Xen Admin API. Check the server.");
   }
-  let data: any = null;
+  let data: any;
   const text = await res.text();
   try {
     data = text ? JSON.parse(text) : null;
@@ -48,9 +51,12 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
 
 export async function downloadExport(report: string, from: string, to: string) {
   const token = getToken();
-  const res = await fetch(`${API_BASE}/admin/analytics/export?report=${encodeURIComponent(report)}&from=${from}&to=${to}`, {
-    headers: token ? { Authorization: "Bearer " + token } : {},
-  });
+  const res = await fetch(
+    `${API_BASE}/admin/analytics/export?report=${encodeURIComponent(report)}&from=${from}&to=${to}`,
+    {
+      headers: token ? { Authorization: "Bearer " + token } : {},
+    },
+  );
   if (!res.ok) {
     let msg = `Export failed (${res.status})`;
     try {
@@ -75,7 +81,14 @@ export type Meta = {
   permissions: Record<string, boolean>;
   catalog: { key: string; group: string; label: string }[];
   resources: ResourceDef[];
-  roles: { key: string; name: string; description: string; parent_key: string; rank: number; is_system: boolean }[];
+  roles: {
+    key: string;
+    name: string;
+    description: string;
+    parent_key: string;
+    rank: number;
+    is_system: boolean;
+  }[];
 };
 
 export type FieldDef = {

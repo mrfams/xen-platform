@@ -6,8 +6,21 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { fetchWaiting, waitingHref, itemKindLabel, WAITING_EVENT, type WaitingItem } from "../../../lib/waiting";
-import { IconAlert, IconCheck, IconChevron, IconClock, IconList, IconShield } from "../../../lib/icons";
+import {
+  fetchWaiting,
+  waitingHref,
+  itemKindLabel,
+  WAITING_EVENT,
+  type WaitingItem,
+} from "../../../lib/waiting";
+import {
+  IconAlert,
+  IconCheck,
+  IconChevron,
+  IconClock,
+  IconList,
+  IconShield,
+} from "../../../lib/icons";
 
 function whenShort(iso?: string): string {
   if (!iso) return "";
@@ -44,7 +57,9 @@ export default function WaitingPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     const onChanged = () => void load();
@@ -62,44 +77,75 @@ export default function WaitingPage() {
         <div>
           <span className="eyebrow">Needs you</span>
           <h1>Waiting for you</h1>
-          <p>Bills to approve, approved bills to post, alerts, and agent changes that need your OK. Each one shows a brief and the full details beside it.</p>
+          <p>
+            Bills to approve, approved bills to post, alerts, and agent changes that need your OK.
+            Each one shows a brief and the full details beside it.
+          </p>
         </div>
         <div className="row">
-          <button type="button" className="ghost btn-sm" onClick={() => void load()} disabled={loading}>{loading ? "Checking…" : "Refresh"}</button>
+          <button
+            type="button"
+            className="ghost btn-sm"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            {loading ? "Checking…" : "Refresh"}
+          </button>
         </div>
       </div>
 
       {error && (
         <div className="error" role="alert" style={{ marginBottom: 14 }}>
-          {error} <button type="button" className="quiet btn-sm" onClick={() => void load()}>Try again</button>
+          {error}{" "}
+          <button type="button" className="quiet btn-sm" onClick={() => void load()}>
+            Try again
+          </button>
         </div>
       )}
 
       {loading ? (
-        <div className="rec-card wait-empty"><div className="rec-empty">Checking what waits for you…</div></div>
+        <div className="rec-card wait-empty">
+          <div className="rec-empty">Checking what waits for you…</div>
+        </div>
       ) : items.length === 0 ? (
         <div className="rec-card wait-empty">
           <div className="wait-clear">
-            <span className="wait-clear-icon"><IconCheck width={20} height={20} /></span>
+            <span className="wait-clear-icon">
+              <IconCheck width={20} height={20} />
+            </span>
             <b>All clear</b>
-            <p>Nothing waits for your decision right now. When Flow prepares a bill, finds an alert, or needs your OK for a change, it will show here.</p>
+            <p>
+              Nothing waits for your decision right now. When Flow prepares a bill, finds an alert,
+              or needs your OK for a change, it will show here.
+            </p>
             <div className="row" style={{ justifyContent: "center" }}>
-              <Link className="ghost btn-sm" href="/home">Go to Home</Link>
-              <button type="button" className="ghost btn-sm" onClick={() => router.push("/chat")}>Ask Flow to do something</button>
+              <Link className="ghost btn-sm" href="/home">
+                Go to Home
+              </Link>
+              <button type="button" className="ghost btn-sm" onClick={() => router.push("/chat")}>
+                Ask Flow to do something
+              </button>
             </div>
           </div>
         </div>
       ) : (
         <div className="wait-list" role="list">
           {items.map((it) => (
-            <Link key={it.key} href={waitingHref(it.key)} className={`wait-row ${it.kind}`} role="listitem">
+            <Link
+              key={it.key}
+              href={waitingHref(it.key)}
+              className={`wait-row ${it.kind}`}
+              role="listitem"
+            >
               <span className="wait-row-icon">{kindIcon(it.kind)}</span>
               <span className="wait-row-main">
                 <span className="wait-row-title">{it.title}</span>
                 <span className="wait-row-desc">{it.desc}</span>
               </span>
               <span className="wait-row-side">
-                <span className={`badge ${it.kind === "alert" ? "warn" : "accent"}`}>{itemKindLabel(it.kind)}</span>
+                <span className={`badge ${it.kind === "alert" ? "warn" : "accent"}`}>
+                  {itemKindLabel(it.kind)}
+                </span>
                 {it.when && <span className="row-when">{whenShort(it.when)}</span>}
               </span>
               <IconChevron width={15} height={15} className="wait-row-chev" />
@@ -109,7 +155,10 @@ export default function WaitingPage() {
       )}
 
       {!loading && items.length > 0 && (
-        <p className="rec-foot"><IconClock width={12} height={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />This list updates as soon as you approve, post, or mark something done.</p>
+        <p className="rec-foot">
+          <IconClock width={12} height={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+          This list updates as soon as you approve, post, or mark something done.
+        </p>
       )}
     </div>
   );

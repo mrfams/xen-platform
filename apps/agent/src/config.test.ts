@@ -1,11 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  providerOf,
-  providerEnvName,
-  hasKeyFor,
-  configuredProviders,
-} from "./config.js";
+import { providerOf, providerEnvName, hasKeyFor, configuredProviders } from "./config.js";
 
 test("providerOf splits model spec on colon", () => {
   assert.equal(providerOf("anthropic:claude-sonnet-4-6"), "anthropic");

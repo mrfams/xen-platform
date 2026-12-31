@@ -11,7 +11,9 @@ export function Steps({ tools }: { tools: StepTool[] }) {
   if (!tools || tools.length === 0) return null;
   return (
     <div className="steps" role="log" aria-label="Agent activity">
-      <div className="steps-head">Activity <span className="steps-count">{tools.length}</span></div>
+      <div className="steps-head">
+        Activity <span className="steps-count">{tools.length}</span>
+      </div>
       {tools.map((t, j) => {
         const live = Boolean(t.live) && t.result === undefined;
         return (

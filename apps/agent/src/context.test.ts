@@ -7,7 +7,16 @@ test("getCtx throws outside a context", () => {
 });
 
 test("runWithCtx provides context to getCtx", async () => {
-  const ctx = { token: "t", tenantId: "ten", userId: "u", role: "owner", chatId: "c", mode: "ask" as const, plan: false, userText: "hi" };
+  const ctx = {
+    token: "t",
+    tenantId: "ten",
+    userId: "u",
+    role: "owner",
+    chatId: "c",
+    mode: "ask" as const,
+    plan: false,
+    userText: "hi",
+  };
   await runWithCtx(ctx, async () => {
     assert.equal(getCtx().tenantId, "ten");
     assert.equal(getCtx().userText, "hi");

@@ -2,7 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
-  return <span className={`s-eyebrow${light ? " is-light" : ""}`}><i aria-hidden />{children}</span>;
+  return (
+    <span className={`s-eyebrow${light ? " is-light" : ""}`}>
+      <i aria-hidden />
+      {children}
+    </span>
+  );
 }
 
 export function SectionHead({
@@ -52,8 +57,12 @@ export function CtaBand({
             <h2 className="s-h2">{title}</h2>
             <p>{text}</p>
             <div className="s-cta-actions">
-              <Link href={primaryHref} className="s-btn s-btn-light">{primaryLabel} <span aria-hidden>→</span></Link>
-              <Link href={secondaryHref} className="s-btn s-btn-outline-light">{secondaryLabel}</Link>
+              <Link href={primaryHref} className="s-btn s-btn-light">
+                {primaryLabel} <span aria-hidden>→</span>
+              </Link>
+              <Link href={secondaryHref} className="s-btn s-btn-outline-light">
+                {secondaryLabel}
+              </Link>
             </div>
             <div className="s-cta-points">
               <span>No card needed to set up</span>
@@ -69,7 +78,13 @@ export function CtaBand({
 
 export type FaqItem = { q: string; a: ReactNode };
 
-export function Faq({ items, title = "Questions, answered." }: { items: FaqItem[]; title?: ReactNode }) {
+export function Faq({
+  items,
+  title = "Questions, answered.",
+}: {
+  items: FaqItem[];
+  title?: ReactNode;
+}) {
   return (
     <section className="s-section s-faq-section">
       <div className="s-wrap">
@@ -77,7 +92,9 @@ export function Faq({ items, title = "Questions, answered." }: { items: FaqItem[
           <div className="s-faq-intro">
             <Eyebrow>FAQ</Eyebrow>
             <h2 className="s-h2">{title}</h2>
-            <p className="s-lede">Still unsure about something? <Link href="/contact">Ask us directly.</Link></p>
+            <p className="s-lede">
+              Still unsure about something? <Link href="/contact">Ask us directly.</Link>
+            </p>
           </div>
           <div className="s-faq-list">
             {items.map((f, i) => (
@@ -99,7 +116,19 @@ export function Faq({ items, title = "Questions, answered." }: { items: FaqItem[
 export function Check({ children }: { children: ReactNode }) {
   return (
     <li className="s-check">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12.5 9.5 18 20 6.5" /></svg>
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M4 12.5 9.5 18 20 6.5" />
+      </svg>
       <span>{children}</span>
     </li>
   );
