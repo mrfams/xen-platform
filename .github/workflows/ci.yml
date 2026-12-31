@@ -18,7 +18,7 @@ jobs:
       DATABASE_URL_UNPOOLED: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
       FLOW_TEST_DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
       FLOW_SCENARIO_DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
-      JWT_SECRET: ci-secret-at-least-32-characters-long-xx
+      JWT_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       ENV: development
       RUN_MIGRATIONS: "false"
     steps:

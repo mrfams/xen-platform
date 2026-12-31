@@ -9,7 +9,7 @@ import (
 // TestRequireInternalSecret proves the internal worker endpoint fails closed
 // and accepts only the configured shared secret.
 func TestRequireInternalSecret(t *testing.T) {
-	secret := "test-internal-secret-0123456789abcdef"
+	secret := "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 	reached := false
 
 	cases := []struct {
