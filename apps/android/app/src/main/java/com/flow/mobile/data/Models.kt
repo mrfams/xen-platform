@@ -314,3 +314,48 @@ class ApiException(
     val isNotFound: Boolean get() = status == 404
     val isNetwork: Boolean get() = status == 0
 }
+
+@Serializable
+data class OrgView(
+    val id: String = "",
+    val name: String = "",
+    val slug: String = "",
+    val org_type: String = "",
+    val country: String = "",
+    val currency: String = "",
+    val timezone: String = "",
+    val location: String = "",
+    val legal_name: String = "",
+    val registration_number: String = "",
+    val tax_id: String = "",
+    val address: String = "",
+    val created_at: String = "",
+)
+
+@Serializable
+data class MemberView(
+    val user_id: String = "",
+    val email: String = "",
+    val name: String = "",
+    val role: String = "",
+    val role_label: String = "",
+    val status: String = "",
+    val employee_id: String = "",
+    val created_at: String = "",
+)
+
+@Serializable
+data class InvitationView(
+    val id: String = "",
+    val email: String = "",
+    val kind: String = "",
+    val role_key: String = "",
+    val role_label: String = "",
+    val status: String = "",
+    val max_uses: Int = 0,
+    val uses: Int = 0,
+    val expires_at: String = "",
+    val created_at: String = "",
+    val invited_by_name: String = "",
+    val invite_url: String = "",
+)

@@ -32,25 +32,11 @@ class FlowRepository(
         return out
     }
 
-    suspend fun signup(
-        companyName: String,
-        name: String,
-        email: String,
-        password: String,
-        orgType: String,
-        country: String,
-        currency: String,
-        timezone: String,
-    ): AuthOut {
+    suspend fun signup(name: String, email: String, password: String): AuthOut {
         val body = buildJsonObject {
-            put("company_name", companyName.trim())
             put("name", name.trim())
             put("email", email.trim())
             put("password", password)
-            put("org_type", orgType.trim())
-            put("country", country.trim().uppercase())
-            put("currency", currency.trim().uppercase())
-            put("timezone", timezone.trim())
         }.toString()
         val out = api.post("/v1/auth/signup", body, AuthOut.serializer(), authenticated = false)
         onSignedIn(out)
@@ -342,6 +328,86 @@ class FlowRepository(
                 }
             }
         } catch (_: Exception) { /* ignore malformed event */ }
+    }
+
+    // ---------- organizations, members, invitations ----------
+
+    suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
+
+    suspend fun createOrganization(
+        name: String,
+        orgType: String,
+        country: String,
+        currency: String,
+        timezone: String,
+        location: String = "",
+    ): OrgView {
+        val body = buildJsonObject {
+            put("name", name.trim())
+            put("org_type", orgType.trim())
+            put("country", country.trim().uppercase())
+            put("currency", currency.trim().uppercase())
+            put("timezone", timezone.trim())
+            put("location", location.trim())
+        }.toString()
+        val org = api.post("/v1/organizations", body, OrgView.serializer())
+        switchOrg(org.id)
+        return org
+    }
+
+    suspend fun updateOrganization(fields: Map<String, String>): OrgView {
+        val body = buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString()
+        val raw = api.request("PATCH", "/v1/organization", body)
+        return json.decodeFromString(OrgView.serializer(), raw)
+    }
+
+    suspend fun members(): List<MemberView> =
+        api.get("/v1/members", ListSerializer(MemberView.serializer()))
+
+    suspend fun invitations(): List<InvitationView> =
+        api.get("/v1/invitations", ListSerializer(InvitationView.serializer()))
+
+    suspend fun invite(email: String, role: String): InvitationView {
+        val body = buildJsonObject {
+            put("email", email.trim())
+            put("role", role)
+        }.toString()
+        return api.post("/v1/invitations", body, InvitationView.serializer())
+    }
+
+    suspend fun resendInvitation(id: String) {
+        api.postUnit("/v1/invitations/${enc(id)}/resend")
+    }
+
+    suspend fun revokeInvitation(id: String) {
+        api.postUnit("/v1/invitations/${enc(id)}/revoke")
+    }
+
+    suspend fun updateMemberRole(userId: String, role: String) {
+        val body = buildJsonObject { put("role", role) }.toString()
+        api.request("PATCH", "/v1/members/${enc(userId)}", body)
+    }
+
+    suspend fun suspendMember(userId: String) {
+        api.postUnit("/v1/members/${enc(userId)}/suspend")
+    }
+
+    suspend fun restoreMember(userId: String) {
+        api.postUnit("/v1/members/${enc(userId)}/restore")
+    }
+
+    suspend fun removeMember(userId: String) {
+        api.request("DELETE", "/v1/members/${enc(userId)}")
+    }
+
+    // ---------- push notifications ----------
+
+    suspend fun registerDeviceToken(token: String) {
+        val body = buildJsonObject {
+            put("token", token.trim())
+            put("platform", "android")
+        }.toString()
+        api.postUnit("/v1/me/device-tokens", body)
     }
 
     // ---------- clock with offline queue ----------

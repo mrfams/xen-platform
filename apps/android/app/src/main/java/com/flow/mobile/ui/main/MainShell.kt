@@ -65,6 +65,9 @@ fun MainShell(
     onOpenLeave: () -> Unit,
     onOpenPayslip: (String) -> Unit,
     onOpenTimesheet: (String) -> Unit,
+    onOpenMembers: () -> Unit = {},
+    onOpenOrganization: () -> Unit = {},
+    onOpenNewOrg: () -> Unit = {},
 ) {
     val vm: MainViewModel = viewModel(
         factory = viewModelFactory { initializer { MainViewModel(app) } },
@@ -176,6 +179,9 @@ fun MainShell(
                 vm = vm,
                 state = state,
                 modifier = contentModifier,
+                onOpenMembers = onOpenMembers,
+                onOpenOrganization = onOpenOrganization,
+                onOpenNewOrg = onOpenNewOrg,
             )
         }
     }

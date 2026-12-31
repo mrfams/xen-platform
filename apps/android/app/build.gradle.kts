@@ -7,8 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val apiBaseUrl = (project.findProperty("flow.apiBaseUrl") as String?) ?: "https://xen-flow-api.vercel.app"
-val agentBaseUrl = (project.findProperty("flow.agentBaseUrl") as String?) ?: "https://xen-flow-agent.vercel.app"
+// Set by CI from the GitHub repository variables FLOW_API_URL and
+// FLOW_AGENT_URL, or locally with -Pflow.apiBaseUrl=... / -Pflow.agentBaseUrl=...
+val apiBaseUrl = (project.findProperty("flow.apiBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://api.flow.example"
+val agentBaseUrl = (project.findProperty("flow.agentBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://agent.flow.example"
 
 android {
     namespace = "com.flow.mobile"
@@ -18,11 +20,21 @@ android {
         applicationId = "com.flow.mobile"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "AGENT_BASE_URL", "\"${agentBaseUrl.replace("\"", "")}\"")
+        // Optional push (FCM). Pass -Pflow.firebaseApiKey=... -Pflow.firebaseAppId=...
+        // -Pflow.firebaseProjectId=... -Pflow.firebaseSenderId=...; empty = push off.
+        val fbApiKey = (project.findProperty("flow.firebaseApiKey") as String?) ?: ""
+        val fbAppId = (project.findProperty("flow.firebaseAppId") as String?) ?: ""
+        val fbProjectId = (project.findProperty("flow.firebaseProjectId") as String?) ?: ""
+        val fbSenderId = (project.findProperty("flow.firebaseSenderId") as String?) ?: ""
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${fbApiKey.replace("\"", "")}\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${fbAppId.replace("\"", "")}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${fbProjectId.replace("\"", "")}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${fbSenderId.replace("\"", "")}\"")
     }
 
     signingConfigs {
@@ -93,6 +105,7 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 

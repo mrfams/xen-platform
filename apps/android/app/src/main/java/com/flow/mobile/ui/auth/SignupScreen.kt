@@ -1,7 +1,6 @@
 package com.flow.mobile.ui.auth
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,73 +53,35 @@ import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowTextField
 import com.flow.mobile.ui.theme.FlowLime
 import kotlinx.coroutines.launch
-import java.util.TimeZone
 
 /**
- * Create a new organization and its owner account. The API makes the person
- * who signs up the owner, so the app opens straight into the workspace.
+ * Create a Flow account. The organization is created on the next screen
+ * (OrgSetupScreen), so this form only asks for the person's details.
  */
 @Composable
 fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    val deviceZone = remember { TimeZone.getDefault().id }
 
-    var company by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var orgType by rememberSaveable { mutableStateOf("") }
-    var country by rememberSaveable { mutableStateOf("") }
-    var currency by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
-    fun finishSignup() {
-        scope.launch {
-            try {
-                val me = app.repository.me()
-                app.signedIn(me)
-            } catch (e: ApiException) {
-                if (e.isAuth) {
-                    error = "Workspace created, but the session could not be saved. Try signing in."
-                } else {
-                    app.signedIn(app.repository.cachedMe())
-                }
-            }
-        }
-    }
-
     fun submit() {
         if (loading) return
         error = ""
-        if (company.isBlank()) { error = "Enter your organization name."; return }
         if (!email.contains("@")) { error = "Enter your work email."; return }
         if (password.length < 10) { error = "Use a password with at least 10 characters."; return }
-        if (country.isNotBlank() && country.trim().length != 2) {
-            error = "Country code must be 2 letters, for example GM or US."
-            return
-        }
-        if (currency.isNotBlank() && currency.trim().length != 3) {
-            error = "Currency code must be 3 letters, for example GMD or USD."
-            return
-        }
         focus.clearFocus()
         loading = true
         scope.launch {
             try {
-                app.repository.signup(
-                    companyName = company,
-                    name = name,
-                    email = email,
-                    password = password,
-                    orgType = orgType,
-                    country = country,
-                    currency = currency,
-                    timezone = deviceZone,
-                )
-                finishSignup()
+                app.repository.signup(name = name, email = email, password = password)
+                val me = app.repository.me()
+                app.signedIn(me)
             } catch (e: ApiException) {
                 error = e.message
             } catch (e: Exception) {
@@ -132,11 +92,7 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -185,22 +141,18 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    "Flow",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Text("Flow", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
 
             Spacer(Modifier.height(26.dp))
             Text(
-                "Create your workspace.",
+                "Create your account.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Start with your organization. You become the owner and can add your people later.",
+                "Next you will set up your organization. You become its owner and can add your people later.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -211,16 +163,6 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
             }
 
-            FlowTextField(
-                value = company,
-                onValueChange = { company = it; error = "" },
-                label = "Organization name",
-                placeholder = "Acme Inc",
-                enabled = !loading,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(14.dp))
             FlowTextField(
                 value = name,
                 onValueChange = { name = it; error = "" },
@@ -245,6 +187,7 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
                 value = password,
                 onValueChange = { password = it; error = "" },
                 label = "Password",
+                placeholder = "At least 10 characters",
                 enabled = !loading,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -258,82 +201,25 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
                         )
                     }
                 },
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "At least 10 characters.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowTextField(
-                    value = country,
-                    onValueChange = { country = it.filter { ch -> ch.isLetter() }.uppercase().take(2); error = "" },
-                    label = "Country code",
-                    placeholder = "GM",
-                    enabled = !loading,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.weight(1f),
-                )
-                FlowTextField(
-                    value = currency,
-                    onValueChange = { currency = it.filter { ch -> ch.isLetter() }.uppercase().take(3); error = "" },
-                    label = "Currency",
-                    placeholder = "GMD",
-                    enabled = !loading,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Optional. Used for taxes and pay. You can change them later.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(14.dp))
-            FlowTextField(
-                value = orgType,
-                onValueChange = { orgType = it.take(80); error = "" },
-                label = "Type of organization",
-                placeholder = "Company, NGO, school, and so on",
-                enabled = !loading,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-            )
-
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             FlowButton(
-                text = if (loading) "Creating workspace…" else "Create workspace",
+                text = if (loading) "Creating account…" else "Create account",
                 onClick = { submit() },
                 loading = loading,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(
+                enabled = !loading,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Already have an account?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onBack, enabled = !loading) {
-                    Text("Sign in", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "Server: ${app.session.serverUrl}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "By continuing you agree to the Terms of Service and the Privacy Policy.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

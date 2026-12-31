@@ -2,15 +2,20 @@ package com.flow.mobile.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +28,9 @@ import com.flow.mobile.ui.chat.ChatConversationScreen
 import com.flow.mobile.ui.chat.ChatListScreen
 import com.flow.mobile.ui.main.MainShell
 import com.flow.mobile.ui.screens.LeaveScreen
+import com.flow.mobile.ui.screens.MembersScreen
+import com.flow.mobile.ui.screens.OrgSetupScreen
+import com.flow.mobile.ui.screens.OrganizationScreen
 import com.flow.mobile.ui.screens.PayslipDetailScreen
 import com.flow.mobile.ui.screens.TimesheetDetailScreen
 
@@ -38,8 +46,33 @@ fun FlowRoot(app: AppContainer) {
                 LoginScreen(app, onCreateAccount = { showSignup = true })
             }
         } else {
-            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                SignedInNav(app)
+            val me = (state as? SessionState.SignedIn)?.me
+            when {
+                me == null -> {
+                    // Token restored from storage, profile not loaded yet.
+                    LaunchedEffect(Unit) {
+                        try {
+                            app.signedIn(app.repository.me())
+                        } catch (_: Exception) {
+                            app.signedOut()
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                me.tenant_id.isBlank() -> {
+                    // Signed in, but no company yet: finish setup before the app shell.
+                    OrgSetupScreen(app, onboarding = true)
+                }
+                else -> {
+                    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                        key(me.tenant_id) { SignedInNav(app) }
+                    }
+                }
             }
         }
     }
@@ -56,10 +89,35 @@ private fun SignedInNav(app: AppContainer) {
                 onOpenLeave = { nav.navigate("leave") },
                 onOpenPayslip = { lineId -> nav.navigate("payslip/$lineId") },
                 onOpenTimesheet = { id -> nav.navigate("timesheet/$id") },
+                onOpenMembers = { nav.navigate("members") },
+                onOpenOrganization = { nav.navigate("organization") },
+                onOpenNewOrg = { nav.navigate("new-org") },
             )
         }
         composable("leave") {
             LeaveScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("members") {
+            MembersScreen(
+                app = app,
+                myUserId = app.session.userId,
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable("organization") {
+            OrganizationScreen(
+                app = app,
+                onBack = { nav.popBackStack() },
+                onSaved = { app.refreshSessionState() },
+            )
+        }
+        composable("new-org") {
+            OrgSetupScreen(
+                app = app,
+                onboarding = false,
+                onBack = { nav.popBackStack() },
+                onDone = { nav.popBackStack() },
+            )
         }
         composable("chat") {
             ChatListScreen(

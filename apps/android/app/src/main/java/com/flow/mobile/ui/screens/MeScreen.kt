@@ -81,6 +81,9 @@ fun MeScreen(
     vm: MainViewModel,
     state: MainUiState,
     modifier: Modifier = Modifier,
+    onOpenMembers: () -> Unit = {},
+    onOpenOrganization: () -> Unit = {},
+    onOpenNewOrg: () -> Unit = {},
 ) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
@@ -184,18 +187,37 @@ fun MeScreen(
             }
         }
 
-        // Organization switcher
-        if (orgs.size > 1) {
-            item { SectionHeader("Organization") }
-            item {
-                FlowCard(onClick = { switchError = ""; orgSheet = true }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(state.orgName.ifBlank { "Current organization" }, style = MaterialTheme.typography.titleSmall)
-                            Text("Tap to switch organization", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Organization: switch, members, settings, create
+        item { SectionHeader("Organization") }
+        item {
+            FlowCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(state.orgName.ifBlank { "Current organization" }, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            listOf(me?.role?.let { Formats.roleLabel(it) }.orEmpty(), me?.organization?.country.orEmpty())
+                                .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Your workspace" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                    StatusPill("Current", PillTone.Accent)
+                }
+                Spacer(Modifier.height(10.dp))
+                DividerLine()
+                val canManagePeople = state.isManager || state.isAdmin
+                if (canManagePeople) {
+                    MenuRow("Members & invitations", "Invite people, change roles, suspend or remove") { onOpenMembers() }
+                    DividerLine()
+                }
+                if (state.isAdmin) {
+                    MenuRow("Organization settings", "Company name, legal details, country and currency") { onOpenOrganization() }
+                    DividerLine()
+                }
+                MenuRow("Create organization", "A new separate company owned by you") { onOpenNewOrg() }
+                if (orgs.size > 1) {
+                    DividerLine()
+                    MenuRow("Switch organization", "You have ${orgs.size} companies") { switchError = ""; orgSheet = true }
                 }
             }
         }
@@ -590,5 +612,19 @@ fun MeScreen(
             },
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun MenuRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
