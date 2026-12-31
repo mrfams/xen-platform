@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/crewjam/saml v0.5.2
-	github.com/jackc/pgx/v5 v5.7.6
+	github.com/jackc/pgx/v5 v5.9.2
 	golang.org/x/crypto v0.58.0
 )
 
