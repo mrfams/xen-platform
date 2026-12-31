@@ -58,6 +58,8 @@ jobs:
           fi
 
       - name: Unit tests and Android lint
+        env:
+          JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
         run: ./gradlew testDebugUnitTest lintDebug --console=plain --no-daemon
 
       - name: Build debug APK
