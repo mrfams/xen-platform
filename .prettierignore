@@ -1,0 +1,14 @@
+# Ignore generated, vendor and binary-like folders.
+node_modules
+.next
+dist
+out
+coverage
+assets
+apps/android
+packages/contracts/src/routes.ts
+apps/api/internal/httpapi/openapi_routes.go
+docs/engineering/load
+package-lock.json
+apps/*/package-lock.json
+apps/api

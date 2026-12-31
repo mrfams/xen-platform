@@ -48,13 +48,22 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest --console=plain --no-daemon
+      - name: Check server URLs
+        env:
+          API_URL: ${{ github.event.inputs.api_base_url || vars.FLOW_API_URL }}
+          AGENT_URL: ${{ github.event.inputs.agent_base_url || vars.FLOW_AGENT_URL }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$AGENT_URL" ]; then
+            echo "::warning::FLOW_API_URL / FLOW_AGENT_URL repo variables are not set. The build uses placeholder URLs."
+          fi
+
+      - name: Unit tests and Android lint
+        run: ./gradlew testDebugUnitTest lintDebug --console=plain --no-daemon
 
       - name: Build debug APK
         env:
-          API_URL: ${{ github.event.inputs.api_base_url || vars.FLOW_API_URL || 'https://xen-flow-api.vercel.app' }}
-          AGENT_URL: ${{ github.event.inputs.agent_base_url || vars.FLOW_AGENT_URL || 'https://xen-flow-agent.vercel.app' }}
+          API_URL: ${{ github.event.inputs.api_base_url || vars.FLOW_API_URL }}
+          AGENT_URL: ${{ github.event.inputs.agent_base_url || vars.FLOW_AGENT_URL }}
         run: ./gradlew assembleDebug -Pflow.apiBaseUrl="$API_URL" -Pflow.agentBaseUrl="$AGENT_URL" --console=plain --no-daemon
 
       - name: Upload debug APK
@@ -81,26 +90,33 @@ jobs:
       - name: Build release APK (signed)
         if: startsWith(github.ref, 'refs/tags/android-v') && steps.signing.outputs.signed == 'true'
         env:
-          API_URL: ${{ vars.FLOW_API_URL || 'https://xen-flow-api.vercel.app' }}
-          AGENT_URL: ${{ vars.FLOW_AGENT_URL || 'https://xen-flow-agent.vercel.app' }}
+          API_URL: ${{ vars.FLOW_API_URL }}
+          AGENT_URL: ${{ vars.FLOW_AGENT_URL }}
           KEYSTORE_FILE: ${{ runner.temp }}/flow-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease \
+          ./gradlew assembleRelease bundleRelease \
             -Pflow.apiBaseUrl="$API_URL" \
             -Pflow.agentBaseUrl="$AGENT_URL" \
+            -Pflow.firebaseApiKey="${{ vars.FLOW_FIREBASE_API_KEY }}" \
+            -Pflow.firebaseAppId="${{ vars.FLOW_FIREBASE_APP_ID }}" \
+            -Pflow.firebaseProjectId="${{ vars.FLOW_FIREBASE_PROJECT_ID }}" \
+            -Pflow.firebaseSenderId="${{ vars.FLOW_FIREBASE_SENDER_ID }}" \
             -Pflow.release.storeFile="$KEYSTORE_FILE" \
             -Pflow.release.storePassword="$KEYSTORE_PASSWORD" \
             -Pflow.release.keyAlias="$KEY_ALIAS" \
             -Pflow.release.keyPassword="$KEY_PASSWORD" \
             --console=plain --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/flow-android.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/flow-android.aab"
 
       - name: Use debug APK for release (no signing key yet)
         if: startsWith(github.ref, 'refs/tags/android-v') && steps.signing.outputs.signed != 'true'
-        run: cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/flow-android.apk"
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/flow-android.apk"
+          echo "::warning::AAB skipped: release signing secret is not set."
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/android-v')
@@ -114,6 +130,10 @@ jobs:
 
             Install: download `flow-android.apk` on your phone and tap it.
             Android asks you to allow installs from this app the first time.
-          files: ${{ runner.temp }}/flow-android.apk
+
+            `flow-android.aab` is the signed Android App Bundle for the Play Store.
+          files: |
+            ${{ runner.temp }}/flow-android.apk
+            ${{ runner.temp }}/flow-android.aab
           draft: false
           prerelease: false

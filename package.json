@@ -14,6 +14,7 @@
     "migrate": "cd apps/api && go run ./cmd/migrate",
     "check": "npm run build:api && npm run build:web && npm run build:admin",
     "check:capabilities": "node tools/capability-gate.mjs",
+    "check:audit": "node tools/capability-audit.mjs && node tools/capability-audit-gate.mjs",
     "check:screens": "node tools/screen-check.mjs",
     "test": "npm run test:api && npm run test:web && npm run test:admin && npm run test:agent",
     "test:api": "cd apps/api && go test ./...",
@@ -26,6 +27,19 @@
     "start:admin": "npm --workspace apps/admin run start",
     "dev:admin-api": "cd apps/api && go run ./cmd/xenadmin",
     "build:admin-api": "cd apps/api && go build ./cmd/xenadmin",
-    "gen:tests": "node tools/test-gen.mjs"
+    "lint:web": "eslint apps/web apps/admin apps/agent",
+    "format:check": "prettier --check \"apps/web/**/*.{ts,tsx,css}\" \"apps/admin/**/*.{ts,tsx}\" \"apps/agent/src/**/*.ts\" \"apps/agent/scripts/**/*.{js,mjs,ts}\" \"*.mjs\" \"*.json\"",
+    "format:write": "prettier --write \"apps/web/**/*.{ts,tsx,css}\" \"apps/admin/**/*.{ts,tsx}\" \"apps/agent/src/**/*.ts\" \"apps/agent/scripts/**/*.{js,mjs,ts}\" \"*.mjs\" \"*.json\"",
+    "gen:tests": "node tools/test-gen.mjs",
+    "gen:client": "node tools/gen-contract-client.mjs",
+    "check:client": "node tools/gen-contract-client.mjs --check && npx tsc -p packages/contracts/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

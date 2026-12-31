@@ -28,14 +28,51 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm }
       - run: npm install --no-audit --no-fund
+      - name: Go format check
+        run: |
+          unformatted=$(gofmt -l apps/api)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
       - name: Go vet
         run: cd apps/api && go vet ./...
+      - name: Go lint (golangci-lint)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          working-directory: apps/api
+      - name: Web lint (eslint)
+        run: npm run lint:web
+      - name: Format check (prettier)
+        run: npm run format:check
+      - name: Go vulnerability check
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          cd apps/api && govulncheck ./...
+      - name: npm audit (fails on high/critical)
+        run: npm audit --audit-level=high
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Go tests (writes tools/gotest.log and evidence reports)
         shell: bash
         run: |
           set -o pipefail
           mkdir -p artifacts
           cd apps/api && go test ./... -count=1 2>&1 | tee ../../artifacts/gotest.log
+      - name: No-skip gate (new test skips need approval)
+        run: node tools/no-skip-gate.mjs
+      - name: OpenAPI route list is current
+        run: node tools/gen-openapi-routes.mjs --check
+      - name: Typed API client matches the router
+        run: |
+          node tools/gen-contract-client.mjs --check
+          npx tsc -p packages/contracts/tsconfig.json --noEmit
+      - name: Migration safety lint
+        run: node tools/migration-lint.mjs
       - name: Migrate
         run: cd apps/api && go run ./cmd/migrate
       - name: Launch audit (writes tools/launchaudit.log and ledger)
@@ -44,16 +81,30 @@ jobs:
           set -o pipefail
           mkdir -p artifacts
           cd apps/api && go run ./cmd/launchaudit 2>&1 | tee ../../artifacts/launchaudit.log
+      - name: End-to-end golden flow and tenant isolation (real Postgres)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          cd apps/api && go run ./cmd/flowtest-e2e 2>&1 | tee ../../artifacts/flowtest-e2e.log
       - name: Build web
         run: npm run build:web
       - name: Build agent service
         run: cd apps/agent && npm ci --no-audit --no-fund && npm run build
+      - name: Agent service typecheck
+        run: cd apps/agent && npx tsc -p tsconfig.json --noEmit
+      - name: Web typecheck
+        run: cd apps/web && npx tsc --noEmit
       - name: Agent service tests
         run: cd apps/agent && npm test
       - name: Screen check (every web route over HTTP)
         run: node tools/screen-check.mjs
       - name: Capability gate (fails if any capability has no passing test)
         run: node tools/capability-gate.mjs
+      - name: Capability audit (classify, score, gap register, dashboard, roadmap)
+        run: node tools/capability-audit.mjs
+      - name: Capability audit gate (fails if any capability has no state, toggle uncovered, pack without oracle, PROVEN without evidence)
+        run: node tools/capability-audit-gate.mjs
       - name: Test platform (all 8 steps)
         run: node tools/run-test-platform.mjs
       - name: Upload artifacts

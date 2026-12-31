@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1920,height=1080" />
+<title>Flow launch motion</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface-2: #f0f0ed;
+    --surface-3: #e8e8e3;
+    --line: #e3e3de;
+    --line-strong: #d4d4ce;
+    --text: #1a1d21;
+    --muted: #6b7280;
+    --faint: #9aa1ab;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #e8effe;
+    --good: #15803d;
+    --good-bg: #e6f4ea;
+    --warn: #b45309;
+    --bad: #b91c1c;
+    --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
+    --shadow-md: 0 4px 16px rgb(16 24 40 / 0.08);
+    --shadow-lg: 0 12px 32px rgb(16 24 40 / 0.14);
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --font: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Stage */
+  .stage { position: relative; width: 1920px; height: 1080px; }
+  .scene {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; transform: translateY(24px);
+    transition: opacity 420ms cubic-bezier(.2,.8,.2,1), transform 420ms cubic-bezier(.2,.8,.2,1);
+    pointer-events: none;
+  }
+  .scene.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+  /* Typography helpers */
+  .h1 { font-size: 84px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; text-align: center; }
+  .h2 { font-size: 56px; font-weight: 600; letter-spacing: -0.01em; text-align: center; }
+  .sub { font-size: 34px; color: var(--muted); text-align: center; margin-top: 18px; }
+  .caption { position: absolute; bottom: 96px; left: 0; right: 0; text-align: center; font-size: 30px; color: var(--muted); font-weight: 500; }
+  .mono { font-family: var(--mono); }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 40px 48px;
+    width: 920px;
+  }
+  .card-header { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 600; color: var(--muted); padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+  .card-header .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; font-size: 30px; }
+  .row .label { color: var(--text); font-weight: 500; }
+  .row .val { color: var(--muted); font-size: 26px; }
+  .row .val.accent { color: var(--accent); font-weight: 600; }
+  .pill { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 22px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; padding: 16px 36px; border-radius: var(--r-md); background: var(--accent); color: #fff; font-size: 26px; font-weight: 600; box-shadow: 0 8px 20px rgb(37 99 235 / 0.25); }
+  .rule-line { font-family: var(--mono); font-size: 30px; color: var(--text); padding: 10px 0; }
+  .rule-line.pass { color: var(--good); font-weight: 600; }
+
+  /* Floating tilt */
+  .float { animation: float 6s ease-in-out infinite; }
+  @keyframes float { 0%,100% { transform: translateY(0) rotateX(2deg) rotateY(-2deg); } 50% { transform: translateY(-10px) rotateX(-1deg) rotateY(2deg); } }
+
+  /* Typed prompt */
+  .prompt-box { width: 1100px; }
+  .prompt-line { font-family: var(--mono); font-size: 44px; color: var(--text); display: flex; align-items: center; gap: 12px; }
+  .prompt-line .gt { color: var(--accent); font-weight: 700; }
+  .cursor { display: inline-block; width: 3px; height: 46px; background: var(--accent); margin-left: 4px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .answer { font-family: var(--mono); font-size: 40px; color: var(--accent); margin-top: 36px; line-height: 1.4; min-height: 60px; }
+
+  /* Country packs grid */
+  .packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; width: 920px; }
+  .pack { background: var(--accent-soft); border-radius: var(--r-md); padding: 28px 20px; text-align: center; font-size: 34px; font-weight: 700; color: var(--accent); transform: scale(.9); opacity: 0; transition: transform 360ms cubic-bezier(.2,.8,.2,1), opacity 360ms; }
+  .scene.active .pack { transform: scale(1); opacity: 1; }
+  .scene.active .pack:nth-child(1){ transition-delay: 60ms; }
+  .scene.active .pack:nth-child(2){ transition-delay: 120ms; }
+  .scene.active .pack:nth-child(3){ transition-delay: 180ms; }
+  .scene.active .pack:nth-child(4){ transition-delay: 240ms; }
+  .scene.active .pack:nth-child(5){ transition-delay: 300ms; }
+  .scene.active .pack:nth-child(6){ transition-delay: 360ms; }
+
+  /* Audit rows */
+  .audit-row { font-family: var(--mono); font-size: 24px; color: var(--text); padding: 12px 0; border-bottom: 1px solid var(--line); }
+
+  /* Dark scene */
+  .dark { background: #17191d; color: #e6e8ec; }
+  .dark .h1 { color: #e6e8ec; }
+  .dark .sub { color: #9aa1ab; }
+
+  /* Crowded menu */
+  .menu-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 12px; width: 1720px; opacity: .55; }
+  .menu-item { height: 64px; background: #262a31; border-radius: 6px; border: 1px solid #343842; }
+  .menu-item .bar { height: 6px; background: #4b5060; border-radius: 3px; margin: 16px 12px 8px; width: 60%; }
+  .menu-item .bar2 { height: 6px; background: #3f4452; border-radius: 3px; margin: 0 12px; width: 40%; }
+
+  /* End card logo */
+  .logo { font-size: 160px; font-weight: 800; letter-spacing: -0.04em; color: var(--text); }
+  .tagline { font-size: 40px; color: var(--muted); margin-top: 16px; }
+
+  /* Chat bubble */
+  .bubble { background: var(--accent-soft); border-radius: 14px; padding: 22px 28px; font-size: 30px; color: var(--text); max-width: 760px; align-self: flex-start; }
+  .steps { display: flex; flex-direction: column; gap: 16px; }
+  .step { font-size: 30px; color: var(--text); display: flex; align-items: center; gap: 12px; }
+  .step .num { color: var(--accent); font-weight: 700; font-family: var(--mono); }
+
+  /* entrance for scene children */
+  .scene .card, .scene .bubble, .scene .steps { opacity: 0; transform: translateY(16px) scale(.98); transition: opacity 420ms cubic-bezier(.2,.8,.2,1) 120ms, transform 420ms cubic-bezier(.2,.8,.2,1) 120ms; }
+  .scene.active .card, .scene.active .bubble, .scene.active .steps { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* subtle page vignette */
+  .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.04) 100%); }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- 1 problem -->
+  <div class="scene" id="s1">
+    <div class="menu-grid" id="menuGrid"></div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+      <div class="h1">Your ERP has 400 menus.</div>
+      <div class="sub">Your people spend the week inside them.</div>
+    </div>
+    <div class="caption">ERPs were built to store work, not do it.</div>
+  </div>
+
+  <!-- 2 hook -->
+  <div class="scene" id="s2">
+    <div class="prompt-box float">
+      <div class="prompt-line"><span class="gt">&gt;</span> <span id="promptText"></span><span class="cursor" id="promptCursor"></span></div>
+      <div class="answer" id="answerText"></div>
+    </div>
+    <div class="caption">The agent answers from the real ledger.</div>
+  </div>
+
+  <!-- 3 title -->
+  <div class="scene" id="s3">
+    <div class="logo">Flow</div>
+    <div class="h2" style="color:var(--muted);margin-top:8px;">The agentic ERP.</div>
+    <div class="tagline">Work done by agents. Approved by people.</div>
+  </div>
+
+  <!-- 4 inbox bill -->
+  <div class="scene" id="s4">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Waiting inbox</div>
+      <div class="row"><span class="label">Bill | Meridian Print</span><span class="pill">waiting</span></div>
+      <div class="row"><span class="label">INV-2041</span><span class="val accent">$4,830.00</span></div>
+      <div class="row"><span class="label">Due</span><span class="val">28 Dec</span></div>
+      <div class="row"><span class="label">Vendor</span><span class="val">Meridian Print Co.</span></div>
+    </div>
+    <div class="caption">The work comes to you.</div>
+  </div>
+
+  <!-- 5 inbox payroll -->
+  <div class="scene" id="s5">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Waiting inbox</div>
+      <div class="row"><span class="label">Payroll | December</span><span class="pill">draft ready</span></div>
+      <div class="row"><span class="label">People</span><span class="val accent">18</span></div>
+      <div class="row"><span class="label">Flags</span><span class="val">2</span></div>
+      <div class="row"><span class="label">Pack</span><span class="val">Kenya 2026</span></div>
+    </div>
+    <div class="caption">Nothing waits in a menu.</div>
+  </div>
+
+  <!-- 6 agent chat -->
+  <div class="scene" id="s6">
+    <div class="card float" style="width:760px;">
+      <div class="card-header"><span class="dot"></span>Flow / Agent</div>
+      <div class="bubble">Prepare December payroll. Check for anything odd.</div>
+    </div>
+    <div class="caption">Ask in plain words.</div>
+  </div>
+
+  <!-- 7 agent reply -->
+  <div class="scene" id="s7">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Agent</div>
+      <div class="steps">
+        <div class="step"><span class="num">1.</span> Read people (18)</div>
+        <div class="step"><span class="num">2.</span> Applied Kenya 2026 pack</div>
+        <div class="step"><span class="num">3.</span> Two flags found</div>
+        <div class="step"><span class="num">4.</span> Draft pay run PR-2026-12</div>
+      </div>
+    </div>
+    <div class="caption">Flow reads the record.</div>
+  </div>
+
+  <!-- 8 review -->
+  <div class="scene" id="s8">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Review pay run</div>
+      <div class="row"><span class="label">Draft pay run</span><span class="val">18 people</span></div>
+      <div class="row"><span class="label">Gross</span><span class="val accent">$86,420.00</span></div>
+      <div style="margin-top:24px;"><span class="btn">Review pay run</span></div>
+    </div>
+    <div class="caption">You make the call.</div>
+  </div>
+
+  <!-- 9 approve -->
+  <div class="scene" id="s9">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Posted</div>
+      <div style="text-align:center;padding:24px 0;">
+        <div style="font-size:64px;font-weight:700;color:var(--good);">Approved. Posted.</div>
+        <div style="font-size:30px;color:var(--muted);margin-top:12px;">Audit row written.</div>
+      </div>
+    </div>
+    <div class="caption">One click. One record.</div>
+  </div>
+
+  <!-- 10 rule -->
+  <div class="scene" id="s10">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Rule</div>
+      <div class="rule-line mono">Overtime after 9 pm on weekdays.</div>
+      <div class="rule-line mono">1.5 x base rate.</div>
+      <div class="rule-line pass mono">Tested: PASS</div>
+    </div>
+    <div class="caption">Rules are data.</div>
+  </div>
+
+  <!-- 11 packs -->
+  <div class="scene" id="s11">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Country packs</div>
+      <div class="packs">
+        <div class="pack">US</div>
+        <div class="pack">UK</div>
+        <div class="pack">Gambia</div>
+        <div class="pack">Kenya</div>
+        <div class="pack">Nigeria</div>
+        <div class="pack">Tanzania</div>
+      </div>
+    </div>
+    <div class="caption">Any country. Any organization.</div>
+  </div>
+
+  <!-- 12 guardrail dark -->
+  <div class="scene dark" id="s12">
+    <div class="h1">The agent cannot approve,<br/>post, or pay money.</div>
+    <div class="sub" style="margin-top:32px;">Autonomy with a brake.</div>
+    <div class="caption" style="color:#6b7280;">Enforced in the service layer.</div>
+  </div>
+
+  <!-- 13 audit -->
+  <div class="scene" id="s13">
+    <div class="card float">
+      <div class="card-header"><span class="dot"></span>Flow / Audit trail</div>
+      <div class="audit-row">actor: human | action: approve | time: 09:14</div>
+      <div class="audit-row">before: draft pay run | after: posted</div>
+      <div class="audit-row">actor: agent | action: draft | time: 09:12</div>
+      <div class="audit-row">before: none | after: draft created</div>
+    </div>
+    <div class="caption">Everything on the record.</div>
+  </div>
+
+  <!-- 14 CTA -->
+  <div class="scene" id="s14">
+    <div class="h1">Start free.</div>
+    <div class="sub">No card needed.</div>
+    <div style="margin-top:40px;font-size:30px;color:var(--accent);font-weight:600;">flow.example.com</div>
+  </div>
+
+  <!-- 15 end -->
+  <div class="scene" id="s15">
+    <div class="logo">Flow</div>
+    <div class="tagline">Work done by agents. Approved by people.</div>
+    <div style="margin-top:32px;font-size:30px;color:var(--accent);font-weight:600;">flow.example.com</div>
+  </div>
+
+</div>
+<div class="vignette"></div>
+
+<script>
+  // Build crowded menu
+  const grid = document.getElementById('menuGrid');
+  for (let i = 0; i < 96; i++) {
+    const it = document.createElement('div');
+    it.className = 'menu-item';
+    it.innerHTML = '<div class="bar"></div><div class="bar2"></div>';
+    grid.appendChild(it);
+  }
+
+  const scenes = [
+    { id: 's1', dur: 4000 },
+    { id: 's2', dur: 5000 },
+    { id: 's3', dur: 2000 },
+    { id: 's4', dur: 4000 },
+    { id: 's5', dur: 4000 },
+    { id: 's6', dur: 4000 },
+    { id: 's7', dur: 4000 },
+    { id: 's8', dur: 4000 },
+    { id: 's9', dur: 4000 },
+    { id: 's10', dur: 4000 },
+    { id: 's11', dur: 4000 },
+    { id: 's12', dur: 4000 },
+    { id: 's13', dur: 4000 },
+    { id: 's14', dur: 4000 },
+    { id: 's15', dur: 5000 },
+  ];
+
+  function showScene(idx) {
+    scenes.forEach((s, i) => {
+      const el = document.getElementById(s.id);
+      if (i === idx) el.classList.add('active'); else el.classList.remove('active');
+    });
+  }
+
+  // Typing effect for hook
+  function typeText(el, text, speed, cb) {
+    el.textContent = '';
+    let i = 0;
+    const iv = setInterval(() => {
+      el.textContent += text.charAt(i);
+      i++;
+      if (i >= text.length) { clearInterval(iv); if (cb) cb(); }
+    }, speed);
+    return iv;
+  }
+
+  let started = false;
+  window.play = function () {
+    if (started) return;
+    started = true;
+    let idx = 0;
+    showScene(0);
+    // schedule
+    function advance() {
+      if (idx === 1) {
+        // type prompt then answer
+        const p = document.getElementById('promptText');
+        const a = document.getElementById('answerText');
+        const cursor = document.getElementById('promptCursor');
+        typeText(p, 'Why did payroll cost rise this month?', 45, () => {
+          // hide cursor after typing
+          setTimeout(() => { cursor.style.display = 'none'; }, 200);
+          setTimeout(() => {
+            typeText(a, 'December run: 18 people. Two new hires. One overtime line above range. Pay run PR-2026-12.', 30);
+          }, 300);
+        });
+      }
+      const dur = scenes[idx].dur;
+      setTimeout(() => {
+        idx++;
+        if (idx < scenes.length) { showScene(idx); advance(); }
+      }, dur);
+    }
+    advance();
+  };
+
+  // Auto-start after load (fallback). CDP will call play() anyway.
+  window.addEventListener('load', () => { setTimeout(() => { if (!started) window.play(); }, 300); });
+</script>
+</body>
+</html>

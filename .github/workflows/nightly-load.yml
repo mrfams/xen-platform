@@ -1,0 +1,89 @@
+name: Nightly load test
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: API base URL (defaults to STAGING_BASE_URL secret)
+        required: false
+      vus:
+        description: Virtual users
+        required: false
+        default: "20"
+      duration:
+        description: Test duration (k6 format, e.g. 2m)
+        required: false
+        default: "2m"
+
+permissions:
+  contents: read
+
+jobs:
+  k6-load:
+    name: k6 baseline against staging
+    runs-on: ubuntu-latest
+    environment: staging
+    # Runs when staging load testing is switched on for the repository.
+    if: ${{ vars.LOAD_TEST_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check staging target
+        id: target
+        env:
+          INPUT_URL: ${{ inputs.base_url }}
+          SECRET_URL: ${{ secrets.STAGING_BASE_URL }}
+        run: |
+          url="${INPUT_URL:-$SECRET_URL}"
+          if [ -z "$url" ]; then
+            echo "No staging URL configured; skipping load test."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: grafana/setup-k6-action@v1
+        if: steps.target.outputs.ready == 'true'
+
+      - name: Run k6 baseline
+        if: steps.target.outputs.ready == 'true'
+        env:
+          BASE_URL: ${{ steps.target.outputs.url }}
+          VUS: ${{ inputs.vus || '20' }}
+          DURATION: ${{ inputs.duration || '2m' }}
+        run: |
+          k6 run \
+            --summary-export k6-summary.json \
+            --out json=k6-results.json \
+            -e BASE_URL="$BASE_URL" \
+            -e VUS="$VUS" \
+            -e DURATION="$DURATION" \
+            tests/load/k6/api.js | tee k6-output.txt
+
+      - name: Write summary
+        if: always() && steps.target.outputs.ready == 'true'
+        run: |
+          {
+            echo "### Nightly k6 load test"
+            echo ""
+            echo "Target: \`${{ steps.target.outputs.url }}\`"
+            echo "VUs: ${{ inputs.vus || '20' }}, duration: ${{ inputs.duration || '2m' }}"
+            echo ""
+            echo '```'
+            tail -n 40 k6-output.txt 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload k6 results
+        if: always() && steps.target.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-nightly-${{ github.run_id }}
+          path: |
+            k6-summary.json
+            k6-results.json
+            k6-output.txt
+          retention-days: 14

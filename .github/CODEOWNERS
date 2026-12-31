@@ -1,0 +1,16 @@
+# Default owners for every pull request.
+* @flow-cto
+
+# Security and identity code needs the CTO.
+/apps/api/internal/app/ @flow-cto
+/apps/api/internal/oidc/ @flow-cto
+/apps/api/internal/auth/ @flow-cto
+/apps/api/internal/httpapi/ @flow-cto
+/apps/api/cmd/api/ @flow-cto
+/apps/api/internal/db/ @flow-cto
+
+# Infrastructure, CI, and compliance.
+/infra/ @flow-cto
+/.github/ @flow-cto
+/docs/compliance/ @flow-cto
+/docs/engineering/SECRETS.md @flow-cto

@@ -1,0 +1,5 @@
+file '../voiceover/vo1.mp3'
+file '../voiceover/vo2.mp3'
+file '../voiceover/silence1.mp3'
+file '../voiceover/vo3.mp3'
+file '../voiceover/silence2.mp3'
