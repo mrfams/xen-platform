@@ -211,6 +211,19 @@ in `docs/engineering/MOBILE-PARITY.md` is complete.
 - Firebase project + `google-services.json` values for push.
 - GitHub repo settings: branch protection, required checks, secrets, variables.
 
+## Mobile parity progress (updated)
+
+Status as of latest commit. Screens built and wired:
+
+- M4: settings (API keys, connectors), onboarding checklist, documents.
+- M5: employees (list/search/filter/create/detail/end-employment/pay-terms/tax-profile/status), departments/teams/locations, team leave, timesheets, documents, onboarding.
+- M6: pay runs (list/calculate/approve/post), expenses (list/approve/pay), timesheets (approve/reject).
+- M7: invoices (list/filter/create/record payment/void/hold/release/write-off), bills (list/filter/create/approve/post/hold/release), journals (list/post/reverse), reports (trial balance/P&L/balance sheet/aging), VAT returns (list/file), month close/periods, bank accounts, unmatched lines, aging.
+- M8: settings (API keys, connectors).
+- Cross-cutting: More hub scaffold (not wired).
+
+Still open: hiring, growth, records claims, employee edit, invoice/bill detail/send, receivables/statements, P&L/BS/CF detail, journals detail, chat upgrades, agents page, push deep links, restore page, step-up MFA, caching, WorkManager, accessibility, tests, docs parity table.
+
 ## Order of work
 
 1. Phase 0 decisions (now).
