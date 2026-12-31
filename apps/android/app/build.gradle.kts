@@ -9,8 +9,8 @@ plugins {
 
 // Set by CI from the GitHub repository variables FLOW_API_URL and
 // FLOW_AGENT_URL, or locally with -Pflow.apiBaseUrl=... / -Pflow.agentBaseUrl=...
-val apiBaseUrl = (project.findProperty("flow.apiBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://api.flow.example"
-val agentBaseUrl = (project.findProperty("flow.agentBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://agent.flow.example"
+val apiBaseUrl = (project.findProperty("flow.apiBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-api.vercel.app"
+val agentBaseUrl = (project.findProperty("flow.agentBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-agent.vercel.app"
 
 android {
     namespace = "com.flow.mobile"
@@ -20,8 +20,8 @@ android {
         applicationId = "com.flow.mobile"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.1.1"
 
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "AGENT_BASE_URL", "\"${agentBaseUrl.replace("\"", "")}\"")

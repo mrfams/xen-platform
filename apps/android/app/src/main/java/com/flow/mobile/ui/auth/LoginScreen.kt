@@ -335,7 +335,7 @@ fun LoginScreen(app: AppContainer, onCreateAccount: () -> Unit = {}) {
                         value = serverUrl,
                         onValueChange = { serverUrl = it },
                         label = "Server URL",
-                        placeholder = "https://flow.example.com",
+                        placeholder = "https://xen-flow-api.vercel.app",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
                 }

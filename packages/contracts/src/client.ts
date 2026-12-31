@@ -51,7 +51,7 @@ export class FlowClient {
   private extraHeaders: Record<string, string>;
 
   constructor(options: FlowClientOptions = {}) {
-    this.baseUrl = (options.baseUrl ?? "https://api.flow.example").replace(/\/+$/, "");
+    this.baseUrl = (options.baseUrl ?? "https://xen-flow-api.vercel.app").replace(/\/+$/, "");
     this.apiKey = options.apiKey;
     this.accessToken = options.accessToken;
     this.fetchImpl = options.fetch ?? fetch;
