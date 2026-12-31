@@ -83,6 +83,7 @@ fun MainShell(
     onOpenDocuments: () -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenAging: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -214,6 +215,7 @@ fun MainShell(
                 onOpenDocuments = onOpenDocuments,
                 onOpenOnboarding = onOpenOnboarding,
                 onOpenSettings = onOpenSettings,
+                onOpenAging = onOpenAging,
                 onOpenOrganization = onOpenOrganization,
                 onOpenNewOrg = onOpenNewOrg,
             )

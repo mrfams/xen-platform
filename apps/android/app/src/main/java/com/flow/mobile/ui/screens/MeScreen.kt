@@ -99,6 +99,7 @@ fun MeScreen(
     onOpenDocuments: () -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenAging: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -259,6 +260,8 @@ fun MeScreen(
                     MenuRow("Onboarding", "Checklist and steps") { onOpenOnboarding() }
                     DividerLine()
                     MenuRow("Settings", "API keys and connectors") { onOpenSettings() }
+                    DividerLine()
+                    MenuRow("Aging", "Receivables and payables") { onOpenAging() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

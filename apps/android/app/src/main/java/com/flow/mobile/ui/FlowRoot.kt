@@ -44,6 +44,7 @@ import com.flow.mobile.ui.screens.UnmatchedLinesScreen
 import com.flow.mobile.ui.screens.DocumentsScreen
 import com.flow.mobile.ui.screens.OnboardingScreen
 import com.flow.mobile.ui.screens.SettingsScreen
+import com.flow.mobile.ui.screens.AgingScreen
 import com.flow.mobile.ui.screens.TaxProfileScreen
 import com.flow.mobile.ui.screens.JournalsScreen
 import com.flow.mobile.ui.screens.ReportsScreen
@@ -129,6 +130,7 @@ private fun SignedInNav(app: AppContainer) {
                 onOpenDocuments = { nav.navigate("documents") },
                 onOpenOnboarding = { nav.navigate("onboarding") },
                 onOpenSettings = { nav.navigate("settings") },
+                onOpenAging = { nav.navigate("aging") },
                 onOpenOrganization = { nav.navigate("organization") },
                 onOpenNewOrg = { nav.navigate("new-org") },
             )
@@ -227,6 +229,9 @@ private fun SignedInNav(app: AppContainer) {
         }
         composable("settings") {
             SettingsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("aging") {
+            AgingScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("organization") {
             OrganizationScreen(
