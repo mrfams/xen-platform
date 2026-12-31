@@ -94,6 +94,7 @@ fun MeScreen(
     onOpenTimesheets: () -> Unit = {},
     onOpenVat: () -> Unit = {},
     onOpenPeriods: () -> Unit = {},
+    onOpenBankAccounts: () -> Unit = {},
     onOpenOrganization: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
@@ -244,6 +245,8 @@ fun MeScreen(
                     MenuRow("VAT returns", "Draft and file") { onOpenVat() }
                     DividerLine()
                     MenuRow("Month close", "Periods and lock") { onOpenPeriods() }
+                    DividerLine()
+                    MenuRow("Bank accounts", "Cash and bank") { onOpenBankAccounts() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

@@ -37,6 +37,7 @@ import com.flow.mobile.ui.screens.LeaveTeamScreen
 import com.flow.mobile.ui.screens.TimesheetsScreen
 import com.flow.mobile.ui.screens.VatScreen
 import com.flow.mobile.ui.screens.PeriodsScreen
+import com.flow.mobile.ui.screens.BankAccountsScreen
 import com.flow.mobile.ui.screens.TaxProfileScreen
 import com.flow.mobile.ui.screens.JournalsScreen
 import com.flow.mobile.ui.screens.ReportsScreen
@@ -117,6 +118,7 @@ private fun SignedInNav(app: AppContainer) {
                 onOpenTimesheets = { nav.navigate("timesheets") },
                 onOpenVat = { nav.navigate("vat") },
                 onOpenPeriods = { nav.navigate("periods") },
+                onOpenBankAccounts = { nav.navigate("bankaccounts") },
                 onOpenOrganization = { nav.navigate("organization") },
                 onOpenNewOrg = { nav.navigate("new-org") },
             )
@@ -194,6 +196,9 @@ private fun SignedInNav(app: AppContainer) {
         }
         composable("periods") {
             PeriodsScreen(app = app, onBack = { nav.popBackStack() })
+        }
+        composable("bankaccounts") {
+            BankAccountsScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("organization") {
             OrganizationScreen(

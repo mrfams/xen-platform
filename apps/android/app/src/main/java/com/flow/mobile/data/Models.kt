@@ -269,6 +269,17 @@ data class Period(
 )
 
 @Serializable
+data class BankAccount(
+    val id: String = "",
+    val code: String = "",
+    val name: String = "",
+    val entity_code: String = "",
+    val currency: String = "",
+    val account_code: String = "",
+    val opening_cents: Long = 0,
+)
+
+@Serializable
 data class Expense(
     val id: String = "",
     val number: String = "",

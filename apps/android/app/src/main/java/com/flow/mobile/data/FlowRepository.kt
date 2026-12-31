@@ -545,6 +545,10 @@ class FlowRepository(
     suspend fun periodChecklist(id: String, lock: Boolean = false, force: Boolean = false): String =
         try { api.post("/v1/periods/${enc(id)}/checklist", buildJsonObject { put("lock", lock); put("force", force) }.toString()) } catch (_: Exception) { "" }
 
+    // ---------- bank accounts ----------
+    suspend fun bankAccounts(): List<BankAccount> =
+        try { json.decodeFromString(ListSerializer(BankAccount.serializer()), api.request("GET", "/v1/bank-accounts")) } catch (_: Exception) { emptyList() }
+
     // ---------- organizations, members, invitations ----------
 
     suspend fun organization(): OrgView = api.get("/v1/organization", OrgView.serializer())
