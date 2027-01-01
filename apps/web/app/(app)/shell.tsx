@@ -127,6 +127,12 @@ const EXTRA_DESTS: Dest[] = [
     blurb: "Review cycles, goals, salary bands, and raises",
   },
   {
+    href: "/learning",
+    label: "Learning & skills",
+    icon: <IconSpark />,
+    blurb: "Courses, enrolments, required training, and skills",
+  },
+  {
     href: "/agents",
     label: "Agent jobs",
     icon: <IconBot />,
