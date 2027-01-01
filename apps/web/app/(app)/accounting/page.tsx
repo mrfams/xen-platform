@@ -22,6 +22,7 @@ type TabId =
   | "purchaseOrders"
   | "inventory"
   | "recurringInvoices"
+  | "dunning"
   | "assets"
   | "loans"
   | "expenses"
@@ -38,6 +39,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "purchaseOrders", label: "Purchase orders" },
   { id: "inventory", label: "Inventory" },
   { id: "recurringInvoices", label: "Recurring invoices" },
+  { id: "dunning", label: "Dunning levels" },
   { id: "assets", label: "Fixed assets" },
   { id: "loans", label: "Intercompany loans" },
   { id: "expenses", label: "Expenses" },
@@ -90,6 +92,15 @@ const EXTRA_TABS: Partial<Record<TabId, ExtraTab>> = {
       { label: "Next date", key: "next_date" },
       { label: "Last run", key: "last_run_date" },
       { label: "Active", key: "active" },
+    ],
+  },
+  dunning: {
+    load: () => api.dunningLevels(),
+    cols: [
+      { label: "Code", key: "code" },
+      { label: "Level", key: "level" },
+      { label: "Min days overdue", key: "min_days_overdue" },
+      { label: "Message", key: "message" },
     ],
   },
   assets: {
@@ -510,6 +521,7 @@ export default function AccountingPage() {
     purchaseOrders: tab === "purchaseOrders" ? shownExtra.length : 0,
     inventory: tab === "inventory" ? shownExtra.length : 0,
     recurringInvoices: tab === "recurringInvoices" ? shownExtra.length : 0,
+    dunning: tab === "dunning" ? shownExtra.length : 0,
     assets: tab === "assets" ? shownExtra.length : 0,
     loans: tab === "loans" ? shownExtra.length : 0,
     expenses: tab === "expenses" ? shownExtra.length : 0,
@@ -613,6 +625,44 @@ export default function AccountingPage() {
             {showCreate ? "Close" : createLabel}
           </button>
         ) : null}
+        {tab === "recurringInvoices" && (
+          <button
+            type="button"
+            className="primary btn-sm"
+            onClick={async () => {
+              setError("");
+              setMsg("");
+              try {
+                await api.runDueRecurringInvoices();
+                setMsg("Due recurring invoices processed.");
+                await load();
+              } catch (e: any) {
+                setError(userActionFor(e));
+              }
+            }}
+          >
+            Run due
+          </button>
+        )}
+        {tab === "dunning" && (
+          <button
+            type="button"
+            className="primary btn-sm"
+            onClick={async () => {
+              setError("");
+              setMsg("");
+              try {
+                const today = new Date().toISOString().slice(0, 10);
+                const r = await api.runDunning(today, true);
+                setMsg(`Dunning dry run: ${r.queued} queued, ${r.skipped} skipped.`);
+              } catch (e: any) {
+                setError(userActionFor(e));
+              }
+            }}
+          >
+            Run dunning (dry)
+          </button>
+        )}
         <button
           type="button"
           className="ghost btn-sm"
