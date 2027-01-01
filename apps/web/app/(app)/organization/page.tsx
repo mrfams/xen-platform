@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, userActionFor, type Org } from "../../../lib/api";
 import { askConfirm } from "../../../lib/dialog";
 import { IconPlus, IconTrash } from "../../../lib/icons";
+import { MoneyInput } from "../../../components/MoneyInput";
+import { currencyMinorUnits, minorToNumber } from "../../../lib/money";
 import { countryLabel, currencyLabel, useReference } from "../../../lib/reference";
 
 const ORG_TYPES = [
@@ -83,6 +85,8 @@ export default function OrganizationPage() {
     entities: [],
   });
   const [entities, setEntities] = useState<any[]>([]);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [positions, setPositions] = useState<any[]>([]);
 
   // Structure add forms
   const [teamForm, setTeamForm] = useState({ name: "", code: "", description: "" });
@@ -96,6 +100,20 @@ export default function OrganizationPage() {
   const [deptForm, setDeptForm] = useState({ name: "", code: "" });
   const [ccForm, setCcForm] = useState({ code: "", name: "" });
   const [projForm, setProjForm] = useState({ code: "", name: "" });
+  const [planForm, setPlanForm] = useState({
+    department_id: "",
+    entity_id: "",
+    period_month: "",
+    planned: "",
+    planned_cost_cents: 0,
+  });
+  const [posForm, setPosForm] = useState({
+    code: "",
+    title: "",
+    department_id: "",
+    entity_id: "",
+    capacity: "1",
+  });
   const [addOpen, setAddOpen] = useState("");
 
   // Entity form
@@ -115,9 +133,11 @@ export default function OrganizationPage() {
           ? org.custom_fields.map((f) => ({ label: f.label ?? "", value: f.value ?? "" }))
           : [],
       );
-      const [st, ents] = await Promise.all([
+      const [st, ents, hc, posList] = await Promise.all([
         api.orgStructure().catch(() => null),
         api.entities().catch(() => [] as any[]),
+        api.headcount().catch(() => [] as any[]),
+        api.positions().catch(() => [] as any[]),
       ]);
       if (st)
         setStructure({
@@ -130,6 +150,8 @@ export default function OrganizationPage() {
           ...st,
         });
       setEntities(Array.isArray(ents) ? ents : []);
+      setPlans(Array.isArray(hc) ? hc : []);
+      setPositions(Array.isArray(posList) ? posList : []);
     } catch (e: any) {
       setError(userActionFor(e));
     } finally {
@@ -145,9 +167,11 @@ export default function OrganizationPage() {
   const set = <K extends keyof typeof form>(k: K, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   async function reloadStructure() {
-    const [st, ents] = await Promise.all([
+    const [st, ents, hc, posList] = await Promise.all([
       api.orgStructure().catch(() => null),
       api.entities().catch(() => [] as any[]),
+      api.headcount().catch(() => [] as any[]),
+      api.positions().catch(() => [] as any[]),
     ]);
     if (st)
       setStructure({
@@ -160,6 +184,8 @@ export default function OrganizationPage() {
         ...st,
       });
     setEntities(Array.isArray(ents) ? ents : []);
+    setPlans(Array.isArray(hc) ? hc : []);
+    setPositions(Array.isArray(posList) ? posList : []);
   }
 
   async function saveProfile(e: React.FormEvent) {
@@ -309,6 +335,72 @@ export default function OrganizationPage() {
       setBusy("");
     }
   }
+  async function addPosition(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    const capacity = Number(posForm.capacity);
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      setError("Capacity must be a whole number of one or more.");
+      return;
+    }
+    setBusy("pos");
+    try {
+      await api.createPosition({
+        code: posForm.code.trim().toUpperCase(),
+        title: posForm.title.trim(),
+        department_id: posForm.department_id || undefined,
+        entity_id: posForm.entity_id || undefined,
+        capacity,
+      });
+      setPosForm({ code: "", title: "", department_id: "", entity_id: "", capacity: "1" });
+      setAddOpen("");
+      await reloadStructure();
+      setMsg("Position added.");
+    } catch (err: any) {
+      setError(userActionFor(err));
+    } finally {
+      setBusy("");
+    }
+  }
+  async function addHeadcountPlan(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    const planned = Number(planForm.planned);
+    if (!planForm.period_month) {
+      setError("Choose the month for this headcount plan.");
+      return;
+    }
+    if (!Number.isInteger(planned) || planned < 0) {
+      setError("Planned headcount must be a whole number of zero or more.");
+      return;
+    }
+    setBusy("plan");
+    try {
+      await api.createHeadcountPlan({
+        department_id: planForm.department_id || undefined,
+        entity_id: planForm.entity_id || undefined,
+        period_month: planForm.period_month,
+        planned,
+        planned_cost_cents: planForm.planned_cost_cents,
+      });
+      setPlanForm({
+        department_id: "",
+        entity_id: "",
+        period_month: "",
+        planned: "",
+        planned_cost_cents: 0,
+      });
+      setAddOpen("");
+      await reloadStructure();
+      setMsg("Headcount plan saved.");
+    } catch (err: any) {
+      setError(userActionFor(err));
+    } finally {
+      setBusy("");
+    }
+  }
   async function removeTeam(id: string, name: string) {
     const ok = await askConfirm({
       title: "Delete this team?",
@@ -416,6 +508,7 @@ export default function OrganizationPage() {
   const tabs = [
     { id: "profile", label: "Profile" },
     { id: "structure", label: "Structure" },
+    { id: "headcount", label: "Headcount plans" },
     { id: "entities", label: "Legal entities" },
   ];
 
@@ -1005,6 +1098,129 @@ export default function OrganizationPage() {
           <section className="acc-card">
             <div className="acc-card-head">
               <div>
+                <h2>Positions</h2>
+                <p>
+                  Named slots with a capacity. A vacant slot holds no pay until a person fills it.
+                </p>
+              </div>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="ghost btn-sm"
+                  onClick={() => setAddOpen(addOpen === "pos" ? "" : "pos")}
+                >
+                  <IconPlus width={14} height={14} /> Add position
+                </button>
+              )}
+            </div>
+            {addOpen === "pos" && canEdit && (
+              <form className="org-miniform" onSubmit={addPosition}>
+                <div className="form-grid-2">
+                  <div>
+                    <label htmlFor="pos-code">Code</label>
+                    <input
+                      id="pos-code"
+                      value={posForm.code}
+                      onChange={(e) =>
+                        setPosForm({ ...posForm, code: e.target.value.toUpperCase() })
+                      }
+                      placeholder="POS-ACC"
+                      required
+                      maxLength={24}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pos-title">Title</label>
+                    <input
+                      id="pos-title"
+                      value={posForm.title}
+                      onChange={(e) => setPosForm({ ...posForm, title: e.target.value })}
+                      placeholder="Accountant"
+                      required
+                      maxLength={120}
+                    />
+                  </div>
+                </div>
+                <div className="form-grid-2">
+                  <div>
+                    <label htmlFor="pos-dept">Department</label>
+                    <select
+                      id="pos-dept"
+                      value={posForm.department_id}
+                      onChange={(e) => setPosForm({ ...posForm, department_id: e.target.value })}
+                    >
+                      <option value="">No department</option>
+                      {(structure.departments ?? []).map((d: any) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="pos-entity">Legal entity</label>
+                    <select
+                      id="pos-entity"
+                      value={posForm.entity_id}
+                      onChange={(e) => setPosForm({ ...posForm, entity_id: e.target.value })}
+                    >
+                      <option value="">All legal entities</option>
+                      {entities.map((en: any) => (
+                        <option key={en.id} value={en.id}>
+                          {en.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="pos-capacity">Capacity (people)</label>
+                  <input
+                    id="pos-capacity"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={posForm.capacity}
+                    onChange={(e) => setPosForm({ ...posForm, capacity: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <button type="submit" className="primary btn-sm" disabled={busy !== ""}>
+                    {busy === "pos" ? "Adding…" : "Add position"}
+                  </button>
+                  <button type="button" className="ghost btn-sm" onClick={() => setAddOpen("")}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            <ul className="org-list">
+              {positions.length === 0 && <li className="acc-empty">No positions yet.</li>}
+              {positions.map((p: any) => (
+                <li key={p.id}>
+                  <span>
+                    <b>{p.title}</b>
+                    <em>{p.code}</em>
+                    {p.department_id ? (
+                      <em>
+                        {(structure.departments ?? []).find((d: any) => d.id === p.department_id)
+                          ?.name ?? ""}
+                      </em>
+                    ) : null}
+                  </span>
+                  <span className="muted">
+                    {p.filled ? "Filled" : "Vacant"} · capacity {p.capacity ?? 1}
+                    {p.active === false ? " · Inactive" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="acc-card">
+            <div className="acc-card-head">
+              <div>
                 <h2>Cost centres</h2>
                 <p>Codes that collect cost in the ledger.</p>
               </div>
@@ -1140,6 +1356,129 @@ export default function OrganizationPage() {
             </ul>
           </section>
         </div>
+      )}
+
+      {tab === "headcount" && (
+        <section className="acc-card">
+          <div className="acc-card-head">
+            <div>
+              <h2>Headcount plans</h2>
+              <p>
+                Planned people and planned cost per department and month. The plan is saved per
+                month and shows in reports beside the actual headcount.
+              </p>
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                className="primary btn-sm"
+                onClick={() => setAddOpen(addOpen === "plan" ? "" : "plan")}
+              >
+                <IconPlus width={14} height={14} /> Add plan
+              </button>
+            )}
+          </div>
+          {addOpen === "plan" && canEdit && (
+            <form className="org-miniform" onSubmit={addHeadcountPlan}>
+              <div className="form-grid-2">
+                <div>
+                  <label htmlFor="plan-month">Month</label>
+                  <input
+                    id="plan-month"
+                    type="month"
+                    value={planForm.period_month}
+                    onChange={(e) => setPlanForm({ ...planForm, period_month: e.target.value })}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="plan-planned">Planned headcount</label>
+                  <input
+                    id="plan-planned"
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={planForm.planned}
+                    onChange={(e) => setPlanForm({ ...planForm, planned: e.target.value })}
+                    placeholder="3"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-grid-2">
+                <div>
+                  <label htmlFor="plan-dept">Department</label>
+                  <select
+                    id="plan-dept"
+                    value={planForm.department_id}
+                    onChange={(e) => setPlanForm({ ...planForm, department_id: e.target.value })}
+                  >
+                    <option value="">All departments</option>
+                    {(structure.departments ?? []).map((d: any) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="plan-entity">Legal entity</label>
+                  <select
+                    id="plan-entity"
+                    value={planForm.entity_id}
+                    onChange={(e) => setPlanForm({ ...planForm, entity_id: e.target.value })}
+                  >
+                    <option value="">All legal entities</option>
+                    {entities.map((en: any) => (
+                      <option key={en.id} value={en.id}>
+                        {en.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label htmlFor="plan-cost">
+                  Planned cost ({form.currency || "company currency"})
+                </label>
+                <MoneyInput
+                  id="plan-cost"
+                  value={planForm.planned_cost_cents}
+                  currency={form.currency}
+                  onChange={(minor) => setPlanForm({ ...planForm, planned_cost_cents: minor })}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button type="submit" className="primary btn-sm" disabled={busy !== ""}>
+                  {busy === "plan" ? "Saving…" : "Save plan"}
+                </button>
+                <button type="button" className="ghost btn-sm" onClick={() => setAddOpen("")}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+          <ul className="org-list">
+            {plans.length === 0 && <li className="acc-empty">No headcount plans yet.</li>}
+            {plans.map((p: any) => (
+              <li key={p.id}>
+                <span>
+                  <b>{p.period_month}</b>
+                  <em>{p.department || "All departments"}</em>
+                  <em>{p.entity || "All legal entities"}</em>
+                </span>
+                <span className="muted">
+                  Planned {p.planned} · Cost{" "}
+                  {minorToNumber(Number(p.planned_cost_cents ?? 0), form.currency).toFixed(
+                    currencyMinorUnits(form.currency),
+                  )}{" "}
+                  {form.currency}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {tab === "entities" && (

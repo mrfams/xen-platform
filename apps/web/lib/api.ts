@@ -672,6 +672,14 @@ export const api = {
     request<any>("/v1/cost-centers", { method: "POST", body: JSON.stringify(b) }),
   createProject: (b: { code: string; name: string }) =>
     request<any>("/v1/projects", { method: "POST", body: JSON.stringify(b) }),
+  positions: () => request<any[]>("/v1/positions"),
+  createPosition: (b: {
+    code: string;
+    title: string;
+    department_id?: string;
+    entity_id?: string;
+    capacity?: number;
+  }) => request<any>("/v1/positions", { method: "POST", body: JSON.stringify(b) }),
   updateEntity: (id: string, b: unknown) =>
     request<any>(`/v1/entities/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -1067,6 +1075,15 @@ export const api = {
   installPackByKey: (key: string) =>
     request(`/v1/packs/install`, { method: "POST", body: JSON.stringify({ key }) }),
   entities: () => request<any[]>("/v1/entities"),
+  headcount: (periodMonth = "") =>
+    request<any[]>(`/v1/headcount-plans${periodMonth ? `?period_month=${periodMonth}` : ""}`),
+  createHeadcountPlan: (b: {
+    department_id?: string;
+    entity_id?: string;
+    period_month: string;
+    planned: number;
+    planned_cost_cents: number;
+  }) => request("/v1/headcount-plans", { method: "POST", body: JSON.stringify(b) }),
   payGroups: () => request<any[]>("/v1/pay-groups"),
   team: (from = "", to = "") =>
     request<any[]>(`/v1/me/team${from || to ? `?from=${from}&to=${to}` : ""}`),
@@ -1188,8 +1205,6 @@ export const hrApi = {
     const s = q.toString();
     return request<any[]>(`/v1/workflows${s ? `?${s}` : ""}`);
   },
-  headcount: (periodMonth = "") =>
-    request<any[]>(`/v1/headcount-plans${periodMonth ? `?period_month=${periodMonth}` : ""}`),
   assignments: (employeeId = "") =>
     request<any[]>(`/v1/org/assignments${employeeId ? `?employee_id=${employeeId}` : ""}`),
   permits: (employeeId = "") =>
