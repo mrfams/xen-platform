@@ -3450,6 +3450,22 @@ func (s *Server) acct(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("GET /v1/invoices/{id}", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.GetInvoice(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/payments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListPayments(r.Context(), r.URL.Query().Get("kind"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("GET /v1/bills", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Acct.ListBills(r.Context(), r.URL.Query().Get("status"))
 		if err != nil {

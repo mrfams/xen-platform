@@ -737,7 +737,16 @@ export const api = {
     request(`/v1/pay-runs/${id}/approve`, { method: "POST", body: "{}" }),
   postPayRun: (id: string) => request(`/v1/pay-runs/${id}/post`, { method: "POST", body: "{}" }),
   accounts: () => request<any[]>("/v1/accounts"),
+  createAccount: (b: unknown) =>
+    request("/v1/accounts", { method: "POST", body: JSON.stringify(b) }),
   journals: () => request<any[]>("/v1/journals"),
+  reverseJournal: (id: string) =>
+    request<{ reversal_id: string }>(`/v1/journals/${id}/reverse`, {
+      method: "POST",
+      body: "{}",
+    }),
+  payments: (kind = "") =>
+    request<any[]>(`/v1/payments${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`),
   createJournal: (b: unknown) =>
     request("/v1/journals", { method: "POST", body: JSON.stringify(b) }),
   trialBalance: (asOf?: string) =>
@@ -754,6 +763,7 @@ export const api = {
   createInvoice: (b: unknown) =>
     request("/v1/invoices", { method: "POST", body: JSON.stringify(b) }),
   invoices: (status = "") => request<any[]>(`/v1/invoices${status ? `?status=${status}` : ""}`),
+  invoice: (id: string) => request<any>(`/v1/invoices/${encodeURIComponent(id)}`),
   voidInvoice: (id: string) => request(`/v1/invoices/${id}/void`, { method: "POST", body: "{}" }),
   holds: () => request<any[]>("/v1/holds"),
   vatFilings: () => request<VatFiling[]>("/v1/vat-filings"),

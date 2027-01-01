@@ -1,97 +1,11 @@
 # Roadmap (generated from gap register)
 
-Generated: 2027-01-01T17:42:26.427Z
+Generated: 2027-01-01T18:54:41.978Z
 
-Gaps: 1038 (blocker 103, major 124, minor 811).
+Gaps: 1038 (blocker 17, major 137, minor 884).
 
-## BLOCKER (103)
+## BLOCKER (17)
 
-- [ ] FLOW_MFA_REQUIRED_FOR_PRIVILEGED — config — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] SENTRY_RELEASE — config — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] gm_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] ke_housing_levy_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] ke_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] ng_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] uk_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] us_federal_tax_nonresident — pack_line — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] DELETE /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] DELETE /scim/v2/Users/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] DELETE /v1/agents/recurring-jobs/{id} — route — owner: agent — target: v1 (launch blocker) — effort: S
-- [ ] DELETE /v1/me/device-tokens/{token} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /scim/v2/ResourceTypes — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/agents/recurring-jobs — route — owner: agent — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/agents/today — route — owner: agent — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/auth/saml/metadata — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/billing — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/close/checklist — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/exports/party-statement.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/exports/trial-balance-monthly.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/exports/vat-filing.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/fiscal-calendars — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/fiscal-calendars/{id}/periods — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/holds — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/notifications — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/organizations/{id}/purge — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/parties/{id}/statement — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/payment-runs/{id}/file.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/payroll/final-settlement — route — owner: payroll — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/reference — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/reports/balance-sheet-prior-year — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/reports/pl-prior-year — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/vat-filings — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] GET /v1/worker-types — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] PATCH /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] PATCH /v1/agents/recurring-jobs/{id} — route — owner: agent — target: v1 (launch blocker) — effort: S
-- [ ] PATCH /v1/fiscal-calendars/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/agents/recurring-jobs — route — owner: agent — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/agents/recurring-jobs/{id}/run — route — owner: agent — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/auth/password — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/auth/verify-email — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/bills/{id}/hold — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/bills/{id}/release — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/connectors/{kind}/sync — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/connectors/slack/test — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/dunning/run — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/invoices/{id}/hold — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/invoices/{id}/release — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/invoices/{id}/write-off — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/me/device-tokens — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/me/device-tokens/test — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/notifications/{id}/read — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/notifications/read-all — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/organizations/{id}/purge — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/organizations/{id}/purge/{req}/approve — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/organizations/{id}/restore — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/packs/{key}/versions/{version}/approve — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/packs/install — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/packs/upload — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/payroll/arrears — route — owner: payroll — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/payroll/arrears/preview — route — owner: payroll — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/payroll/final-settlement/preview — route — owner: payroll — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/periods/{id}/reopen — route — owner: accounting — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/rules/{id}/deactivate — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/scim/tokens/{id}/revoke — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/vat-filings — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/vat-filings/{id}/file — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/webhooks/deliveries/{id}/replay — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] POST /v1/worker-types — route — owner: hr — target: v1 (launch blocker) — effort: S
-- [ ] PUT /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] PUT /scim/v2/Users/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] PUT /v1/connectors/{kind} — route — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /careers — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /components — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /developers — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /growth — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /hiring — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /receivables — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /rules — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /settings/import — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /settings/sso — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /statements — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /subprocessors — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /vat — screen — owner: platform — target: v1 (launch blocker) — effort: S
-- [ ] /verify-email — screen — owner: platform — target: v1 (launch blocker) — effort: S
 - [ ] agent_recurring_jobs — table — owner: agent — target: v1 (launch blocker) — effort: M
 - [ ] agent_usage — table — owner: agent — target: v1 (launch blocker) — effort: M
 - [ ] app_feature_flags — table — owner: platform — target: v1 (launch blocker) — effort: M
@@ -110,8 +24,14 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] vat_filings — table — owner: platform — target: v1 (launch blocker) — effort: M
 - [ ] worker_types — table — owner: platform — target: v1 (launch blocker) — effort: M
 
-## MAJOR (124)
+## MAJOR (137)
 
+- [ ] gm_paye_nonresident — pack_line — owner: platform — target: v1 — effort: S
+- [ ] ke_housing_levy_nonresident — pack_line — owner: platform — target: v1 — effort: S
+- [ ] ke_paye_nonresident — pack_line — owner: platform — target: v1 — effort: S
+- [ ] ng_paye_nonresident — pack_line — owner: platform — target: v1 — effort: S
+- [ ] uk_paye_nonresident — pack_line — owner: platform — target: v1 — effort: S
+- [ ] us_federal_tax_nonresident — pack_line — owner: accounting — target: v1 — effort: S
 - [ ] GET /v1/accounts — route — owner: accounting — target: v1 — effort: S
 - [ ] GET /v1/bank-accounts — route — owner: accounting — target: v1 — effort: S
 - [ ] GET /v1/employee-loans — route — owner: hr — target: v1 — effort: S
@@ -154,6 +74,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/payroll/filing-calendar — route — owner: payroll — target: v1 — effort: S
 - [ ] GET /v1/payroll/filing-prep — route — owner: payroll — target: v1 — effort: S
 - [ ] GET /v1/payroll/filing-status — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/final-settlement — route — owner: payroll — target: v1 — effort: S
 - [ ] GET /v1/payroll/inputs — route — owner: payroll — target: v1 — effort: S
 - [ ] GET /v1/payroll/leave-types — route — owner: payroll — target: v1 — effort: S
 - [ ] GET /v1/payroll/obligations — route — owner: payroll — target: v1 — effort: S
@@ -191,7 +112,10 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/employees/terms — route — owner: hr — target: v1 — effort: S
 - [ ] POST /v1/invoices — route — owner: accounting — target: v1 — effort: S
 - [ ] POST /v1/invoices/{id}/e-invoice — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/invoices/{id}/hold — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/invoices/{id}/release — route — owner: accounting — target: v1 — effort: S
 - [ ] POST /v1/invoices/{id}/void — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/invoices/{id}/write-off — route — owner: accounting — target: v1 — effort: S
 - [ ] POST /v1/invoices/send-with-limit — route — owner: accounting — target: v1 — effort: S
 - [ ] POST /v1/journals — route — owner: accounting — target: v1 — effort: S
 - [ ] POST /v1/journals/{id}/reverse — route — owner: accounting — target: v1 — effort: S
@@ -215,6 +139,8 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/pay-runs/{id}/post — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/pay-runs/{id}/void — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/approval-limits — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/arrears — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/arrears/preview — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/attributes — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/calendars — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/compensation/structures — route — owner: payroll — target: v1 — effort: S
@@ -223,6 +149,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/payroll/employments — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/filing-prep — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/filing-prep/{id}/submit-local — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/final-settlement/preview — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/inputs — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/inputs/{id}/approve — route — owner: payroll — target: v1 — effort: S
 - [ ] POST /v1/payroll/leave-types — route — owner: payroll — target: v1 — effort: S
@@ -237,20 +164,26 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/tax-codes — route — owner: accounting — target: v1 — effort: S
 - [ ] POST /v1/tax/compute — route — owner: accounting — target: v1 — effort: S
 
-## MINOR (811)
+## MINOR (884)
 
 - [ ] CORS_ALLOWED_ORIGINS — config — owner: platform — target: v1.1 — effort: S
 - [ ] FLOW_INTERNAL_SECRET — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_MFA_REQUIRED_FOR_PRIVILEGED — config — owner: platform — target: v1.1 — effort: S
 - [ ] FLOW_OIDC_CLIENT_ID — config — owner: platform — target: v1.1 — effort: S
 - [ ] FLOW_OIDC_CLIENT_SECRET — config — owner: platform — target: v1.1 — effort: S
 - [ ] FLOW_OIDC_ISSUER — config — owner: platform — target: v1.1 — effort: S
 - [ ] FLOW_OIDC_REDIRECT_URL — config — owner: platform — target: v1.1 — effort: S
 - [ ] FLOW_WEBHOOK_ALLOW_PRIVATE — config — owner: platform — target: v1.1 — effort: S
 - [ ] SENTRY_DSN — config — owner: platform — target: v1.1 — effort: S
+- [ ] SENTRY_RELEASE — config — owner: platform — target: v1.1 — effort: S
 - [ ] UPSTASH_REDIS_REST_TOKEN — config — owner: platform — target: v1.1 — effort: S
 - [ ] UPSTASH_REDIS_REST_URL — config — owner: platform — target: v1.1 — effort: S
+- [ ] DELETE /scim/v2/Groups/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] DELETE /scim/v2/Users/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] DELETE /v1/agents/recurring-jobs/{id} — route — owner: agent — target: v1.1 — effort: S
 - [ ] DELETE /v1/invitations/{id} — route — owner: hr — target: v1.1 — effort: S
 - [ ] DELETE /v1/locations/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] DELETE /v1/me/device-tokens/{token} — route — owner: platform — target: v1.1 — effort: S
 - [ ] DELETE /v1/members/{userID} — route — owner: hr — target: v1.1 — effort: S
 - [ ] DELETE /v1/org/roles/{key} — route — owner: hr — target: v1.1 — effort: S
 - [ ] DELETE /v1/teams/{id} — route — owner: hr — target: v1.1 — effort: S
@@ -258,6 +191,8 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] DELETE /v1/timesheet-lines/{id} — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /openapi.json — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /scim/v2/Groups — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /scim/v2/Groups/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /scim/v2/ResourceTypes — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /scim/v2/ServiceProviderConfig — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /scim/v2/Users — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /scim/v2/Users/{id} — route — owner: platform — target: v1.1 — effort: S
@@ -265,6 +200,8 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/agent/hr/headcount — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/agent/hr/pipeline — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/agent/hr/policies-due — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/agents/recurring-jobs — route — owner: agent — target: v1.1 — effort: S
+- [ ] GET /v1/agents/today — route — owner: agent — target: v1.1 — effort: S
 - [ ] GET /v1/api-keys — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/arrangements — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/assets/register — route — owner: accounting — target: v1.1 — effort: S
@@ -274,6 +211,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/auth/mfa/status — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/auth/oidc/callback — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/auth/oidc/login — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/saml/metadata — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/auth/sso/callback — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/auth/sso/resolve — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/auth/sso/start — route — owner: platform — target: v1.1 — effort: S
@@ -282,6 +220,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/bank-reconciliations/{id} — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/benefit-enrollments — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/benefit-plans — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/billing — route — owner: accounting — target: v1.1 — effort: S
 - [ ] GET /v1/bills — route — owner: accounting — target: v1.1 — effort: S
 - [ ] GET /v1/bills/{id} — route — owner: accounting — target: v1.1 — effort: S
 - [ ] GET /v1/bills/duplicates — route — owner: accounting — target: v1.1 — effort: S
@@ -294,6 +233,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/classifications — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/clock/punches — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/clock/punches-stamped — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/close/checklist — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/connectors — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/contract-types — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/contracts — route — owner: hr — target: v1.1 — effort: S
@@ -312,9 +252,14 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/entities — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/equity-events — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/expenses — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/exports/party-statement.csv — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/exports/trial-balance-monthly.csv — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/exports/trial-balance.csv — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/exports/vat-filing.csv — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/feature-flags — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/feature-flags/{key} — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/fiscal-calendars — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/fiscal-calendars/{id}/periods — route — owner: accounting — target: v1.1 — effort: S
 - [ ] GET /v1/fixed-assets — route — owner: accounting — target: v1.1 — effort: S
 - [ ] GET /v1/flex-balance — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/fx-rates/convert — route — owner: accounting — target: v1.1 — effort: S
@@ -323,6 +268,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/goals/full — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/headcount-plans — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/health — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/holds — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/holidays — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/holidays/entity — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/hr-case-access-log — route — owner: hr — target: v1.1 — effort: S
@@ -350,6 +296,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/members — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/meta/objects — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/module-permissions — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/notifications — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/offboarding — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/offboarding/{id} — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/offers — route — owner: hr — target: v1.1 — effort: S
@@ -365,15 +312,18 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/organization — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/organization/structure — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/organizations — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/organizations/{id}/purge — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/outbox/pending — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/ownership/transfers — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/parties — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/parties/{id}/statement — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/pay-adjustments — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/pay-components — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/pay-cycles — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/pay-cycles/preview — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/pay-groups — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/payment-runs — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/payment-runs/{id}/file.csv — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/payslips/{id} — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/pension-enrollments — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/pension-schemes — route — owner: platform — target: v1.1 — effort: S
@@ -395,10 +345,12 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/quotas — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/raise-proposals — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/recognitions — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/reference — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/reports/absence — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/aging — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/allowance-breakdown — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/reports/balance-sheet — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/balance-sheet-prior-year — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/bank-reconciliations — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/budget-vs-actual — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/reports/cash-flow — route — owner: platform — target: v1.1 — effort: S
@@ -415,6 +367,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/reports/overtime-cost — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/reports/pl — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/pl-by-dimension — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/pl-prior-year — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/salary-distribution — route — owner: payroll — target: v1.1 — effort: S
 - [ ] GET /v1/reports/trial-balance — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/reports/vat-return — route — owner: platform — target: v1.1 — effort: S
@@ -437,18 +390,25 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] GET /v1/time-rules — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/timesheets — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/timesheets/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/vat-filings — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/webhooks — route — owner: platform — target: v1.1 — effort: S
 - [ ] GET /v1/webhooks/deliveries — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/worker-types — route — owner: hr — target: v1.1 — effort: S
 - [ ] GET /v1/workflows — route — owner: hr — target: v1.1 — effort: S
+- [ ] PATCH /scim/v2/Groups/{id} — route — owner: platform — target: v1.1 — effort: S
 - [ ] PATCH /scim/v2/Users/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] PATCH /v1/agents/recurring-jobs/{id} — route — owner: agent — target: v1.1 — effort: S
 - [ ] PATCH /v1/departments/{id}/meta — route — owner: hr — target: v1.1 — effort: S
 - [ ] PATCH /v1/documents/{id}/esign — route — owner: platform — target: v1.1 — effort: S
 - [ ] PATCH /v1/entities/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] PATCH /v1/fiscal-calendars/{id} — route — owner: platform — target: v1.1 — effort: S
 - [ ] PATCH /v1/members/{userID} — route — owner: hr — target: v1.1 — effort: S
 - [ ] PATCH /v1/org/roles/{key} — route — owner: hr — target: v1.1 — effort: S
 - [ ] PATCH /v1/organization — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /scim/v2/Groups — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /scim/v2/Users — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/agents/recurring-jobs — route — owner: agent — target: v1.1 — effort: S
+- [ ] POST /v1/agents/recurring-jobs/{id}/run — route — owner: agent — target: v1.1 — effort: S
 - [ ] POST /v1/ap-policies — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/api-keys — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/api-keys/{id}/revoke — route — owner: platform — target: v1.1 — effort: S
@@ -465,6 +425,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/auth/mfa/enroll — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/auth/mfa/verify — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/auth/oidc — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/password — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/auth/refresh — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/auth/reset — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/auth/revoke-all — route — owner: platform — target: v1.1 — effort: S
@@ -472,6 +433,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/auth/sso/saml/acs — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/auth/switch-org — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/auth/verify — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/verify-email — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/bank-change-requests — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/bank-change-requests/{id}/decide — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/bank-import-rules — route — owner: platform — target: v1.1 — effort: S
@@ -485,7 +447,9 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/bills — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/bills/{id}/approve — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/bills/{id}/approve-policy — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/bills/{id}/hold — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/bills/{id}/post — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/bills/{id}/release — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/bills/capture — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/budgets — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/budgets/{id}/rolling-forecast — route — owner: accounting — target: v1.1 — effort: S
@@ -502,6 +466,8 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/classifications — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/clock/in — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/clock/out — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/connectors/{kind}/sync — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/connectors/slack/test — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/connectors/stripe/webhook/{tenant_id} — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/contact — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/contract-amendments/{id}/decide — route — owner: hr — target: v1.1 — effort: S
@@ -525,6 +491,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/doc-templates/{code}/render — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/documents/{id}/versions — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/dunning-levels — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/dunning/run — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/engagement-surveys — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/engagement-surveys/{id}/respond — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/entities — route — owner: platform — target: v1.1 — effort: S
@@ -576,11 +543,15 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/jobs — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/locations — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/mcp — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/me/device-tokens — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/me/device-tokens/test — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/me/time-entries — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/members/{userID}/restore — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/members/{userID}/suspend — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/meta/fields — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/module-permissions — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/notifications/{id}/read — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/notifications/read-all — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/oauth/token — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/offboarding — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/offboarding-tasks/{id}/done — route — owner: hr — target: v1.1 — effort: S
@@ -599,14 +570,20 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/org/assignments — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/org/roles — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/organizations — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/organizations/{id}/purge — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/organizations/{id}/purge/{req}/approve — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/organizations/{id}/restore — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/ownership/transfers — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/ownership/transfers/{id}/accept — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/ownership/transfers/{id}/cancel — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/packs/{key}/versions/{version}/approve — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/packs/gm/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/install — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/packs/ke/install — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/packs/ng/install — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/packs/tz/install — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/packs/uk/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/upload — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/packs/us/install — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/parties — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/pay-adjustments — route — owner: platform — target: v1.1 — effort: S
@@ -628,6 +605,7 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/periods — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/periods/{id}/checklist — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/periods/{id}/lock — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/periods/{id}/reopen — route — owner: accounting — target: v1.1 — effort: S
 - [ ] POST /v1/policies — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/policies/{id}/acknowledge — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/policies/{id}/versions — route — owner: hr — target: v1.1 — effort: S
@@ -645,10 +623,12 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/reports/consolidated-tb — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/rules — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/rules/{id}/approve — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/rules/{id}/deactivate — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/rules/test — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/salary-bands — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/saved-reports — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/scim/tokens — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/scim/tokens/{id}/revoke — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/shift-requests — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/shift-requests/{id}/decide — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/shift-rotations/publish — route — owner: platform — target: v1.1 — effort: S
@@ -672,20 +652,40 @@ Gaps: 1038 (blocker 103, major 124, minor 811).
 - [ ] POST /v1/timesheets/build — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/training/apply — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/training/enrol-required — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/vat-filings — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/vat-filings/{id}/file — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/webhooks — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/webhooks/{event}/test — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/webhooks/deliveries/{id}/replay — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/worker-types — route — owner: hr — target: v1.1 — effort: S
 - [ ] POST /v1/workflow-templates — route — owner: platform — target: v1.1 — effort: S
 - [ ] POST /v1/workflows/start — route — owner: platform — target: v1.1 — effort: S
+- [ ] PUT /scim/v2/Groups/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] PUT /scim/v2/Users/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] PUT /v1/connectors/{kind} — route — owner: platform — target: v1.1 — effort: S
 - [ ] PUT /v1/quotas — route — owner: platform — target: v1.1 — effort: S
 - [ ] PUT /v1/sso/config — route — owner: platform — target: v1.1 — effort: S
+- [ ] /careers — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /close — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /components — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /developers — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /growth — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /hiring — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /lifecycle — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /packs — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /payments — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /receivables — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /restore — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /rules — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /settings/import — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /settings/sso — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /settlement — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /statements — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /subprocessors — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /team — screen — owner: platform — target: v1.1 — effort: S
 - [ ] /trust — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /vat — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /verify-email — screen — owner: platform — target: v1.1 — effort: S
 - [ ] access_provisioning — table — owner: platform — target: v1.1 — effort: M
 - [ ] accounts — table — owner: accounting — target: v1.1 — effort: M
 - [ ] accrual_schedules — table — owner: platform — target: v1.1 — effort: M

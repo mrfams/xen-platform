@@ -127,6 +127,12 @@ const EXTRA_DESTS: Dest[] = [
     blurb: "Review cycles, goals, salary bands, and raises",
   },
   {
+    href: "/accounting",
+    label: "Accounting",
+    icon: <IconList />,
+    blurb: "Invoices, bills, journals, payments, and the chart of accounts",
+  },
+  {
     href: "/close",
     label: "Month-end close",
     icon: <IconCheck />,
