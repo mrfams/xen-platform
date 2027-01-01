@@ -121,6 +121,18 @@ const EXTRA_DESTS: Dest[] = [
     blurb: "Jobs, candidates, interviews, and offers",
   },
   {
+    href: "/cases",
+    label: "HR cases",
+    icon: <IconUsers />,
+    blurb: "Restricted cases, events, and access log",
+  },
+  {
+    href: "/policies",
+    label: "Policies",
+    icon: <IconList />,
+    blurb: "Policy versions and acknowledgement",
+  },
+  {
     href: "/growth",
     label: "Performance & pay",
     icon: <IconSpark />,
