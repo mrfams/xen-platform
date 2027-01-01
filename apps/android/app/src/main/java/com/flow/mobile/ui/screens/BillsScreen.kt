@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 
 private val billStatuses = listOf("" to "All", "draft" to "Draft", "approved" to "Approved", "posted" to "Posted", "paid" to "Paid")
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BillsScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}) {
     val repo = app.repository

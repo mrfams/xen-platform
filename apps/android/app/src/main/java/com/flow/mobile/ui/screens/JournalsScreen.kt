@@ -54,6 +54,7 @@ import com.flow.mobile.ui.PillTone
 import com.flow.mobile.ui.StatusPill
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
     val repo = app.repository
