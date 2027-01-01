@@ -65,7 +65,11 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
         router.push(localStorage.getItem("flow_open_chat") === "1" ? "/chat" : "/home");
       }
     } catch (err: any) {
-      setError(err?.status === 401 ? "Email or password is wrong. Try again." : userActionFor(err));
+      if (err?.status === 429) {
+        setError("Too many attempts. Please wait a moment and try again.");
+      } else {
+        setError(err?.status === 401 ? "Email or password is wrong. Try again." : userActionFor(err));
+      }
     } finally {
       setBusy(false);
     }

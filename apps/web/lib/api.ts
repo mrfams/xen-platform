@@ -1048,7 +1048,17 @@ export const api = {
   installKEPack: () => request("/v1/packs/ke/install", { method: "POST", body: "{}" }),
   installTZPack: () => request("/v1/packs/tz/install", { method: "POST", body: "{}" }),
   installNGPack: () => request("/v1/packs/ng/install", { method: "POST", body: "{}" }),
+  payComponents: (employeeId = "") =>
+    request<any[]>(`/v1/pay-components${employeeId ? `?employee_id=${encodeURIComponent(employeeId)}` : ""}`),
+  createPayComponent: (b: unknown) =>
+    request("/v1/pay-components", { method: "POST", body: JSON.stringify(b) }),
   approveRule: (id: string) => request(`/v1/rules/${id}/approve`, { method: "POST", body: "{}" }),
+  deactivateRule: (id: string) => request(`/v1/rules/${id}/deactivate`, { method: "POST", body: "{}" }),
+  uploadPack: (b: unknown) => request(`/v1/packs/upload`, { method: "POST", body: JSON.stringify(b) }),
+  approvePackVersion: (key: string, version: number) =>
+    request(`/v1/packs/${encodeURIComponent(key)}/versions/${version}/approve`, { method: "POST", body: "{}" }),
+  installPackByKey: (key: string) =>
+    request(`/v1/packs/install`, { method: "POST", body: JSON.stringify({ key }) }),
   entities: () => request<any[]>("/v1/entities"),
   payGroups: () => request<any[]>("/v1/pay-groups"),
   team: (from = "", to = "") =>

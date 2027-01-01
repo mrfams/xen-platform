@@ -89,8 +89,12 @@ type CreateEmployeeInput struct {
 	ProjectID      string         `json:"project_id"`
 	PositionID     string         `json:"position_id"`
 	ManagerID      string         `json:"manager_id"`
-	WorkerType     string         `json:"worker_type"`
-	DateOfBirth    string         `json:"date_of_birth,omitempty"`
+	WorkerType        string         `json:"worker_type"`
+	Nationality       string         `json:"nationality,omitempty"`
+	SecondNationality string         `json:"second_nationality,omitempty"`
+	WorkPermitRef     string         `json:"work_permit_ref,omitempty"`
+	WorkPermitExpiry  string         `json:"work_permit_expiry,omitempty"`
+	DateOfBirth       string         `json:"date_of_birth,omitempty"`
 	PayGroupID     string         `json:"pay_group_id,omitempty"`
 	Status         string         `json:"status"`
 	StartDate      string         `json:"start_date"` // YYYY-MM-DD
@@ -132,6 +136,11 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 			return EmployeeView{}, httpx.BadRequest("date_of_birth must be a valid date (YYYY-MM-DD)")
 		}
 	}
+	if in.WorkPermitExpiry != "" {
+		if _, err := time.Parse("2006-01-02", in.WorkPermitExpiry); err != nil {
+			return EmployeeView{}, httpx.BadRequest("work_permit_expiry must be a valid date (YYYY-MM-DD)")
+		}
+	}
 	if in.Status == "" {
 		in.Status = "active"
 	}
@@ -166,9 +175,9 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 		_ = tx.QueryRow(ctx, `select exists(select 1 from employees where tenant_id=$1 and ((lower(first_name)=lower($2) and lower(last_name)=lower($3) and ((nullif($4,'') is not null and date_of_birth=nullif($4,'')::date) or (nullif($6,'') is not null and coalesce(phone,'')=$6))) or (nullif($5,'') is not null and lower(coalesce(email,''))=lower($5))))`,
 			httpx.TenantID(ctx), in.FirstName, in.LastName, in.DateOfBirth, in.Email, in.Phone).Scan(&dup)
 		qerr := tx.QueryRow(ctx, `
-			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, cost_center_id, project_id, position_id, worker_type, date_of_birth, pay_group_id, location, possible_duplicate)
-			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12,nullif($13,'')::uuid,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid,$17,nullif($18,'')::date,nullif($19,'')::uuid,$20,$21)
-			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.WorkerType, in.DateOfBirth, in.PayGroupID, in.Location, dup).Scan(&out.ID)
+			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, cost_center_id, project_id, position_id, worker_type, date_of_birth, pay_group_id, location, possible_duplicate, nationality, second_nationality, work_permit_ref, work_permit_expiry)
+			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12,nullif($13,'')::uuid,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid,$17,nullif($18,'')::date,nullif($19,'')::uuid,$20,$21,nullif($22,''),nullif($23,''),nullif($24,''),nullif($25,'')::date)
+			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.WorkerType, in.DateOfBirth, in.PayGroupID, in.Location, dup, in.Nationality, in.SecondNationality, in.WorkPermitRef, in.WorkPermitExpiry).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
@@ -177,10 +186,25 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 		out.LegalEntityID, out.CostCenterID, out.ProjectID, out.PositionID = in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID
 		out.WorkerType, out.DateOfBirth, out.PayGroupID = in.WorkerType, in.DateOfBirth, in.PayGroupID
 		out.Location, out.PossibleDuplicate = in.Location, dup
+		out.Nationality, out.SecondNationality = in.Nationality, in.SecondNationality
+		out.WorkPermitRef, out.WorkPermitExpiry = in.WorkPermitRef, in.WorkPermitExpiry
 		out.Status, out.StartDate = in.Status, in.StartDate
 		out.CustomFields = in.CustomFields
 		if dup {
 			_, _ = tx.Exec(ctx, `insert into misclassification_warnings (tenant_id, employee_id, message) values ($1,$2,$3)`, httpx.TenantID(ctx), out.ID, "possible duplicate employee record")
+		}
+		if strings.TrimSpace(in.WorkPermitRef) != "" || strings.TrimSpace(in.WorkPermitExpiry) != "" {
+			status := "unknown"
+			if strings.TrimSpace(in.WorkPermitExpiry) != "" {
+				if in.WorkPermitExpiry < time.Now().UTC().Format("2006-01-02") {
+					status = "expired"
+				} else if in.WorkPermitExpiry <= time.Now().UTC().AddDate(0, 0, 30).Format("2006-01-02") {
+					status = "expiring"
+				} else {
+					status = "valid"
+				}
+			}
+			_, _ = tx.Exec(ctx, `insert into employee_permit_documents (tenant_id, employee_id, doc_type, doc_number, status, expires_on) values ($1,$2,'work_permit',$3,$4,nullif($5,'')::date) on conflict (tenant_id,employee_id,doc_type,doc_number) do update set status=excluded.status, expires_on=excluded.expires_on`, httpx.TenantID(ctx), out.ID, in.WorkPermitRef, status, in.WorkPermitExpiry)
 		}
 		if in.WorkerType == "volunteer" {
 			_, _ = tx.Exec(ctx, `insert into volunteers (tenant_id, employee_id, full_name, contact_email) values ($1,$2,$3,$4)`, httpx.TenantID(ctx), out.ID, in.FirstName+" "+in.LastName, in.Email)

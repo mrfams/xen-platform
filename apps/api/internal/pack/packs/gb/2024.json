@@ -6,7 +6,7 @@
   "currency": "GBP",
   "effective_from": "2024-04-06",
   "effective_to": null,
-  "source": "HMRC 2024/25. DRAFT: student loan repayments excluded (per-employee plan 1/2/4/postgrad thresholds; add as attribute-gated lines when attribute scheme is signed); apprenticeship levy 0.5% over \u00a33m pay bill excluded (company-level gate); SSP/SMP/SPP are employer-paid benefits, not deductions - accountant sign-off open",
+  "source": "HMRC 2024/25. DRAFT: student loan repayments excluded (per-employee plan 1/2/4/postgrad thresholds; add as attribute-gated lines when attribute scheme is signed); apprenticeship levy 0.5% over £3m pay bill excluded (company-level gate); SSP/SMP/SPP are employer-paid benefits, not deductions - accountant sign-off open | DRAFT: non-resident PAYE placeholder (20%). Accountant sign-off open.",
   "status": "draft",
   "tax_year_start": {
     "start_month": 4,
@@ -253,6 +253,28 @@
             "gross_cents": 500000
           },
           "expected": 58540
+        }
+      ]
+    },
+    {
+      "code": "uk_paye_nonresident",
+      "name": "Income Tax (PAYE, non-resident 20% of gross)",
+      "module": "income_tax",
+      "expression": "gross_cents*0.20",
+      "side": "worker",
+      "base": "taxable",
+      "order": 1,
+      "cumulative": true,
+      "account_code": "2100",
+      "tax_group": "nonresident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 1000000
+          },
+          "expected": 200000
         }
       ]
     }

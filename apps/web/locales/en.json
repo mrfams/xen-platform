@@ -1,0 +1,10 @@
+{
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "common.approve": "Approve",
+  "common.reject": "Reject",
+  "common.delete": "Delete",
+  "payroll.run": "Run payroll",
+  "payroll.approve": "Approve payroll",
+  "payslip.title": "Payslip"
+}

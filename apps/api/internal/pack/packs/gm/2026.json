@@ -6,7 +6,7 @@
   "currency": "GMD",
   "effective_from": "2026-01-01",
   "effective_to": null,
-  "source": "GRA/SSHFC 2026",
+  "source": "GRA/SSHFC 2026 | DRAFT: non-resident PAYE placeholder (15%). Accountant sign-off open.",
   "status": "published",
   "tax_year_start": {
     "start_month": 1,
@@ -237,6 +237,28 @@
             "gross_cents": 333333
           },
           "expected": 33333
+        }
+      ]
+    },
+    {
+      "code": "gm_paye_nonresident",
+      "name": "PAYE (non-resident 15% of gross)",
+      "module": "income_tax",
+      "expression": "gross_cents*0.15",
+      "side": "worker",
+      "base": "taxable",
+      "order": 1,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "nonresident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 2000000
+          },
+          "expected": 300000
         }
       ]
     }

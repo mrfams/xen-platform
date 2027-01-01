@@ -93,6 +93,11 @@ func PackChecksum(p PackJSON) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// EnsureCatalogVersion is the exported wrapper around ensureCatalogVersion.
+func EnsureCatalogVersionExport(ctx context.Context, tx pgx.Tx, p PackJSON) (PackVersionRef, error) {
+	return ensureCatalogVersion(ctx, tx, p)
+}
+
 // ensureCatalogVersion stores the pack in the platform catalog. When the data
 // is unchanged the current row is reused; when the data changed a new version
 // row is added and the old version stays for history.
@@ -468,6 +473,58 @@ func moduleOf(l PackLine) string {
 		return l.Module
 	}
 	return "income_tax"
+}
+
+// LoadCatalogPack reads the latest version of a pack from the platform
+// catalog. When requirePublished is true, only published/verified
+// versions are returned. The returned pack is validated.
+func LoadCatalogPack(ctx context.Context, tx pgx.Tx, key string, requirePublished bool) (PackJSON, PackVersionRef, error) {
+	q := `
+		select id::text, pack_key, version, status, checksum, data
+		from pack_versions where pack_key=$1`
+	if requirePublished {
+		q += ` and status in ('published','verified')`
+	}
+	q += ` order by version desc limit 1`
+	var ref PackVersionRef
+	var data []byte
+	err := tx.QueryRow(ctx, q, key).Scan(&ref.ID, &ref.Key, &ref.Version, &ref.Status, &ref.Checksum, &data)
+	if err != nil {
+		return PackJSON{}, PackVersionRef{}, fmt.Errorf("pack %s not found: %w", key, err)
+	}
+	var p PackJSON
+	if err := json.Unmarshal(data, &p); err != nil {
+		return PackJSON{}, PackVersionRef{}, fmt.Errorf("pack %s parse: %w", key, err)
+	}
+	if err := p.Validate(); err != nil {
+		return PackJSON{}, PackVersionRef{}, err
+	}
+	return p, ref, nil
+}
+
+// ApproveCatalogVersion promotes a catalog version to published. Only a
+// human may call this (the agent is blocked at the HTTP layer).
+func ApproveCatalogVersion(ctx context.Context, tx pgx.Tx, key string, version int) error {
+	tag, err := tx.Exec(ctx, `
+		update pack_versions set status='published', published_at=coalesce(published_at, now())
+		where pack_key=$1 and version=$2 and status in ('draft','verified')`, key, version)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("pack version %s@v%d not found or not approvable", key, version)
+	}
+	return nil
+}
+
+// InstallCatalogPack installs the latest published version of a pack for
+// a tenant, using the generic installer.
+func InstallCatalogPack(ctx context.Context, tx pgx.Tx, tenantID, key string) error {
+	p, _, err := LoadCatalogPack(ctx, tx, key, true)
+	if err != nil {
+		return err
+	}
+	return InstallPack(ctx, tx, tenantID, p)
 }
 
 // _ keeps money referenced for pack params in JSON currency conversion.

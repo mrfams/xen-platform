@@ -42,7 +42,8 @@ func monthlySalary(amount int64) CalcInput {
 // Gambia proof (locked live numbers): gross 500000 -> PAYE 17480, NPF 25000, employer total 75000 (worker NPF 25000 + employer NPF 50000, as the old engine counted), net 457520.
 func TestGMPackParity(t *testing.T) {
 	in := monthlySalary(500000)
-	in.Lines = linesOf(t, "gm/2026")
+	resLinesGM, _ := FilterLinesByGroup(linesOf(t, "gm/2026"), "resident")
+	in.Lines = resLinesGM
 	in.FedExpr = "x" // lines path; guard passes
 	l := mustLine(t, in)
 	if l.FederalCents != 17480 || l.FICACents != 25000 || l.EmployerCents != 75000 || l.NetCents != 457520 {
@@ -62,7 +63,8 @@ func TestGMPackParity(t *testing.T) {
 func TestUSPackParity(t *testing.T) {
 	in := monthlySalary(500000)
 	in.AmountCents = 6000000
-	in.Lines = linesOf(t, "us/2024")
+	resLinesUS, _ := FilterLinesByGroup(linesOf(t, "us/2024"), "resident")
+	in.Lines = resLinesUS
 	in.FedExpr = "x"
 	l := mustLine(t, in)
 	if l.FederalCents != 43467 || l.FICACents != 38250 || l.NetCents != 418283 {
@@ -76,7 +78,8 @@ func TestUKPackParity(t *testing.T) {
 	in := monthlySalary(300000)
 	in.AmountCents = 3600000
 	in.PeriodStart, in.PeriodEnd = "2024-04-06", "2024-05-05"
-	in.Lines = linesOf(t, "gb/2024")
+	resLinesUK, _ := FilterLinesByGroup(linesOf(t, "gb/2024"), "resident")
+	in.Lines = resLinesUK
 	in.FedExpr = "x"
 	in.CumFed, in.PeriodNo = true, 1
 	l := mustLine(t, in)
@@ -93,7 +96,8 @@ func TestKEPackParity(t *testing.T) {
 	in := monthlySalary(10000000)
 	in.AmountCents = 120000000 // 100,000 x 12 months, annual salary cents = 1,200,000 KES in cents
 	in.PeriodStart, in.PeriodEnd = "2026-02-01", "2026-02-28"
-	in.Lines = linesOf(t, "ke/2026")
+	resLinesKE, _ := FilterLinesByGroup(linesOf(t, "ke/2026"), "resident")
+	in.Lines = resLinesKE
 	in.FedExpr = "x"
 	l := mustLine(t, in)
 	if l.GrossCents != 10000000 {
@@ -192,7 +196,8 @@ func TestNGPackParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := monthlySalary(100000000)
-	in.Lines = linesOf(t, "ng/2026")
+	resLinesNG, _ := FilterLinesByGroup(linesOf(t, "ng/2026"), "resident")
+	in.Lines = resLinesNG
 	in.FedExpr = "x"
 	l := mustLine(t, in)
 	if l.GrossCents != 100000000 || l.FederalCents != 14810000 || l.StateCents != 2500000 || l.FICACents != 0 || l.EmployerCents != 11000000 || l.NetCents != 74690000 {

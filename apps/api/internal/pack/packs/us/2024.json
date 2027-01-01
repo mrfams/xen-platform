@@ -6,7 +6,7 @@
   "currency": "USD",
   "effective_from": "2024-01-01",
   "effective_to": null,
-  "source": "IRS 2024. DRAFT: state income tax line is zero (state rules vary; set per-state rules in Flex); SUTA excluded (state-specific wage bases 7,000-67,000 and rates; FUTA 0.6% on first $7,000 modelled) - accountant sign-off open",
+  "source": "IRS 2024. DRAFT: state income tax line is zero (state rules vary; set per-state rules in Flex); SUTA excluded (state-specific wage bases 7,000-67,000 and rates; FUTA 0.6% on first $7,000 modelled) - accountant sign-off open | DRAFT: non-resident federal line added as placeholder (30% FDAP-style). Accountant sign-off open.",
   "status": "draft",
   "tax_year_start": {
     "start_month": 1,
@@ -291,6 +291,28 @@
             "gross_cents": 1000000
           },
           "expected": 0
+        }
+      ]
+    },
+    {
+      "code": "us_federal_tax_nonresident",
+      "name": "Federal Income Tax (non-resident, 30% of gross)",
+      "module": "federal_income_tax",
+      "expression": "gross_cents*0.30",
+      "side": "worker",
+      "base": "taxable",
+      "order": 1,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "nonresident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 1000000
+          },
+          "expected": 300000
         }
       ]
     }

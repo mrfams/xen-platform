@@ -26,6 +26,10 @@ type TaxProfileView struct {
 	ExtraWithholdingCents int64  `json:"extra_withholding_cents"`
 	StateCode             string `json:"state_code"`
 	GuaranteedNetCents    int64  `json:"guaranteed_net_cents"`
+	TaxCode               string `json:"tax_code"`
+	StudentLoanPlan       string `json:"student_loan_plan"`
+	StudentLoanThresholdCents int64 `json:"student_loan_threshold_cents"`
+	TaxThresholdCents     int64  `json:"tax_threshold_cents"`
 }
 
 type TaxProfileInput struct {
@@ -38,6 +42,10 @@ type TaxProfileInput struct {
 	ExtraWithholdingCents int64  `json:"extra_withholding_cents"`
 	StateCode             string `json:"state_code"`
 	GuaranteedNetCents    int64  `json:"guaranteed_net_cents"`
+	TaxCode               string `json:"tax_code"`
+	StudentLoanPlan       string `json:"student_loan_plan"`
+	StudentLoanThresholdCents int64 `json:"student_loan_threshold_cents"`
+	TaxThresholdCents     int64  `json:"tax_threshold_cents"`
 }
 
 // GetTaxProfile returns the profile for one employee. No row = all false.
@@ -54,10 +62,12 @@ func (s *Service) GetTaxProfile(ctx context.Context, employeeID string) (TaxProf
 		}
 		err := tx.QueryRow(ctx, `
 			select fed_exempt, fica_exempt, state_exempt, futa_exempt,
-			       filing_status, allowances, extra_withholding_cents, state_code, guaranteed_net_cents
+			       filing_status, allowances, extra_withholding_cents, state_code, guaranteed_net_cents,
+			       coalesce(tax_code,''), coalesce(student_loan_plan,''), student_loan_threshold_cents, tax_threshold_cents
 			from employee_tax_profiles where tenant_id=$1 and employee_id=$2`,
 			httpx.TenantID(ctx), employeeID).Scan(&out.FedExempt, &out.FicaExempt, &out.StateExempt, &out.FutaExempt,
-			&out.FilingStatus, &out.Allowances, &out.ExtraWithholdingCents, &out.StateCode, &out.GuaranteedNetCents)
+			&out.FilingStatus, &out.Allowances, &out.ExtraWithholdingCents, &out.StateCode, &out.GuaranteedNetCents,
+			&out.TaxCode, &out.StudentLoanPlan, &out.StudentLoanThresholdCents, &out.TaxThresholdCents)
 		if err == pgx.ErrNoRows {
 			return nil
 		}
@@ -93,7 +103,11 @@ func (s *Service) SetTaxProfile(ctx context.Context, employeeID string, in TaxPr
 	out := TaxProfileView{EmployeeID: employeeID, FedExempt: in.FedExempt,
 		FicaExempt: in.FicaExempt, StateExempt: in.StateExempt, FutaExempt: in.FutaExempt,
 		FilingStatus: filing, Allowances: in.Allowances, ExtraWithholdingCents: in.ExtraWithholdingCents,
-		StateCode: stateCode, GuaranteedNetCents: in.GuaranteedNetCents}
+		StateCode: stateCode, GuaranteedNetCents: in.GuaranteedNetCents,
+		TaxCode: strings.ToUpper(strings.TrimSpace(in.TaxCode)),
+		StudentLoanPlan: strings.ToLower(strings.TrimSpace(in.StudentLoanPlan)),
+		StudentLoanThresholdCents: in.StudentLoanThresholdCents,
+		TaxThresholdCents: in.TaxThresholdCents}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists(select 1 from employees where id=$1 and tenant_id=$2)`,
@@ -105,16 +119,22 @@ func (s *Service) SetTaxProfile(ctx context.Context, employeeID string, in TaxPr
 		}
 		_, err := tx.Exec(ctx, `
 			insert into employee_tax_profiles (tenant_id, employee_id, fed_exempt, fica_exempt, state_exempt, futa_exempt,
-			                                   filing_status, allowances, extra_withholding_cents, state_code, guaranteed_net_cents)
-			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			                                   filing_status, allowances, extra_withholding_cents, state_code, guaranteed_net_cents,
+			                                   tax_code, student_loan_plan, student_loan_threshold_cents, tax_threshold_cents)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 			on conflict (tenant_id, employee_id) do update set
 			  fed_exempt=excluded.fed_exempt, fica_exempt=excluded.fica_exempt,
 			  state_exempt=excluded.state_exempt, futa_exempt=excluded.futa_exempt,
 			  filing_status=excluded.filing_status, allowances=excluded.allowances,
 			  extra_withholding_cents=excluded.extra_withholding_cents, state_code=excluded.state_code,
-			  guaranteed_net_cents=excluded.guaranteed_net_cents`,
+			  guaranteed_net_cents=excluded.guaranteed_net_cents,
+			  tax_code=excluded.tax_code, student_loan_plan=excluded.student_loan_plan,
+			  student_loan_threshold_cents=excluded.student_loan_threshold_cents,
+			  tax_threshold_cents=excluded.tax_threshold_cents`,
 			httpx.TenantID(ctx), employeeID, in.FedExempt, in.FicaExempt, in.StateExempt, in.FutaExempt,
-			filing, in.Allowances, in.ExtraWithholdingCents, stateCode, in.GuaranteedNetCents)
+			filing, in.Allowances, in.ExtraWithholdingCents, stateCode, in.GuaranteedNetCents,
+			strings.ToUpper(strings.TrimSpace(in.TaxCode)), strings.ToLower(strings.TrimSpace(in.StudentLoanPlan)),
+			in.StudentLoanThresholdCents, in.TaxThresholdCents)
 		if err != nil {
 			return err
 		}

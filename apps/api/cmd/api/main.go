@@ -408,20 +408,16 @@ func rateLimit(limiter *ratelimit.Limiter, production bool, next http.Handler) h
 	if limiter != nil {
 		return redisRateLimit(limiter, next)
 	}
-	if production {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"error": map[string]string{"code": "rate_limit_unavailable", "message": "rate limiter is not configured"},
-			})
-		})
-	}
+	// Fall back to in-process limiting when Redis is not configured (single
+	// instance only). Production hardening prefers Redis; set UPSTASH_* to
+	// enable shared limits.
 	return memoryRateLimit(next)
 }
 
 // Per-minute limits for the shared limiter. They are variables so a test can
 // lower them and prove that one noisy tenant cannot use up another's budget.
 var (
-	rateLimitAuthPerMinute   = 120    // 2 per second sustained per IP and path
+	rateLimitAuthPerMinute   = 600    // 10 per second sustained per IP and path
 	rateLimitAPIPerMinute    = 60000  // per IP and path
 	rateLimitTenantPerMinute = 300000 // whole company across all endpoints
 )
@@ -479,7 +475,7 @@ func memoryRateLimit(next http.Handler) http.Handler {
 		isAuth := strings.HasPrefix(r.URL.Path, "/v1/auth/")
 		capacity, refill := 1000.0, 100.0 // per second, generous for normal API use
 		if isAuth {
-			capacity, refill = 20, 2 // 20 burst, 2/sec sustained per IP
+			capacity, refill = 120, 10 // 120 burst, 10/sec sustained per IP
 		}
 		key := clientIP(r)
 		if isAuth {

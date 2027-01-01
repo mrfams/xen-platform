@@ -393,6 +393,79 @@ func (s *Server) app(mux *http.ServeMux) {
 		_ = s.Meta.EnsureCore(r.Context())
 		httpx.WriteJSON(w, 200, map[string]string{"status": "installed", "pack": "uk-2024"})
 	})
+	// Generic self-serve pack upload (draft version; tests first).
+	mux.HandleFunc("POST /v1/packs/upload", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var p pack.PackJSON
+		if err := httpx.DecodeJSON(r, &p); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := p.Validate(); err != nil {
+			httpx.WriteError(w, httpx.BadRequest(err.Error()))
+			return
+		}
+		if err := p.Test(); err != nil {
+			httpx.WriteError(w, httpx.Unprocessable(err.Error()))
+			return
+		}
+		p.Status = "draft"
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			_, err := pack.EnsureCatalogVersionExport(r.Context(), tx, p)
+			return err
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, map[string]any{"status": "draft", "pack": p.Key, "version": p.Key})
+	})
+	// Approve a catalog version (human only).
+	mux.HandleFunc("POST /v1/packs/{key}/versions/{version}/approve", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if httpx.ActorType(r.Context()) == "agent" {
+			httpx.WriteError(w, httpx.Forbidden("the agent cannot approve, post or pay money. A person must do it."))
+			return
+		}
+		v, _ := strconv.Atoi(r.PathValue("version"))
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			return pack.ApproveCatalogVersion(r.Context(), tx, r.PathValue("key"), v)
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "published"})
+	})
+	// Generic install from catalog (published only).
+	mux.HandleFunc("POST /v1/packs/install", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		var in struct {
+			Key string `json:"key"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		err := s.tenant(r.Context(), func(tx pgx.Tx) error {
+			return pack.InstallCatalogPack(r.Context(), tx, httpx.TenantID(r.Context()), in.Key)
+		})
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		_ = s.Meta.EnsureCore(r.Context())
+		httpx.WriteJSON(w, 200, map[string]string{"status": "installed", "pack": in.Key})
+	})
 }
 
 func (s *Server) hr(mux *http.ServeMux) {
@@ -4037,6 +4110,13 @@ func (s *Server) flex(mux *http.ServeMux) {
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "approved"})
+	})
+	mux.HandleFunc("POST /v1/rules/{id}/deactivate", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Rules.Deactivate(r.Context(), r.PathValue("id")); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "archived"})
 	})
 	mux.HandleFunc("GET /v1/capabilities", func(w http.ResponseWriter, r *http.Request) {
 		var out []map[string]any

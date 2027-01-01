@@ -66,6 +66,7 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -75,6 +76,7 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
         error = ""
         if (!email.contains("@")) { error = "Enter your work email."; return }
         if (password.length < 10) { error = "Use a password with at least 10 characters."; return }
+        if (password != confirmPassword) { error = "Passwords do not match."; return }
         focus.clearFocus()
         loading = true
         scope.launch {
@@ -201,6 +203,19 @@ fun SignupScreen(app: AppContainer, onBack: () -> Unit) {
                         )
                     }
                 },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(14.dp))
+            FlowTextField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it; error = "" },
+                label = "Confirm password",
+                placeholder = "Repeat your password",
+                enabled = !loading,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.fillMaxWidth(),
             )
 

@@ -6,102 +6,381 @@
   "currency": "NGN",
   "effective_from": "2026-01-01",
   "effective_to": null,
-  "source": "Nigeria Tax Act 2025 (from 1 Jan 2026); Pension Reform Act 2014; NHF Act; NSITF ECF. DRAFT: rent relief claim-based excluded; ITF 1% (25+ employees) gated by employee_count condition; pension on full gross modelled (law: basic+housing+transport) - accountant sign-off open",
+  "source": "Nigeria Tax Act 2025 (from 1 Jan 2026); Pension Reform Act 2014; NHF Act; NSITF ECF. DRAFT: rent relief claim-based excluded; ITF 1% (25+ employees) gated by employee_count condition; pension on full gross modelled (law: basic+housing+transport) - accountant sign-off open | DRAFT: non-resident PAYE placeholder (20%). Accountant sign-off open.",
   "status": "draft",
-  "tax_year_start": {"start_month": 1, "start_day": 1},
+  "tax_year_start": {
+    "start_month": 1,
+    "start_day": 1
+  },
   "accounts": [
-    {"code": "1010", "name": "Checking", "type": "asset", "normal": "debit"},
-    {"code": "1100", "name": "Accounts Receivable", "type": "asset", "normal": "debit"},
-    {"code": "2010", "name": "Accounts Payable", "type": "liability", "normal": "credit"},
-    {"code": "2100", "name": "Payroll Tax Payable", "type": "liability", "normal": "credit"},
-    {"code": "2110", "name": "Wages Payable", "type": "liability", "normal": "credit"},
-    {"code": "3010", "name": "Owner Capital", "type": "equity", "normal": "credit"},
-    {"code": "4010", "name": "Revenue", "type": "income", "normal": "credit"},
-    {"code": "5010", "name": "Wages Expense", "type": "expense", "normal": "debit"},
-    {"code": "5020", "name": "Payroll Tax Expense", "type": "expense", "normal": "debit"},
-    {"code": "5030", "name": "Office Expense", "type": "expense", "normal": "debit"},
-    {"code": "1510", "name": "Fixed Assets", "type": "asset", "normal": "debit"},
-    {"code": "1520", "name": "Accumulated Depreciation", "type": "asset", "normal": "credit"},
-    {"code": "2105", "name": "VAT Payable", "type": "liability", "normal": "credit"},
-    {"code": "4090", "name": "FX Gain", "type": "income", "normal": "credit"},
-    {"code": "5040", "name": "Depreciation Expense", "type": "expense", "normal": "debit"},
-    {"code": "5050", "name": "FX Loss", "type": "expense", "normal": "debit"}
+    {
+      "code": "1010",
+      "name": "Checking",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "1100",
+      "name": "Accounts Receivable",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "2010",
+      "name": "Accounts Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "2100",
+      "name": "Payroll Tax Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "2110",
+      "name": "Wages Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "3010",
+      "name": "Owner Capital",
+      "type": "equity",
+      "normal": "credit"
+    },
+    {
+      "code": "4010",
+      "name": "Revenue",
+      "type": "income",
+      "normal": "credit"
+    },
+    {
+      "code": "5010",
+      "name": "Wages Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5020",
+      "name": "Payroll Tax Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5030",
+      "name": "Office Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "1510",
+      "name": "Fixed Assets",
+      "type": "asset",
+      "normal": "debit"
+    },
+    {
+      "code": "1520",
+      "name": "Accumulated Depreciation",
+      "type": "asset",
+      "normal": "credit"
+    },
+    {
+      "code": "2105",
+      "name": "VAT Payable",
+      "type": "liability",
+      "normal": "credit"
+    },
+    {
+      "code": "4090",
+      "name": "FX Gain",
+      "type": "income",
+      "normal": "credit"
+    },
+    {
+      "code": "5040",
+      "name": "Depreciation Expense",
+      "type": "expense",
+      "normal": "debit"
+    },
+    {
+      "code": "5050",
+      "name": "FX Loss",
+      "type": "expense",
+      "normal": "debit"
+    }
   ],
   "pay_elements": [
-    {"code": "basic_pay", "name": "Basic Salary", "kind": "earning"},
-    {"code": "paye", "name": "PAYE", "kind": "deduction"},
-    {"code": "pension", "name": "Pension (employee 8%)", "kind": "deduction"},
-    {"code": "nhf", "name": "NHF (employee 2.5%)", "kind": "deduction"},
-    {"code": "pension_employer", "name": "Pension (employer 10%)", "kind": "employer_cost"},
-    {"code": "nsitf", "name": "NSITF ECF (employer 1%)", "kind": "employer_cost"},
-    {"code": "itf", "name": "ITF (employer, 25+ staff)", "kind": "employer_cost"}
+    {
+      "code": "basic_pay",
+      "name": "Basic Salary",
+      "kind": "earning"
+    },
+    {
+      "code": "paye",
+      "name": "PAYE",
+      "kind": "deduction"
+    },
+    {
+      "code": "pension",
+      "name": "Pension (employee 8%)",
+      "kind": "deduction"
+    },
+    {
+      "code": "nhf",
+      "name": "NHF (employee 2.5%)",
+      "kind": "deduction"
+    },
+    {
+      "code": "pension_employer",
+      "name": "Pension (employer 10%)",
+      "kind": "employer_cost"
+    },
+    {
+      "code": "nsitf",
+      "name": "NSITF ECF (employer 1%)",
+      "kind": "employer_cost"
+    },
+    {
+      "code": "itf",
+      "name": "ITF (employer, 25+ staff)",
+      "kind": "employer_cost"
+    }
   ],
   "lines": [
     {
-      "code": "ng_pension_employee", "name": "Pension (employee 8%)", "module": "pension",
+      "code": "ng_pension_employee",
+      "name": "Pension (employee 8%)",
+      "module": "pension",
       "expression": "gross_cents*0.08",
-      "side": "worker", "base": "gross", "order": 1, "cumulative": false, "before_tax": true,
-      "account_code": "2100", "tax_group": "resident", "slot": "fica", "exempt_flag": "fica_exempt",
+      "side": "worker",
+      "base": "gross",
+      "order": 1,
+      "cumulative": false,
+      "before_tax": true,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "fica",
+      "exempt_flag": "fica_exempt",
       "tests": [
-        {"input": {"gross_cents": 100000000}, "expected": 8000000},
-        {"input": {"gross_cents": 50000000}, "expected": 4000000}
+        {
+          "input": {
+            "gross_cents": 100000000
+          },
+          "expected": 8000000
+        },
+        {
+          "input": {
+            "gross_cents": 50000000
+          },
+          "expected": 4000000
+        }
       ]
     },
     {
-      "code": "ng_nhf", "name": "NHF (employee 2.5%)", "module": "nhf",
+      "code": "ng_nhf",
+      "name": "NHF (employee 2.5%)",
+      "module": "nhf",
       "expression": "gross_cents*0.025",
-      "side": "worker", "base": "gross", "order": 2, "cumulative": false, "before_tax": false,
-      "account_code": "2100", "tax_group": "resident", "slot": "state", "exempt_flag": "state_exempt",
+      "side": "worker",
+      "base": "gross",
+      "order": 2,
+      "cumulative": false,
+      "before_tax": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "state",
+      "exempt_flag": "state_exempt",
       "tests": [
-        {"input": {"gross_cents": 100000000}, "expected": 2500000},
-        {"input": {"gross_cents": 7000000}, "expected": 175000}
+        {
+          "input": {
+            "gross_cents": 100000000
+          },
+          "expected": 2500000
+        },
+        {
+          "input": {
+            "gross_cents": 7000000
+          },
+          "expected": 175000
+        }
       ]
     },
     {
-      "code": "ng_paye", "name": "PAYE", "module": "income_tax",
+      "code": "ng_paye",
+      "name": "PAYE",
+      "module": "income_tax",
       "expression": "max(min(annual_gross_cents,80000000)*0+max(min(annual_gross_cents,300000000)-80000000,0)*0.15+max(min(annual_gross_cents,1200000000)-300000000,0)*0.18+max(min(annual_gross_cents,2500000000)-1200000000,0)*0.21+max(min(annual_gross_cents,5000000000)-2500000000,0)*0.23+max(annual_gross_cents-5000000000,0)*0.25,0)/max(pay_periods,1)",
-      "side": "worker", "base": "taxable", "order": 3, "cumulative": false,
-      "account_code": "2100", "tax_group": "resident", "slot": "federal", "exempt_flag": "fed_exempt",
+      "side": "worker",
+      "base": "taxable",
+      "order": 3,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "resident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
       "tests": [
-        {"input": {"annual_gross_cents": 80000000, "pay_periods": 12}, "expected": 0},
-        {"input": {"annual_gross_cents": 300000000, "pay_periods": 12}, "expected": 2750000},
-        {"input": {"annual_gross_cents": 1200000000, "pay_periods": 12}, "expected": 16250000},
-        {"input": {"annual_gross_cents": 2500000000, "pay_periods": 12}, "expected": 39000000},
-        {"input": {"annual_gross_cents": 5000000000, "pay_periods": 12}, "expected": 86916667},
-        {"input": {"annual_gross_cents": 6000000000, "pay_periods": 12}, "expected": 107750000},
-        {"input": {"annual_gross_cents": 1104000000, "pay_periods": 12}, "expected": 14810000}
+        {
+          "input": {
+            "annual_gross_cents": 80000000,
+            "pay_periods": 12
+          },
+          "expected": 0
+        },
+        {
+          "input": {
+            "annual_gross_cents": 300000000,
+            "pay_periods": 12
+          },
+          "expected": 2750000
+        },
+        {
+          "input": {
+            "annual_gross_cents": 1200000000,
+            "pay_periods": 12
+          },
+          "expected": 16250000
+        },
+        {
+          "input": {
+            "annual_gross_cents": 2500000000,
+            "pay_periods": 12
+          },
+          "expected": 39000000
+        },
+        {
+          "input": {
+            "annual_gross_cents": 5000000000,
+            "pay_periods": 12
+          },
+          "expected": 86916667
+        },
+        {
+          "input": {
+            "annual_gross_cents": 6000000000,
+            "pay_periods": 12
+          },
+          "expected": 107750000
+        },
+        {
+          "input": {
+            "annual_gross_cents": 1104000000,
+            "pay_periods": 12
+          },
+          "expected": 14810000
+        }
       ]
     },
     {
-      "code": "ng_pension_employer", "name": "Pension (employer 10%)", "module": "pension",
+      "code": "ng_pension_employer",
+      "name": "Pension (employer 10%)",
+      "module": "pension",
       "expression": "gross_cents*0.10",
-      "side": "employer", "base": "gross", "order": 4, "cumulative": false,
-      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "side": "employer",
+      "base": "gross",
+      "order": 4,
+      "cumulative": false,
+      "account_code": "5020",
+      "tax_group": "resident",
+      "slot": "futa",
+      "exempt_flag": "futa_exempt",
       "tests": [
-        {"input": {"gross_cents": 100000000}, "expected": 10000000}
+        {
+          "input": {
+            "gross_cents": 100000000
+          },
+          "expected": 10000000
+        }
       ]
     },
     {
-      "code": "ng_nsitf_employer", "name": "NSITF ECF (employer 1%)", "module": "nsitf",
+      "code": "ng_nsitf_employer",
+      "name": "NSITF ECF (employer 1%)",
+      "module": "nsitf",
       "expression": "gross_cents*0.01",
-      "side": "employer", "base": "gross", "order": 5, "cumulative": false,
-      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
+      "side": "employer",
+      "base": "gross",
+      "order": 5,
+      "cumulative": false,
+      "account_code": "5020",
+      "tax_group": "resident",
+      "slot": "futa",
+      "exempt_flag": "futa_exempt",
       "tests": [
-        {"input": {"gross_cents": 100000000}, "expected": 1000000},
-        {"input": {"gross_cents": 50000000}, "expected": 500000}
+        {
+          "input": {
+            "gross_cents": 100000000
+          },
+          "expected": 1000000
+        },
+        {
+          "input": {
+            "gross_cents": 50000000
+          },
+          "expected": 500000
+        }
       ]
     },
     {
-      "code": "ng_itf_employer", "name": "ITF (employer 1%, 25+ employees)", "module": "itf",
+      "code": "ng_itf_employer",
+      "name": "ITF (employer 1%, 25+ employees)",
+      "module": "itf",
       "expression": "gross_cents*0.01",
-      "side": "employer", "base": "gross", "order": 6, "cumulative": false,
-      "account_code": "5020", "tax_group": "resident", "slot": "futa", "exempt_flag": "futa_exempt",
-      "condition": {"attr": "employee_count", "op": "gte", "value": "25"},
+      "side": "employer",
+      "base": "gross",
+      "order": 6,
+      "cumulative": false,
+      "account_code": "5020",
+      "tax_group": "resident",
+      "slot": "futa",
+      "exempt_flag": "futa_exempt",
+      "condition": {
+        "attr": "employee_count",
+        "op": "gte",
+        "value": "25"
+      },
       "tests": [
-        {"input": {"gross_cents": 100000000}, "expected": 1000000},
-        {"input": {"gross_cents": 50000000}, "expected": 500000}
+        {
+          "input": {
+            "gross_cents": 100000000
+          },
+          "expected": 1000000
+        },
+        {
+          "input": {
+            "gross_cents": 50000000
+          },
+          "expected": 500000
+        }
+      ]
+    },
+    {
+      "code": "ng_paye_nonresident",
+      "name": "PAYE (non-resident 20% of gross)",
+      "module": "income_tax",
+      "expression": "gross_cents*0.20",
+      "side": "worker",
+      "base": "taxable",
+      "order": 3,
+      "cumulative": false,
+      "account_code": "2100",
+      "tax_group": "nonresident",
+      "slot": "federal",
+      "exempt_flag": "fed_exempt",
+      "tests": [
+        {
+          "input": {
+            "gross_cents": 1000000
+          },
+          "expected": 200000
+        }
       ]
     }
   ],
-  "journal_mapping": {"wages_expense": "5010", "employer_tax_expense": "5020", "wages_payable": "2110", "payroll_tax_payable": "2100"}
+  "journal_mapping": {
+    "wages_expense": "5010",
+    "employer_tax_expense": "5020",
+    "wages_payable": "2110",
+    "payroll_tax_payable": "2100"
+  }
 }
