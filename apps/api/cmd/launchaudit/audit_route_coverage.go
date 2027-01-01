@@ -102,7 +102,7 @@ func (e *env) auditRouteCoverage() error {
 		if m, ok := periodsArr[0].(map[string]any); ok {
 			periodID = jstr(m, "id")
 		}
-	fmt.Println("DEBUG periodID", periodID)
+		fmt.Println("DEBUG periodID", periodID)
 	}
 	_ = code
 
