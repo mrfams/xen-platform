@@ -40,11 +40,13 @@ func (e *env) auditRouteCoverage() error {
 		"lines": []map[string]any{{"description": "Service", "quantity": "1", "unit_cents": 100000, "tax_cents": 0}},
 	})
 	invID := jstr(inv, "id")
+	fmt.Println("DEBUG invID", invID)
 	code, bill, _ := e.api(token, "POST", "/v1/bills", map[string]any{
 		"number": "RCB-" + e.uniq(), "vendor_name": "RC Vendor", "issue_date": "2026-02-01", "due_date": "2026-03-01",
 		"lines": []map[string]any{{"description": "Goods", "quantity": "1", "unit_cents": 50000}},
 	})
 	billID := jstr(bill, "id")
+	fmt.Println("DEBUG billID", billID)
 
 	// Recurring job.
 	code, job, _ := e.api(token, "POST", "/v1/agents/recurring-jobs", map[string]any{"name": "RC job", "goal": "prepare", "schedule": "daily"})
@@ -100,6 +102,7 @@ func (e *env) auditRouteCoverage() error {
 		if m, ok := periodsArr[0].(map[string]any); ok {
 			periodID = jstr(m, "id")
 		}
+	fmt.Println("DEBUG periodID", periodID)
 	}
 	_ = code
 
@@ -279,8 +282,16 @@ func (e *env) auditRouteCoverage() error {
 		e.api(scimToken, "PATCH", "/scim/v2/Groups/"+createdGroupID, map[string]any{"Operations": []map[string]any{{"op": "replace", "path": "displayName", "value": "rcgroup3"}}})
 		e.api(scimToken, "DELETE", "/scim/v2/Groups/"+createdGroupID, nil)
 	}
+	if vatFilingID == "" {
+		code, vfResp, raw := e.api(token, "POST", "/v1/vat-filings", map[string]any{"from": "2026-01-01", "to": "2026-01-31"})
+		_ = code
+		_ = vfResp
+		_ = raw
+		vatFilingID = jstr(vfResp, "id")
+		fmt.Println("DEBUG vatFilingID", vatFilingID, "code", code, "raw", raw)
+	}
 	if vatFilingID != "" {
-		e.api(token, "POST", "/v1/vat-filings/"+vatFilingID+"/file", map[string]any{})
+		e.api(token, "POST", "/v1/vat-filings/"+vatFilingID+"/file", map[string]any{"reference": "RC-REF"})
 		e.api(token, "GET", "/v1/exports/vat-filing.csv?id="+vatFilingID, nil)
 	}
 	if purgeReqID != "" {
