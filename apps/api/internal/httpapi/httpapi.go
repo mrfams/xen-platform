@@ -744,6 +744,47 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("GET /v1/attendance-corrections", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListAttendanceCorrections(r.Context(), r.URL.Query().Get("employee_id"), r.URL.Query().Get("status"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/attendance-corrections", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			EmployeeID string `json:"employee_id"`
+			WorkDate   string `json:"work_date"`
+			Kind       string `json:"kind"`
+			Hours      string `json:"hours"`
+			Reason     string `json:"reason"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.HR.CreateAttendanceCorrection(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Reason)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("POST /v1/attendance-corrections/{id}/decide", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Approve bool `json:"approve"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if err := s.HR.DecideAttendanceCorrection(r.Context(), r.PathValue("id"), in.Approve); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
 	mux.HandleFunc("POST /v1/employees/{id}/terminate", func(w http.ResponseWriter, r *http.Request) {
 		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
 			httpx.WriteError(w, err)

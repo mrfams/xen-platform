@@ -13,6 +13,12 @@ export default function TeamPage() {
   const [team, setTeam] = useState<any[]>([]);
   const [leave, setLeave] = useState<any[]>([]);
   const [sheets, setSheets] = useState<any[]>([]);
+  const [corrections, setCorrections] = useState<any[]>([]);
+  const [corrEmp, setCorrEmp] = useState("");
+  const [corrDate, setCorrDate] = useState("");
+  const [corrKind, setCorrKind] = useState("regular");
+  const [corrHours, setCorrHours] = useState("");
+  const [corrReason, setCorrReason] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [error, setError] = useState("");
@@ -22,12 +28,14 @@ export default function TeamPage() {
   async function load() {
     setError("");
     try {
-      const [t, l, s] = await Promise.all([
+      const [t, l, s, c] = await Promise.all([
         api.team(from, to),
         api.leaveRequests("", "pending").catch(() => []),
         hrApi.timesheets("", "submitted").catch(() => []),
+        api.attendanceCorrections().catch(() => []),
       ]);
       setTeam(t ?? []);
+      setCorrections(c ?? []);
       setLeave(l ?? []);
       setSheets(s ?? []);
     } catch (e: any) {
@@ -74,6 +82,49 @@ export default function TeamPage() {
         await hrApi.rejectTimesheet(id, reason);
       }
       setMsg(approve ? "Timesheet approved." : "Timesheet rejected.");
+      await load();
+    } catch (e: any) {
+      setError(userActionFor(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function createCorrection() {
+    setError("");
+    setMsg("");
+    if (!corrEmp || !corrDate || !corrHours.trim() || corrReason.trim().length < 3) {
+      setError("Pick a team member, date, hours, and a short reason.");
+      return;
+    }
+    setBusy("corr-new");
+    try {
+      await api.createAttendanceCorrection({
+        employee_id: corrEmp,
+        work_date: corrDate,
+        kind: corrKind,
+        hours: corrHours.trim(),
+        reason: corrReason.trim(),
+      });
+      setMsg("Correction request filed. Another manager must approve it.");
+      setCorrDate("");
+      setCorrHours("");
+      setCorrReason("");
+      await load();
+    } catch (e: any) {
+      setError(userActionFor(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function decideCorrection(id: string, approve: boolean) {
+    setError("");
+    setMsg("");
+    setBusy(id);
+    try {
+      await api.decideAttendanceCorrection(id, approve);
+      setMsg(approve ? "Correction approved and time entry updated." : "Correction rejected.");
       await load();
     } catch (e: any) {
       setError(userActionFor(e));
@@ -266,6 +317,132 @@ export default function TeamPage() {
           )}
         </section>
       </div>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <h3 style={{ marginTop: 0 }}>Attendance corrections</h3>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Fix wrong hours or kind for a day. An approved correction updates the time entry that
+          payroll reads. The person who files it cannot approve it.
+        </p>
+        <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
+          <label>
+            Team member
+            <select value={corrEmp} onChange={(e) => setCorrEmp(e.target.value)}>
+              <option value="">Select…</option>
+              {team.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Work date
+            <input
+              className="input"
+              type="date"
+              value={corrDate}
+              onChange={(e) => setCorrDate(e.target.value)}
+            />
+          </label>
+          <label>
+            Kind
+            <select value={corrKind} onChange={(e) => setCorrKind(e.target.value)}>
+              <option value="regular">Regular</option>
+              <option value="overtime">Overtime</option>
+              <option value="sick">Sick</option>
+              <option value="holiday">Holiday</option>
+            </select>
+          </label>
+          <label>
+            Hours
+            <input
+              className="input"
+              value={corrHours}
+              onChange={(e) => setCorrHours(e.target.value)}
+              placeholder="8"
+              style={{ width: 90 }}
+            />
+          </label>
+          <label style={{ flex: "1 1 220px" }}>
+            Reason
+            <input
+              className="input"
+              value={corrReason}
+              onChange={(e) => setCorrReason(e.target.value)}
+              placeholder="e.g. Forgot to clock out"
+              style={{ width: "100%" }}
+            />
+          </label>
+          <button
+            type="button"
+            className="primary btn-sm"
+            disabled={busy !== ""}
+            onClick={() => void createCorrection()}
+          >
+            File correction
+          </button>
+        </div>
+        {corrections.length === 0 ? (
+          <p className="muted" style={{ marginBottom: 0 }}>
+            No attendance corrections yet.
+          </p>
+        ) : (
+          <div className="table-wrap" style={{ marginTop: 12 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Person</th>
+                  <th>Date</th>
+                  <th>Kind</th>
+                  <th>Hours</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {corrections.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.employee_name || teamName(c.employee_id)}</td>
+                    <td>{c.work_date}</td>
+                    <td>{c.kind}</td>
+                    <td>{c.hours}</td>
+                    <td>{c.reason || "—"}</td>
+                    <td>
+                      <span className={`badge ${badgeClass(c.status)}`}>{c.status}</span>
+                    </td>
+                    <td>
+                      {c.status === "pending" ? (
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="primary btn-sm"
+                            disabled={busy === c.id}
+                            onClick={() => void decideCorrection(c.id, true)}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost btn-sm"
+                            disabled={busy === c.id}
+                            onClick={() => void decideCorrection(c.id, false)}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

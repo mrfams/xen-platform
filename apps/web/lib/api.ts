@@ -915,6 +915,20 @@ export const api = {
     request<any[]>(`/v1/me/time-entries${from || to ? `?from=${from}&to=${to}` : ""}`),
   meAddTimeEntry: (b: unknown) =>
     request("/v1/me/time-entries", { method: "POST", body: JSON.stringify(b) }),
+  attendanceCorrections: (employeeId = "", status = "") => {
+    const p = new URLSearchParams();
+    if (employeeId) p.set("employee_id", employeeId);
+    if (status) p.set("status", status);
+    const q = p.toString();
+    return request<any[]>(`/v1/attendance-corrections${q ? `?${q}` : ""}`);
+  },
+  createAttendanceCorrection: (b: unknown) =>
+    request("/v1/attendance-corrections", { method: "POST", body: JSON.stringify(b) }),
+  decideAttendanceCorrection: (id: string, approve: boolean) =>
+    request(`/v1/attendance-corrections/${id}/decide`, {
+      method: "POST",
+      body: JSON.stringify({ approve }),
+    }),
   leaveRequests: (employeeId = "", status = "") => {
     const p = new URLSearchParams();
     if (employeeId) p.set("employee_id", employeeId);
