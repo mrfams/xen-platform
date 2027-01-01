@@ -12,7 +12,13 @@ import { IconSearch } from "../../../lib/icons";
 
 type TabId = "people" | "invoices" | "bills" | "payruns" | "journals";
 type Row = Record<string, any>;
-type Col = { label: string; money?: boolean; badge?: boolean; get: (r: Row) => any };
+type Col = {
+  label: string;
+  money?: boolean;
+  badge?: boolean;
+  get: (r: Row) => any;
+  link?: (r: Row) => string;
+};
 
 const TABS: { id: TabId; label: string; load: () => Promise<Row[]> }[] = [
   {
@@ -44,7 +50,7 @@ function personName(r: Row): string {
 
 const COLS: Record<TabId, Col[]> = {
   people: [
-    { label: "Name", get: personName },
+    { label: "Name", get: personName, link: (r) => (r.id ? `/employees/${r.id}` : "") },
     { label: "Email", get: (r) => pick(r, ["email", "work_email"]) || "—" },
     { label: "Job title", get: (r) => pick(r, ["job_title", "title", "position"]) || "—" },
     { label: "Status", get: (r) => pick(r, ["status", "employment_status"]) || "—", badge: true },
@@ -281,6 +287,13 @@ export default function RecordsPage() {
                             ) : (
                               "—"
                             )}
+                          </td>
+                        );
+                      const href = c.link?.(r);
+                      if (href && v)
+                        return (
+                          <td key={c.label}>
+                            <Link href={href}>{String(v)}</Link>
                           </td>
                         );
                       return <td key={c.label}>{String(v || "—")}</td>;

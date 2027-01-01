@@ -268,7 +268,7 @@ func TestHTTPFoundationFlow(t *testing.T) {
 
 	// 7. Custom role lifecycle.
 	raw = mustCode(201, "POST", "/v1/org/roles", ownerToken, map[string]any{
-		"name": "Recruiter " + tag, "base_role": "member", "permissions": []string{"people.read"},
+		"name": "Recruiter " + tag, "base_role": "employee", "permissions": []string{"people.read"},
 	})
 	var role struct {
 		Key string `json:"key"`
