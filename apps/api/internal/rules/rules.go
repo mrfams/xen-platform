@@ -35,21 +35,21 @@ type RuleView struct {
 }
 
 type CreateInput struct {
-	Code       string          `json:"code"`
-	Scope      string          `json:"scope"`
-	Country        string `json:"country"`
-	Region         string `json:"region"`
-	DepartmentID   string `json:"department_id"`
-	CostCenterID   string `json:"cost_center_id"`
-	ProjectID      string `json:"project_id"`
-	LegalEntityID  string `json:"legal_entity_id"`
-	PersonID       string `json:"person_id"`
-	WorkerType     string `json:"worker_type"`
-	Module         string `json:"module"`
-	Expression string          `json:"expression"`
-	Params     json.RawMessage `json:"params"`
-	TestCases  json.RawMessage `json:"test_cases"`
-	Source     string          `json:"source"`
+	Code          string          `json:"code"`
+	Scope         string          `json:"scope"`
+	Country       string          `json:"country"`
+	Region        string          `json:"region"`
+	DepartmentID  string          `json:"department_id"`
+	CostCenterID  string          `json:"cost_center_id"`
+	ProjectID     string          `json:"project_id"`
+	LegalEntityID string          `json:"legal_entity_id"`
+	PersonID      string          `json:"person_id"`
+	WorkerType    string          `json:"worker_type"`
+	Module        string          `json:"module"`
+	Expression    string          `json:"expression"`
+	Params        json.RawMessage `json:"params"`
+	TestCases     json.RawMessage `json:"test_cases"`
+	Source        string          `json:"source"`
 }
 
 // Create drafts a rule with version 1. Status starts as draft.
@@ -286,16 +286,16 @@ func (s *Service) ActiveExpressionScoped(ctx context.Context, tx pgx.Tx, code, c
 	}
 	defer rows.Close()
 	type cand struct {
-		verID, expr string
-		params      []byte
-		effFrom     *string
-		version     int
-		createdAt   string
-		isGlobal    bool
-		country     string
-		region      string
+		verID, expr                    string
+		params                         []byte
+		effFrom                        *string
+		version                        int
+		createdAt                      string
+		isGlobal                       bool
+		country                        string
+		region                         string
 		dept, cc, proj, le, person, wt string
-		score       int
+		score                          int
 	}
 	var cands []cand
 	for rows.Next() {
@@ -307,32 +307,78 @@ func (s *Service) ActiveExpressionScoped(ctx context.Context, tx pgx.Tx, code, c
 			return "", nil, "", err
 		}
 		c.effFrom = effFrom
-		if ruleCountry != nil { c.country = *ruleCountry }
-		if region != nil { c.region = *region }
-		if dept != nil { c.dept = *dept }
-		if cc != nil { c.cc = *cc }
-		if proj != nil { c.proj = *proj }
-		if le != nil { c.le = *le }
-		if person != nil { c.person = *person }
-		if wt != nil { c.wt = *wt }
+		if ruleCountry != nil {
+			c.country = *ruleCountry
+		}
+		if region != nil {
+			c.region = *region
+		}
+		if dept != nil {
+			c.dept = *dept
+		}
+		if cc != nil {
+			c.cc = *cc
+		}
+		if proj != nil {
+			c.proj = *proj
+		}
+		if le != nil {
+			c.le = *le
+		}
+		if person != nil {
+			c.person = *person
+		}
+		if wt != nil {
+			c.wt = *wt
+		}
 		// applicability: every set dimension must match
-		if c.dept != "" && c.dept != sc.DepartmentID { continue }
-		if c.cc != "" && c.cc != sc.CostCenterID { continue }
-		if c.proj != "" && c.proj != sc.ProjectID { continue }
-		if c.le != "" && c.le != sc.LegalEntityID { continue }
-		if c.person != "" && c.person != sc.PersonID { continue }
-		if c.wt != "" && c.wt != sc.WorkerType { continue }
-		if c.country != "" && country != "" && c.country != country { continue }
+		if c.dept != "" && c.dept != sc.DepartmentID {
+			continue
+		}
+		if c.cc != "" && c.cc != sc.CostCenterID {
+			continue
+		}
+		if c.proj != "" && c.proj != sc.ProjectID {
+			continue
+		}
+		if c.le != "" && c.le != sc.LegalEntityID {
+			continue
+		}
+		if c.person != "" && c.person != sc.PersonID {
+			continue
+		}
+		if c.wt != "" && c.wt != sc.WorkerType {
+			continue
+		}
+		if c.country != "" && country != "" && c.country != country {
+			continue
+		}
 		// score specificity
 		score := 0
-		if c.person != "" { score += 100 }
-		if c.wt != "" { score += 50 }
-		if c.dept != "" { score += 40 }
-		if c.cc != "" { score += 30 }
-		if c.proj != "" { score += 25 }
-		if c.le != "" { score += 20 }
-		if !c.isGlobal { score += 10 }
-		if c.country != "" { score += 5 }
+		if c.person != "" {
+			score += 100
+		}
+		if c.wt != "" {
+			score += 50
+		}
+		if c.dept != "" {
+			score += 40
+		}
+		if c.cc != "" {
+			score += 30
+		}
+		if c.proj != "" {
+			score += 25
+		}
+		if c.le != "" {
+			score += 20
+		}
+		if !c.isGlobal {
+			score += 10
+		}
+		if c.country != "" {
+			score += 5
+		}
 		c.score = score
 		cands = append(cands, c)
 	}
@@ -345,17 +391,38 @@ func (s *Service) ActiveExpressionScoped(ctx context.Context, tx pgx.Tx, code, c
 	// pick best: score desc, then effective_from desc, version desc, created_at desc
 	best := cands[0]
 	for _, c := range cands[1:] {
-		if c.score > best.score { best = c; continue }
-		if c.score < best.score { continue }
+		if c.score > best.score {
+			best = c
+			continue
+		}
+		if c.score < best.score {
+			continue
+		}
 		// tie-break effective_from
 		efC, efB := "", ""
-		if c.effFrom != nil { efC = *c.effFrom }
-		if best.effFrom != nil { efB = *best.effFrom }
-		if efC > efB { best = c; continue }
-		if efC < efB { continue }
-		if c.version > best.version { best = c; continue }
-		if c.version < best.version { continue }
-		if c.createdAt > best.createdAt { best = c }
+		if c.effFrom != nil {
+			efC = *c.effFrom
+		}
+		if best.effFrom != nil {
+			efB = *best.effFrom
+		}
+		if efC > efB {
+			best = c
+			continue
+		}
+		if efC < efB {
+			continue
+		}
+		if c.version > best.version {
+			best = c
+			continue
+		}
+		if c.version < best.version {
+			continue
+		}
+		if c.createdAt > best.createdAt {
+			best = c
+		}
 	}
 	return best.expr, best.params, best.verID, nil
 }
@@ -378,12 +445,12 @@ func (s *Service) activeExpressionCurrentScoped(ctx context.Context, tx pgx.Tx, 
 	}
 	defer rows.Close()
 	type cand struct {
-		verID, expr string
-		params      []byte
-		isGlobal    bool
-		country     string
+		verID, expr                    string
+		params                         []byte
+		isGlobal                       bool
+		country                        string
 		dept, cc, proj, le, person, wt string
-		score       int
+		score                          int
 	}
 	var cands []cand
 	for rows.Next() {
@@ -396,32 +463,78 @@ func (s *Service) activeExpressionCurrentScoped(ctx context.Context, tx pgx.Tx, 
 			&dept, &cc, &proj, &le, &person, &wt); err != nil {
 			return "", nil, "", err
 		}
-		if verID != nil { c.verID = *verID }
-		if expr != nil { c.expr = *expr }
+		if verID != nil {
+			c.verID = *verID
+		}
+		if expr != nil {
+			c.expr = *expr
+		}
 		c.params = params
 		c.isGlobal = isGlobal
-		if ruleCountry != nil { c.country = *ruleCountry }
-		if dept != nil { c.dept = *dept }
-		if cc != nil { c.cc = *cc }
-		if proj != nil { c.proj = *proj }
-		if le != nil { c.le = *le }
-		if person != nil { c.person = *person }
-		if wt != nil { c.wt = *wt }
-		if c.dept != "" && c.dept != sc.DepartmentID { continue }
-		if c.cc != "" && c.cc != sc.CostCenterID { continue }
-		if c.proj != "" && c.proj != sc.ProjectID { continue }
-		if c.le != "" && c.le != sc.LegalEntityID { continue }
-		if c.person != "" && c.person != sc.PersonID { continue }
-		if c.wt != "" && c.wt != sc.WorkerType { continue }
+		if ruleCountry != nil {
+			c.country = *ruleCountry
+		}
+		if dept != nil {
+			c.dept = *dept
+		}
+		if cc != nil {
+			c.cc = *cc
+		}
+		if proj != nil {
+			c.proj = *proj
+		}
+		if le != nil {
+			c.le = *le
+		}
+		if person != nil {
+			c.person = *person
+		}
+		if wt != nil {
+			c.wt = *wt
+		}
+		if c.dept != "" && c.dept != sc.DepartmentID {
+			continue
+		}
+		if c.cc != "" && c.cc != sc.CostCenterID {
+			continue
+		}
+		if c.proj != "" && c.proj != sc.ProjectID {
+			continue
+		}
+		if c.le != "" && c.le != sc.LegalEntityID {
+			continue
+		}
+		if c.person != "" && c.person != sc.PersonID {
+			continue
+		}
+		if c.wt != "" && c.wt != sc.WorkerType {
+			continue
+		}
 		score := 0
-		if c.person != "" { score += 100 }
-		if c.wt != "" { score += 50 }
-		if c.dept != "" { score += 40 }
-		if c.cc != "" { score += 30 }
-		if c.proj != "" { score += 25 }
-		if c.le != "" { score += 20 }
-		if !c.isGlobal { score += 10 }
-		if c.country != "" { score += 5 }
+		if c.person != "" {
+			score += 100
+		}
+		if c.wt != "" {
+			score += 50
+		}
+		if c.dept != "" {
+			score += 40
+		}
+		if c.cc != "" {
+			score += 30
+		}
+		if c.proj != "" {
+			score += 25
+		}
+		if c.le != "" {
+			score += 20
+		}
+		if !c.isGlobal {
+			score += 10
+		}
+		if c.country != "" {
+			score += 5
+		}
 		c.score = score
 		cands = append(cands, c)
 	}
@@ -433,7 +546,9 @@ func (s *Service) activeExpressionCurrentScoped(ctx context.Context, tx pgx.Tx, 
 	}
 	best := cands[0]
 	for _, c := range cands[1:] {
-		if c.score > best.score { best = c }
+		if c.score > best.score {
+			best = c
+		}
 	}
 	return best.expr, best.params, best.verID, nil
 }

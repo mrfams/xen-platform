@@ -77,30 +77,30 @@ type TermView struct {
 }
 
 type CreateEmployeeInput struct {
-	FirstName      string         `json:"first_name"`
-	LastName       string         `json:"last_name"`
-	Email          string         `json:"email"`
-	Phone          string         `json:"phone"`
-	JobTitle       string         `json:"job_title"`
-	EmployeeNumber string         `json:"employee_number"`
-	DepartmentID   string         `json:"department_id"`
-	LegalEntityID  string         `json:"legal_entity_id"`
-	CostCenterID   string         `json:"cost_center_id"`
-	ProjectID      string         `json:"project_id"`
-	PositionID     string         `json:"position_id"`
-	ManagerID      string         `json:"manager_id"`
+	FirstName         string         `json:"first_name"`
+	LastName          string         `json:"last_name"`
+	Email             string         `json:"email"`
+	Phone             string         `json:"phone"`
+	JobTitle          string         `json:"job_title"`
+	EmployeeNumber    string         `json:"employee_number"`
+	DepartmentID      string         `json:"department_id"`
+	LegalEntityID     string         `json:"legal_entity_id"`
+	CostCenterID      string         `json:"cost_center_id"`
+	ProjectID         string         `json:"project_id"`
+	PositionID        string         `json:"position_id"`
+	ManagerID         string         `json:"manager_id"`
 	WorkerType        string         `json:"worker_type"`
 	Nationality       string         `json:"nationality,omitempty"`
 	SecondNationality string         `json:"second_nationality,omitempty"`
 	WorkPermitRef     string         `json:"work_permit_ref,omitempty"`
 	WorkPermitExpiry  string         `json:"work_permit_expiry,omitempty"`
 	DateOfBirth       string         `json:"date_of_birth,omitempty"`
-	PayGroupID     string         `json:"pay_group_id,omitempty"`
-	Status         string         `json:"status"`
-	StartDate      string         `json:"start_date"` // YYYY-MM-DD
-	Location       string         `json:"location,omitempty"`
-	StrictUnique   bool           `json:"strict_unique,omitempty"`
-	CustomFields   map[string]any `json:"custom_fields"`
+	PayGroupID        string         `json:"pay_group_id,omitempty"`
+	Status            string         `json:"status"`
+	StartDate         string         `json:"start_date"` // YYYY-MM-DD
+	Location          string         `json:"location,omitempty"`
+	StrictUnique      bool           `json:"strict_unique,omitempty"`
+	CustomFields      map[string]any `json:"custom_fields"`
 }
 
 type CreateTermInput struct {

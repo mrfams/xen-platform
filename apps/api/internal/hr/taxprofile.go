@@ -16,36 +16,36 @@ import (
 // TaxProfileView is the per-person tax exemption profile API shape.
 // True means this worker pays zero of that tax; other workers unchanged.
 type TaxProfileView struct {
-	EmployeeID            string `json:"employee_id"`
-	FedExempt             bool   `json:"fed_exempt"`
-	FicaExempt            bool   `json:"fica_exempt"`
-	StateExempt           bool   `json:"state_exempt"`
-	FutaExempt            bool   `json:"futa_exempt"`
-	FilingStatus          string `json:"filing_status"`
-	Allowances            int    `json:"allowances"`
-	ExtraWithholdingCents int64  `json:"extra_withholding_cents"`
-	StateCode             string `json:"state_code"`
-	GuaranteedNetCents    int64  `json:"guaranteed_net_cents"`
-	TaxCode               string `json:"tax_code"`
-	StudentLoanPlan       string `json:"student_loan_plan"`
-	StudentLoanThresholdCents int64 `json:"student_loan_threshold_cents"`
-	TaxThresholdCents     int64  `json:"tax_threshold_cents"`
+	EmployeeID                string `json:"employee_id"`
+	FedExempt                 bool   `json:"fed_exempt"`
+	FicaExempt                bool   `json:"fica_exempt"`
+	StateExempt               bool   `json:"state_exempt"`
+	FutaExempt                bool   `json:"futa_exempt"`
+	FilingStatus              string `json:"filing_status"`
+	Allowances                int    `json:"allowances"`
+	ExtraWithholdingCents     int64  `json:"extra_withholding_cents"`
+	StateCode                 string `json:"state_code"`
+	GuaranteedNetCents        int64  `json:"guaranteed_net_cents"`
+	TaxCode                   string `json:"tax_code"`
+	StudentLoanPlan           string `json:"student_loan_plan"`
+	StudentLoanThresholdCents int64  `json:"student_loan_threshold_cents"`
+	TaxThresholdCents         int64  `json:"tax_threshold_cents"`
 }
 
 type TaxProfileInput struct {
-	FedExempt             bool   `json:"fed_exempt"`
-	FicaExempt            bool   `json:"fica_exempt"`
-	StateExempt           bool   `json:"state_exempt"`
-	FutaExempt            bool   `json:"futa_exempt"`
-	FilingStatus          string `json:"filing_status"`
-	Allowances            int    `json:"allowances"`
-	ExtraWithholdingCents int64  `json:"extra_withholding_cents"`
-	StateCode             string `json:"state_code"`
-	GuaranteedNetCents    int64  `json:"guaranteed_net_cents"`
-	TaxCode               string `json:"tax_code"`
-	StudentLoanPlan       string `json:"student_loan_plan"`
-	StudentLoanThresholdCents int64 `json:"student_loan_threshold_cents"`
-	TaxThresholdCents     int64  `json:"tax_threshold_cents"`
+	FedExempt                 bool   `json:"fed_exempt"`
+	FicaExempt                bool   `json:"fica_exempt"`
+	StateExempt               bool   `json:"state_exempt"`
+	FutaExempt                bool   `json:"futa_exempt"`
+	FilingStatus              string `json:"filing_status"`
+	Allowances                int    `json:"allowances"`
+	ExtraWithholdingCents     int64  `json:"extra_withholding_cents"`
+	StateCode                 string `json:"state_code"`
+	GuaranteedNetCents        int64  `json:"guaranteed_net_cents"`
+	TaxCode                   string `json:"tax_code"`
+	StudentLoanPlan           string `json:"student_loan_plan"`
+	StudentLoanThresholdCents int64  `json:"student_loan_threshold_cents"`
+	TaxThresholdCents         int64  `json:"tax_threshold_cents"`
 }
 
 // GetTaxProfile returns the profile for one employee. No row = all false.
@@ -104,10 +104,10 @@ func (s *Service) SetTaxProfile(ctx context.Context, employeeID string, in TaxPr
 		FicaExempt: in.FicaExempt, StateExempt: in.StateExempt, FutaExempt: in.FutaExempt,
 		FilingStatus: filing, Allowances: in.Allowances, ExtraWithholdingCents: in.ExtraWithholdingCents,
 		StateCode: stateCode, GuaranteedNetCents: in.GuaranteedNetCents,
-		TaxCode: strings.ToUpper(strings.TrimSpace(in.TaxCode)),
-		StudentLoanPlan: strings.ToLower(strings.TrimSpace(in.StudentLoanPlan)),
+		TaxCode:                   strings.ToUpper(strings.TrimSpace(in.TaxCode)),
+		StudentLoanPlan:           strings.ToLower(strings.TrimSpace(in.StudentLoanPlan)),
 		StudentLoanThresholdCents: in.StudentLoanThresholdCents,
-		TaxThresholdCents: in.TaxThresholdCents}
+		TaxThresholdCents:         in.TaxThresholdCents}
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists(select 1 from employees where id=$1 and tenant_id=$2)`,
