@@ -68,7 +68,9 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
       if (err?.status === 429) {
         setError("Too many attempts. Please wait a moment and try again.");
       } else {
-        setError(err?.status === 401 ? "Email or password is wrong. Try again." : userActionFor(err));
+        setError(
+          err?.status === 401 ? "Email or password is wrong. Try again." : userActionFor(err),
+        );
       }
     } finally {
       setBusy(false);

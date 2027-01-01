@@ -213,7 +213,9 @@ export default function NewOrganizationPage() {
                 .map((c) => ({
                   value: c.code,
                   label: c.name,
-                  hint: c.default_currency ? `${c.code} · default currency ${c.default_currency}` : c.code,
+                  hint: c.default_currency
+                    ? `${c.code} · default currency ${c.default_currency}`
+                    : c.code,
                 }))}
               onChange={onCountryChange}
               placeholder={ref ? "Choose a country" : "Loading countries…"}

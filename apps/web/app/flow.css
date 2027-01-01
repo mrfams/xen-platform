@@ -4033,7 +4033,9 @@ tbody tr:hover {
   font-size: 13.5px;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 .combo-trigger:hover {
   border-color: var(--line-strong);

@@ -39,7 +39,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [dict, setDict] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const saved = (typeof window !== "undefined" && (localStorage.getItem(STORAGE_KEY) as Locale)) || "en";
+    const saved =
+      (typeof window !== "undefined" && (localStorage.getItem(STORAGE_KEY) as Locale)) || "en";
     setLocaleState(saved);
   }, []);
 
@@ -59,7 +60,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = l;
   };
 
-  const t = (key: string, fallback?: string) => dict[key] ?? messages[locale][key] ?? fallback ?? key;
+  const t = (key: string, fallback?: string) =>
+    dict[key] ?? messages[locale][key] ?? fallback ?? key;
 
   return <I18nContext.Provider value={{ locale, setLocale, t }}>{children}</I18nContext.Provider>;
 }

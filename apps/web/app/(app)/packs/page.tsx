@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../../../lib/api";
 
 export default function PacksPage() {
@@ -60,7 +60,10 @@ export default function PacksPage() {
   return (
     <div style={{ padding: 24, maxWidth: 900 }}>
       <h1>Country packs</h1>
-      <p>Paste a pack JSON. It is validated and tested first; a draft version is created. A human must approve before install.</p>
+      <p>
+        Paste a pack JSON. It is validated and tested first; a draft version is created. A human
+        must approve before install.
+      </p>
       <textarea
         value={json}
         onChange={(e) => setJson(e.target.value)}

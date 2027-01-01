@@ -80,9 +80,22 @@ export default function RulesPage() {
       <div style={{ marginBottom: 16, padding: 12, border: "1px solid #ddd" }}>
         <h3>Create tenant override</h3>
         <input placeholder="code" value={code} onChange={(e) => setCode(e.target.value)} />
-        <input placeholder="expression" value={expr} onChange={(e) => setExpr(e.target.value)} style={{ width: 300 }} />
-        <input placeholder="country (optional)" value={country} onChange={(e) => setCountry(e.target.value)} />
-        <input placeholder="department id (optional)" value={dept} onChange={(e) => setDept(e.target.value)} />
+        <input
+          placeholder="expression"
+          value={expr}
+          onChange={(e) => setExpr(e.target.value)}
+          style={{ width: 300 }}
+        />
+        <input
+          placeholder="country (optional)"
+          value={country}
+          onChange={(e) => setCountry(e.target.value)}
+        />
+        <input
+          placeholder="department id (optional)"
+          value={dept}
+          onChange={(e) => setDept(e.target.value)}
+        />
         <button disabled={creating || !code || !expr} onClick={createOverride}>
           Create draft
         </button>
