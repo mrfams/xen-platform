@@ -11,6 +11,7 @@ tools/*.pid
 tools/*.exe
 tools/*.json
 !tools/scenario-catalogue.json
+!tools/no-skip-allowlist.json
 tools/*.txt
 tools/*.md
 apps/web/tools/shots/
