@@ -85,10 +85,22 @@ data class Employee(
     val bank_last4: String = "",
     val emergency_contact: String = "",
     val worker_type: String = "",
+    val nationality: String = "",
+    val second_nationality: String = "",
+    val date_of_birth: String = "",
+    val location: String = "",
     val terms: List<Term> = emptyList(),
 ) {
     val fullName: String get() = listOf(first_name, last_name).filter { it.isNotBlank() }.joinToString(" ")
 }
+
+@Serializable
+data class WorkerType(
+    val id: String = "",
+    val code: String = "",
+    val name: String = "",
+    val benefits_eligible: Boolean = true,
+)
 
 @Serializable
 data class DocumentView(
@@ -360,6 +372,10 @@ data class TaxProfile(
     val extra_withholding_cents: Long = 0,
     val state_code: String = "",
     val guaranteed_net_cents: Long = 0,
+    val tax_code: String = "",
+    val student_loan_plan: String = "",
+    val student_loan_threshold_cents: Long = 0,
+    val tax_threshold_cents: Long = 0,
 )
 
 @Serializable
@@ -376,6 +392,14 @@ data class PayRun(
 )
 
 @Serializable
+data class JournalLine(
+    val account_code: String = "",
+    val debit_cents: Long = 0,
+    val credit_cents: Long = 0,
+    val memo: String = "",
+)
+
+@Serializable
 data class Journal(
     val id: String = "",
     val number: String = "",
@@ -383,6 +407,25 @@ data class Journal(
     val memo: String = "",
     val status: String = "",
     val total_debit_cents: Long = 0,
+    val lines: List<JournalLine> = emptyList(),
+)
+
+@Serializable
+data class PeriodCheck(
+    val label: String = "",
+    val ok: Boolean = false,
+    val detail: String = "",
+)
+
+@Serializable
+data class PeriodChecklistOut(
+    val checks: List<PeriodCheck> = emptyList(),
+)
+
+@Serializable
+data class AgingReport(
+    val ar: Map<String, Long> = emptyMap(),
+    val ap: Map<String, Long> = emptyMap(),
 )
 
 @Serializable

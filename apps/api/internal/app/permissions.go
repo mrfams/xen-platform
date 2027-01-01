@@ -188,6 +188,22 @@ func seedOrganizationTx(ctx context.Context, tx pgx.Tx, tenantID, orgName, count
 			return err
 		}
 	}
+	// Default worker types so people forms use a picker, not free text.
+	defaultWorkerTypes := [][2]string{
+		{"employee", "Employee"},
+		{"contractor", "Contractor"},
+		{"intern", "Intern"},
+		{"part_time", "Part-time"},
+		{"volunteer", "Volunteer"},
+	}
+	for _, w := range defaultWorkerTypes {
+		if _, err := tx.Exec(ctx, `
+			insert into worker_types (tenant_id, code, name) values ($1,$2,$3)
+			on conflict (tenant_id, code) do nothing`,
+			tenantID, w[0], w[1]); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

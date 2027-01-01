@@ -15,16 +15,20 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,37 +38,55 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.flow.mobile.BuildConfig
 import com.flow.mobile.data.ApiException
-import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.ApiKey
+import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.Connector
+import com.flow.mobile.data.OrgView
+import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
 import com.flow.mobile.ui.Formats
+import com.flow.mobile.ui.KeyValueRow
 import com.flow.mobile.ui.PillTone
+import com.flow.mobile.ui.SectionHeader
 import com.flow.mobile.ui.StatusPill
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(app: AppContainer, onBack: () -> Unit) {
+fun SettingsScreen(
+    app: AppContainer,
+    onBack: () -> Unit,
+    onOpenOrganization: () -> Unit = {},
+) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
     var keys by remember { mutableStateOf<List<ApiKey>>(emptyList()) }
     var connectors by remember { mutableStateOf<List<Connector>>(emptyList()) }
+    var org by remember { mutableStateOf<OrgView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    val themeMode by app.themeMode.collectAsState()
+    val me = remember { app.session.cachedMe() }
 
     fun load() {
         scope.launch {
             refreshing = true
             error = ""
             try {
-                keys = repo.apiKeys()
-                connectors = repo.connectors()
-            } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
+                org = try { repo.organization() } catch (_: Exception) { null }
+                keys = try { repo.apiKeys() } catch (_: Exception) { emptyList() }
+                connectors = try { repo.connectors() } catch (_: Exception) { emptyList() }
+            } catch (e: ApiException) {
+                error = e.message
+            } finally {
+                loading = false
+                refreshing = false
+            }
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -79,7 +101,7 @@ fun SettingsScreen(app: AppContainer, onBack: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Settings", style = MaterialTheme.typography.headlineLarge)
-                Text("API keys and connectors", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Company, appearance, keys and connections", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             IconButton(onClick = { load() }, enabled = !refreshing) {
@@ -97,15 +119,76 @@ fun SettingsScreen(app: AppContainer, onBack: () -> Unit) {
             if (loading) {
                 item { FlowCard { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading…", style = MaterialTheme.typography.bodyMedium) } } }
             } else {
-                item { Text("API keys", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+                item { SectionHeader("Organization") }
+                item {
+                    FlowCard {
+                        val o = org
+                        if (o == null) {
+                            Text("Organization details could not be loaded.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Text(o.name.ifBlank { "Organization" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                            KeyValueRow("Country", o.country.ifBlank { "Not set" })
+                            DividerLine()
+                            KeyValueRow("Currency", o.currency.ifBlank { "Not set" })
+                            DividerLine()
+                            KeyValueRow("Time zone", o.timezone.ifBlank { "Not set" })
+                            if (o.location.isNotBlank()) {
+                                DividerLine()
+                                KeyValueRow("Location", o.location)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        FlowSecondaryButton(text = "Edit organization details", onClick = onOpenOrganization, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+
+                item { SectionHeader("Account") }
+                item {
+                    FlowCard {
+                        KeyValueRow("Email", me?.email.orEmpty().ifBlank { "—" })
+                        DividerLine()
+                        KeyValueRow("Role", Formats.roleLabel(me?.role.orEmpty()).ifBlank { "—" })
+                        DividerLine()
+                        KeyValueRow("Organization", me?.organization?.name.orEmpty().ifBlank { org?.name.orEmpty().ifBlank { "—" } })
+                    }
+                }
+
+                item { SectionHeader("Appearance") }
+                item {
+                    FlowCard {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
+                                val selected = themeMode == key
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { app.setThemeMode(key) },
+                                    label = { Text(label) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item { SectionHeader("API keys") }
                 if (keys.isEmpty()) {
-                    item { EmptyState(icon = Icons.Rounded.Refresh, title = "No keys", body = "API keys appear here.") }
+                    item { EmptyState(icon = Icons.Rounded.Refresh, title = "No API keys", body = "Create API keys on the web app under Settings, then they show here.") }
                 } else {
                     items(keys, key = { it.id }) { k ->
                         FlowCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(k.name, style = MaterialTheme.typography.titleSmall)
+                                    Text(k.name.ifBlank { "API key" }, style = MaterialTheme.typography.titleSmall)
                                     Text(k.scopes.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("Created ${Formats.date(k.created_at)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -113,25 +196,43 @@ fun SettingsScreen(app: AppContainer, onBack: () -> Unit) {
                             }
                             if (!k.revoked) {
                                 Spacer(Modifier.height(8.dp))
-                                FlowSecondaryButton(text = "Revoke", onClick = { scope.launch { try { repo.revokeApiKey(k.id); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
+                                FlowSecondaryButton(
+                                    text = "Revoke",
+                                    onClick = {
+                                        scope.launch {
+                                            try { repo.revokeApiKey(k.id); load() } catch (e: ApiException) { error = e.message }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
                         }
                     }
                 }
-                item { Spacer(Modifier.height(8.dp)); Text("Connectors", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+
+                item { SectionHeader("Connectors") }
                 if (connectors.isEmpty()) {
-                    item { EmptyState(icon = Icons.Rounded.Refresh, title = "No connectors", body = "Connectors appear here.") }
+                    item { EmptyState(icon = Icons.Rounded.Refresh, title = "No connectors", body = "Connect your bank, payroll or messaging tools to see them here.") }
                 } else {
                     items(connectors, key = { it.kind }) { c ->
                         FlowCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(c.kind, style = MaterialTheme.typography.titleSmall)
+                                    Text(Formats.titleCase(c.kind), style = MaterialTheme.typography.titleSmall)
                                     Text(c.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 StatusPill(Formats.titleCase(c.status), if (c.status == "connected") PillTone.Good else PillTone.Neutral)
                             }
                         }
+                    }
+                }
+
+                item { SectionHeader("About") }
+                item {
+                    FlowCard {
+                        KeyValueRow("Server", app.session.serverUrl)
+                        DividerLine()
+                        KeyValueRow("App version", BuildConfig.VERSION_NAME)
                     }
                 }
             }

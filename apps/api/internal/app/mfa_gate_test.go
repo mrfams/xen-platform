@@ -24,7 +24,7 @@ func TestMFAEnforced(t *testing.T) {
 		{false, "admin", "DELETE", false},
 	}
 	for _, c := range cases {
-		if got := mfaEnforced(c.cfg, c.role, c.meth); got != c.want {
+		if got := mfaEnforced(c.cfg, c.role, c.meth, ""); got != c.want {
 			t.Errorf("mfaEnforced(%v, %q, %q) = %v, want %v", c.cfg, c.role, c.meth, got, c.want)
 		}
 	}

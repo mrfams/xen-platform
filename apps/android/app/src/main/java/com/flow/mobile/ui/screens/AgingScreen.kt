@@ -33,19 +33,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.flow.mobile.data.AgingReport
 import com.flow.mobile.data.ApiException
 import com.flow.mobile.data.AppContainer
-import com.flow.mobile.ui.EmptyState
+import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.Formats
+import com.flow.mobile.ui.KeyValueRow
 import kotlinx.coroutines.launch
+
+private val buckets = listOf(
+    "current" to "Not due yet",
+    "1-30" to "1–30 days late",
+    "31-60" to "31–60 days late",
+    "61-90" to "61–90 days late",
+    "90+" to "More than 90 days late",
+)
 
 @Composable
 fun AgingScreen(app: AppContainer, onBack: () -> Unit) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
-    var raw by remember { mutableStateOf("") }
+    var report by remember { mutableStateOf(AgingReport()) }
+    var currency by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -54,7 +65,17 @@ fun AgingScreen(app: AppContainer, onBack: () -> Unit) {
         scope.launch {
             refreshing = true
             error = ""
-            try { raw = repo.aging() } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
+            try {
+                report = repo.agingReport()
+                try { currency = repo.me().organization?.currency.orEmpty() } catch (_: Exception) { }
+            } catch (e: ApiException) {
+                error = e.message
+            } catch (_: Exception) {
+                error = "Could not load the aging report. Try again."
+            } finally {
+                loading = false
+                refreshing = false
+            }
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -69,7 +90,7 @@ fun AgingScreen(app: AppContainer, onBack: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Aging", style = MaterialTheme.typography.headlineLarge)
-                Text("Receivables and payables by bucket", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Unpaid invoices and bills by age", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             IconButton(onClick = { load() }, enabled = !refreshing) {
@@ -82,24 +103,58 @@ fun AgingScreen(app: AppContainer, onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (loading) {
                 item { FlowCard { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading…", style = MaterialTheme.typography.bodyMedium) } } }
             } else {
                 item {
-                    FlowCard {
-                        Text(prettyReport(raw).ifBlank { "No data." }, style = MaterialTheme.typography.bodySmall)
-                    }
+                    SectionCard(
+                        title = "Customers owe you",
+                        subtitle = "Unpaid invoices (receivables)",
+                        values = report.ar,
+                        currency = currency,
+                    )
+                }
+                item {
+                    SectionCard(
+                        title = "You owe suppliers",
+                        subtitle = "Unpaid bills (payables)",
+                        values = report.ap,
+                        currency = currency,
+                    )
+                }
+                item {
+                    Text(
+                        "Only open invoices and bills are counted. Amounts use the organization currency.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                    )
                 }
             }
         }
     }
 }
 
-private fun prettyReport(raw: String): String {
-    val t = raw.trim()
-    if (t.isEmpty()) return ""
-    return try {
-        if (t.startsWith("{")) org.json.JSONObject(t).toString(2) else if (t.startsWith("[")) org.json.JSONArray(t).toString(2) else t
-    } catch (_: Exception) { t }
+@Composable
+private fun SectionCard(title: String, subtitle: String, values: Map<String, Long>, currency: String) {
+    val total = values.values.sum()
+    FlowCard {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        if (total == 0L) {
+            Text("Nothing outstanding.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            buckets.forEach { (key, label) ->
+                val value = values[key] ?: 0L
+                if (value != 0L) {
+                    KeyValueRow(label, Formats.money(value, currency.ifBlank { null }))
+                    DividerLine()
+                }
+            }
+            KeyValueRow("Total", Formats.money(total, currency.ifBlank { null }), emphasize = true)
+        }
+    }
 }

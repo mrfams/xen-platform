@@ -255,11 +255,11 @@ fun MeScreen(
                     DividerLine()
                     MenuRow("Documents", "Records and expiry") { onOpenDocuments() }
                     DividerLine()
-                    MenuRow("Onboarding", "Checklist and steps") { onOpenOnboarding() }
+                    MenuRow("Onboarding", "New-hire checklists and steps") { onOpenOnboarding() }
                     DividerLine()
-                    MenuRow("Settings", "API keys and connectors") { onOpenSettings() }
+                    MenuRow("Settings", "Company, appearance, keys and connections") { onOpenSettings() }
                     DividerLine()
-                    MenuRow("Aging", "Receivables and payables") { onOpenAging() }
+                    MenuRow("Aging", "Unpaid invoices and bills by age") { onOpenAging() }
                     DividerLine()
                 }
                 if (state.isAdmin) {

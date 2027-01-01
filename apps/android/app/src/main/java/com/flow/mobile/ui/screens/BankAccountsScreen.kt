@@ -49,8 +49,11 @@ import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
+import com.flow.mobile.ui.FlowSelect
 import com.flow.mobile.ui.FlowTextField
 import com.flow.mobile.ui.Formats
+import com.flow.mobile.ui.SelectOption
+import com.flow.mobile.data.RefCurrency
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,6 +73,7 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
     var opening by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf("") }
+    var currencies by remember { mutableStateOf<List<RefCurrency>>(emptyList()) }
 
     fun load() {
         scope.launch {
@@ -78,7 +82,15 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
             try { items = repo.bankAccounts() } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
         }
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) {
+        load()
+        try { currencies = repo.reference().currencies } catch (_: Exception) { }
+        try {
+            val orgCur = repo.me().organization?.currency.orEmpty()
+            if (orgCur.isNotBlank() && currency.isBlank()) currency = orgCur
+        } catch (_: Exception) { }
+    }
+    val currencyOptions = currencies.sortedBy { it.code }.map { SelectOption(it.code, it.code, it.name) }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(
@@ -93,7 +105,10 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
                 Text("Cash and bank accounts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            IconButton(onClick = { addSheet = true }) {
+            IconButton(onClick = {
+                addError = ""
+                addSheet = true
+            }) {
                 Icon(Icons.Rounded.Add, contentDescription = "Add", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = { load() }, enabled = !refreshing) {
@@ -139,7 +154,15 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 FlowTextField(value = name, onValueChange = { name = it; addError = "" }, label = "Name", enabled = !busy)
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(value = currency, onValueChange = { currency = it; addError = "" }, label = "Currency", enabled = !busy)
+                FlowSelect(
+                    label = "Currency",
+                    value = currency,
+                    options = currencyOptions,
+                    onPick = { currency = it; addError = "" },
+                    placeholder = if (currencyOptions.isEmpty()) "Currency list unavailable" else "Choose a currency",
+                    enabled = !busy && currencyOptions.isNotEmpty(),
+                    searchable = true,
+                )
                 Spacer(Modifier.height(12.dp))
                 FlowTextField(value = accountCode, onValueChange = { accountCode = it; addError = "" }, label = "Account code", enabled = !busy)
                 Spacer(Modifier.height(12.dp))
@@ -151,12 +174,13 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
                     enabled = !busy,
                     onClick = {
                         if (code.trim().isBlank() || name.trim().isBlank()) { addError = "Code and name are required."; return@FlowButton }
+                        if (currency.trim().isBlank()) { addError = "Choose a currency."; return@FlowButton }
                         busy = true
                         addError = ""
                         scope.launch {
                             try {
-                                val minor = (opening.toDoubleOrNull() ?: 0.0) * 100
-                                repo.createBankAccount(code, name, currency, accountCode, minor.toLong())
+                                val minor = Formats.minorFromMajor(opening.ifBlank { "0" }, currency)
+                                repo.createBankAccount(code, name, currency, accountCode, minor)
                                 addSheet = false
                                 load()
                             } catch (e: ApiException) { addError = e.message } finally { busy = false }

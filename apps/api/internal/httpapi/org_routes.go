@@ -18,6 +18,29 @@ func (s *Server) org(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, refdata.Reference())
 	})
 
+	// ---- worker types (tenant-defined picker list for people forms)
+	mux.HandleFunc("GET /v1/worker-types", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.App.ListWorkerTypes(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/worker-types", func(w http.ResponseWriter, r *http.Request) {
+		var in app.WorkerTypeInput
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.App.CreateWorkerType(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+
 	// ---- active organization and switching
 	mux.HandleFunc("POST /v1/auth/switch-org", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

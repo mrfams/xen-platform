@@ -17,12 +17,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,16 +49,19 @@ import androidx.compose.ui.unit.dp
 import com.flow.mobile.data.ApiException
 import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.Journal
+import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
-import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
-import com.flow.mobile.ui.KeyValueRow
+import com.flow.mobile.ui.FlowTextField
 import com.flow.mobile.ui.Formats
+import com.flow.mobile.ui.KeyValueRow
 import com.flow.mobile.ui.PillTone
 import com.flow.mobile.ui.StatusPill
 import kotlinx.coroutines.launch
+
+private val journalStatuses = listOf("" to "All", "draft" to "Draft", "posted" to "Posted", "reversed" to "Reversed")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,15 +73,37 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Journal?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf("") }
+    var currency by remember { mutableStateOf("") }
 
     fun load() {
         scope.launch {
             refreshing = true
             error = ""
-            try { items = repo.journals() } catch (e: ApiException) { error = e.message } finally { loading = false; refreshing = false }
+            try {
+                items = repo.journals()
+                try { currency = repo.me().organization?.currency.orEmpty() } catch (_: Exception) { }
+            } catch (e: ApiException) {
+                error = e.message
+            } finally {
+                loading = false
+                refreshing = false
+            }
         }
     }
     LaunchedEffect(Unit) { load() }
+
+    val q = query.trim().lowercase()
+    val filtered = items.filter { j ->
+        val matchesQuery = q.isBlank() ||
+            j.number.lowercase().contains(q) ||
+            j.memo.lowercase().contains(q) ||
+            j.date.lowercase().contains(q) ||
+            j.lines.any { it.account_code.lowercase().contains(q) || it.memo.lowercase().contains(q) }
+        val matchesStatus = statusFilter.isBlank() || j.status.equals(statusFilter, ignoreCase = true)
+        matchesQuery && matchesStatus
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(
@@ -93,8 +123,28 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
             }
         }
 
-        if (error.isNotBlank()) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { ErrorBanner(error, onRetry = { load() }) }
+        Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (error.isNotBlank()) ErrorBanner(error, onRetry = { load() })
+            FlowTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = "Search journals",
+                placeholder = "Number, memo, date, or account",
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                journalStatuses.forEach { (key, label) ->
+                    FilterChip(
+                        selected = statusFilter == key,
+                        onClick = { statusFilter = key },
+                        label = { Text(label) },
+                        shape = RoundedCornerShape(999.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    )
+                }
+            }
         }
 
         LazyColumn(
@@ -104,29 +154,35 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
         ) {
             if (loading) {
                 item { FlowCard { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading journals…", style = MaterialTheme.typography.bodyMedium) } } }
-            } else if (items.isEmpty()) {
-                item { EmptyState(icon = Icons.Rounded.Refresh, title = "No journals", body = "Journal entries appear here.") }
+            } else if (filtered.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Refresh,
+                        title = if (items.isEmpty()) "No journals" else "No matches",
+                        body = if (items.isEmpty()) "Journal entries appear here." else "Try a different search or status filter.",
+                    )
+                }
             } else {
-                items(items, key = { it.id }) { j ->
+                items(filtered, key = { it.id }) { j ->
                     FlowCard(onClick = { selected = j }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(j.number.ifBlank { "Journal" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(j.memo.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                                Text(Formats.date(j.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(listOf(Formats.date(j.date), "${j.lines.size} lines").filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(Formats.money(j.total_debit_cents, null), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(Formats.money(j.total_debit_cents, currency.ifBlank { null }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 StatusPill(Formats.titleCase(j.status), if (j.status == "posted") PillTone.Good else PillTone.Neutral)
                             }
                         }
                         if (j.status != "posted" && j.status != "reversed") {
                             Spacer(Modifier.height(8.dp))
-                            FlowSecondaryButton(text = "Post", onClick = { scope.launch { try { repo.postJournal(j.id); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
+                            FlowSecondaryButton(text = "Post journal", onClick = { scope.launch { try { repo.postJournal(j.id); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
                         }
                         if (j.status == "posted") {
                             Spacer(Modifier.height(8.dp))
-                            FlowSecondaryButton(text = "Reverse", onClick = { scope.launch { try { repo.reverseJournal(j.id); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
+                            FlowSecondaryButton(text = "Reverse journal", onClick = { scope.launch { try { repo.reverseJournal(j.id); load() } catch (e: ApiException) { error = e.message } } }, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -135,19 +191,49 @@ fun JournalsScreen(app: AppContainer, onBack: () -> Unit) {
     }
 
     selected?.let { j ->
-        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface, dragHandle = null) {
-            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Text(j.number.ifBlank { "Journal" }, style = MaterialTheme.typography.headlineMedium)
-                Text(j.memo.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface, dragHandle = { BottomSheetDefaults.DragHandle() }) {
+            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(j.number.ifBlank { "Journal" }, style = MaterialTheme.typography.headlineMedium)
+                        Text(j.memo.ifBlank { "No memo" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    StatusPill(Formats.titleCase(j.status), if (j.status == "posted") PillTone.Good else PillTone.Neutral)
+                }
                 Spacer(Modifier.height(12.dp))
-                KeyValueRow("Status", Formats.titleCase(j.status))
-                DividerLine()
                 KeyValueRow("Date", Formats.date(j.date))
                 DividerLine()
-                KeyValueRow("Total debit", Formats.money(j.total_debit_cents, null))
+                KeyValueRow("Total debit", Formats.money(j.total_debit_cents, currency.ifBlank { null }))
+                Spacer(Modifier.height(12.dp))
+                Text("Lines", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
+                if (j.lines.isEmpty()) {
+                    Text("No lines returned.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    j.lines.forEach { l ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(l.account_code.ifBlank { "Account" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                    if (l.memo.isNotBlank()) {
+                                        Text(l.memo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    if (l.debit_cents != 0L) {
+                                        Text("Dr ${Formats.money(l.debit_cents, currency.ifBlank { null })}", style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                    if (l.credit_cents != 0L) {
+                                        Text("Cr ${Formats.money(l.credit_cents, currency.ifBlank { null })}", style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        }
+                        DividerLine()
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 TextButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }
-                Spacer(Modifier.height(8.dp))
             }
         }
     }

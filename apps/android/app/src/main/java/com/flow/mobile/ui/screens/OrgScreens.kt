@@ -63,7 +63,9 @@ import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
+import com.flow.mobile.ui.FlowSelect
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.SelectOption
 import com.flow.mobile.ui.Formats
 import com.flow.mobile.ui.PillTone
 import com.flow.mobile.ui.SectionHeader
@@ -116,43 +118,16 @@ private fun RefPickerField(
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var open by remember { mutableStateOf(false) }
-    val shown = options.firstOrNull { it.first == value }?.second ?: value
-    Column(modifier = modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        OutlinedButton(
-            onClick = { open = true },
-            enabled = enabled && options.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                shown.ifBlank { "Choose $label" },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(label) },
-            text = {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
-                    items(options) { option ->
-                        TextButton(
-                            onClick = { onPick(option.first); open = false },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(option.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
-        )
-    }
+    FlowSelect(
+        label = label,
+        value = value,
+        options = options.map { (key, text) -> SelectOption(key = key, label = text) },
+        onPick = onPick,
+        modifier = modifier,
+        placeholder = "Choose ${label.lowercase()}",
+        enabled = enabled,
+        searchable = options.size > 8,
+    )
 }
 
 /** Create an organization for the signed-in account. Used after signup and from Me. */

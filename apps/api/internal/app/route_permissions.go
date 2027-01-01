@@ -45,6 +45,11 @@ func requiredPermission(method, path string) string {
 			return "org.read"
 		}
 		return "people.manage"
+	case path == "/v1/worker-types" || strings.HasPrefix(path, "/v1/worker-types/"):
+		if read {
+			return "org.read"
+		}
+		return "people.manage"
 	case strings.HasPrefix(path, "/v1/employees"):
 		if read {
 			// Tax profiles, role history and documents carry sensitive pay data.

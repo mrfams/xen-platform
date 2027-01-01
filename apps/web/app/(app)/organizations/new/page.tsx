@@ -7,12 +7,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, redirectToSignIn, token, userActionFor } from "../../../../lib/api";
-import {
-  countryLabel,
-  currencyLabel,
-  defaultCurrencyFor,
-  useReference,
-} from "../../../../lib/reference";
+import { currencyLabel, defaultCurrencyFor, useReference } from "../../../../lib/reference";
+import Combobox from "../../../../lib/combobox";
 
 const TYPE_SUGGESTIONS = [
   "Company",
@@ -43,8 +39,6 @@ export default function NewOrganizationPage() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [countryQuery, setCountryQuery] = useState("");
-  const [currencyQuery, setCurrencyQuery] = useState("");
   const [activeOrgs, setActiveOrgs] = useState(0);
 
   useEffect(() => {
@@ -210,97 +204,42 @@ export default function NewOrganizationPage() {
         <div className="form-grid-2">
           <div>
             <label htmlFor="new-org-country">Country</label>
-            <input
+            <Combobox
               id="new-org-country"
-              value={countryQuery}
-              onChange={(e) => setCountryQuery(e.target.value)}
-              placeholder="Search a country"
-              autoComplete="off"
-              style={{ marginBottom: 6 }}
+              value={form.country}
+              options={(ref?.countries ?? [])
+                .slice()
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((c) => ({
+                  value: c.code,
+                  label: c.name,
+                  hint: c.default_currency ? `${c.code} · default currency ${c.default_currency}` : c.code,
+                }))}
+              onChange={onCountryChange}
+              placeholder={ref ? "Choose a country" : "Loading countries…"}
+              searchPlaceholder="Search a country"
+              emptyText="No country matches that search."
+              disabled={!ref}
+              ariaLabel="Country"
             />
-            <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid #ddd", borderRadius: 6 }}>
-              {(ref?.countries ?? [])
-                .filter(
-                  (c) =>
-                    !countryQuery.trim() ||
-                    c.name.toLowerCase().includes(countryQuery.trim().toLowerCase()) ||
-                    c.code.toLowerCase().includes(countryQuery.trim().toLowerCase()),
-                )
-                .slice(0, countryQuery.trim() ? 12 : 8)
-                .map((c) => (
-                  <button
-                    key={c.code}
-                    type="button"
-                    onClick={() => {
-                      onCountryChange(c.code);
-                      setCountryQuery("");
-                    }}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      textAlign: "left",
-                      padding: "6px 10px",
-                      background: form.country === c.code ? "#eef" : "transparent",
-                      border: "none",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {countryLabel(c)}
-                  </button>
-                ))}
-              {form.country && (
-                <div style={{ padding: "6px 10px", fontSize: 12, color: "#666" }}>
-                  Selected: {form.country}
-                </div>
-              )}
-            </div>
+            {refError && <p className="acc-note">{refError}</p>}
           </div>
           <div>
             <label htmlFor="new-org-currency">Default currency</label>
-            <input
+            <Combobox
               id="new-org-currency"
-              value={currencyQuery}
-              onChange={(e) => setCurrencyQuery(e.target.value)}
-              placeholder="Search a currency"
-              autoComplete="off"
-              style={{ marginBottom: 6 }}
+              value={form.currency}
+              options={(ref?.currencies ?? [])
+                .slice()
+                .sort((a, b) => a.code.localeCompare(b.code))
+                .map((c) => ({ value: c.code, label: currencyLabel(c) }))}
+              onChange={(code) => set("currency", code)}
+              placeholder={ref ? "Choose a currency" : "Loading currencies…"}
+              searchPlaceholder="Search a currency"
+              emptyText="No currency matches that search."
+              disabled={!ref}
+              ariaLabel="Default currency"
             />
-            <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid #ddd", borderRadius: 6 }}>
-              {(ref?.currencies ?? [])
-                .filter(
-                  (c) =>
-                    !currencyQuery.trim() ||
-                    c.code.toLowerCase().includes(currencyQuery.trim().toLowerCase()) ||
-                    c.name.toLowerCase().includes(currencyQuery.trim().toLowerCase()),
-                )
-                .slice(0, currencyQuery.trim() ? 12 : 8)
-                .map((c) => (
-                  <button
-                    key={c.code}
-                    type="button"
-                    onClick={() => {
-                      set("currency", c.code);
-                      setCurrencyQuery("");
-                    }}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      textAlign: "left",
-                      padding: "6px 10px",
-                      background: form.currency === c.code ? "#eef" : "transparent",
-                      border: "none",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {currencyLabel(c)}
-                  </button>
-                ))}
-              {form.currency && (
-                <div style={{ padding: "6px 10px", fontSize: 12, color: "#666" }}>
-                  Selected: {form.currency}
-                </div>
-              )}
-            </div>
           </div>
         </div>
         <div className="form-grid-2">

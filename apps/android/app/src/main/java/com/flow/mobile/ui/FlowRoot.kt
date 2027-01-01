@@ -229,7 +229,11 @@ private fun SignedInNav(app: AppContainer) {
             OnboardingScreen(app = app, onBack = { nav.popBackStack() })
         }
         composable("settings") {
-            SettingsScreen(app = app, onBack = { nav.popBackStack() })
+            SettingsScreen(
+                app = app,
+                onBack = { nav.popBackStack() },
+                onOpenOrganization = { nav.navigate("organization") },
+            )
         }
         composable("aging") {
             AgingScreen(app = app, onBack = { nav.popBackStack() })

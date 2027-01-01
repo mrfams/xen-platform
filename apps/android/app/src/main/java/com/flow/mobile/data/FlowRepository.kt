@@ -363,8 +363,19 @@ class FlowRepository(
 
     suspend fun updateEmployee(id: String, fields: Map<String, String>): Employee {
         val body = buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString()
-        val raw = api.request("PATCH", "/v1/employees/${enc(id)}", body)
-        return json.decodeFromString(Employee.serializer(), raw)
+        api.request("PATCH", "/v1/employees/${enc(id)}/record", body)
+        return employee(id)
+    }
+
+    suspend fun workerTypes(): List<WorkerType> =
+        api.get("/v1/worker-types", ListSerializer(WorkerType.serializer()))
+
+    suspend fun createWorkerType(code: String, name: String): WorkerType {
+        val body = buildJsonObject {
+            put("code", code.trim().lowercase())
+            put("name", name.trim())
+        }.toString()
+        return api.post("/v1/worker-types", body, WorkerType.serializer())
     }
 
     suspend fun taxProfile(id: String): TaxProfile =
@@ -381,6 +392,10 @@ class FlowRepository(
             put("extra_withholding_cents", tp.extra_withholding_cents)
             put("state_code", tp.state_code)
             put("guaranteed_net_cents", tp.guaranteed_net_cents)
+            put("tax_code", tp.tax_code)
+            put("student_loan_plan", tp.student_loan_plan)
+            put("student_loan_threshold_cents", tp.student_loan_threshold_cents)
+            put("tax_threshold_cents", tp.tax_threshold_cents)
         }.toString()
         api.postUnit("/v1/employees/${enc(id)}/tax-profile", body)
     }
@@ -499,6 +514,9 @@ class FlowRepository(
     suspend fun aging(): String =
         try { api.request("GET", "/v1/reports/aging") } catch (_: Exception) { "" }
 
+    suspend fun agingReport(): AgingReport =
+        api.get("/v1/reports/aging", AgingReport.serializer())
+
     // ---------- payroll: pay runs ----------
     suspend fun payRuns(): List<PayRun> =
         try { json.decodeFromString(ListSerializer(PayRun.serializer()), api.request("GET", "/v1/pay-runs")) } catch (_: Exception) { emptyList() }
@@ -548,9 +566,16 @@ class FlowRepository(
         try { json.decodeFromString(ListSerializer(Period.serializer()), api.request("GET", "/v1/periods")) } catch (_: Exception) { emptyList() }
 
     suspend fun lockPeriod(id: String) { api.postUnit("/v1/periods/${enc(id)}/lock") }
-    suspend fun reopenPeriod(id: String, reason: String = "") { api.postUnit("/v1/periods/${enc(id)}/reopen", buildJsonObject { put("reason", reason) }.toString()) }
-    suspend fun periodChecklist(id: String, lock: Boolean = false, force: Boolean = false): String =
-        try { api.request("POST", "/v1/periods/${enc(id)}/checklist", buildJsonObject { put("lock", lock); put("force", force) }.toString()) } catch (_: Exception) { "" }
+    suspend fun reopenPeriod(id: String, reason: String) { api.postUnit("/v1/periods/${enc(id)}/reopen", buildJsonObject { put("reason", reason) }.toString()) }
+    suspend fun periodChecklist(id: String, lock: Boolean = false, force: Boolean = false): List<PeriodCheck> {
+        val body = buildJsonObject { put("lock", lock); put("force", force) }.toString()
+        val raw = api.request("POST", "/v1/periods/${enc(id)}/checklist", body)
+        return json.decodeFromString(PeriodChecklistOut.serializer(), raw).checks
+    }
+    suspend fun createPeriod(label: String, start: String, end: String) {
+        val body = buildJsonObject { put("label", label.trim()); put("start_date", start); put("end_date", end) }.toString()
+        api.postUnit("/v1/periods", body)
+    }
 
     // ---------- bank accounts ----------
     suspend fun bankAccounts(): List<BankAccount> =
