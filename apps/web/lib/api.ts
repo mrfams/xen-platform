@@ -1245,7 +1245,8 @@ export const hrApi = {
   raises: (status = "") =>
     request<any[]>(`/v1/raise-proposals${status ? `?status=${status}` : ""}`),
   policies: () => request<any[]>("/v1/policies"),
-  createPolicy: (b: unknown) => request<any>("/v1/policies", { method: "POST", body: JSON.stringify(b) }),
+  createPolicy: (b: unknown) =>
+    request<any>("/v1/policies", { method: "POST", body: JSON.stringify(b) }),
   courses: () => request<any[]>("/v1/courses"),
   enrolments: (courseId = "", employeeId = "") => {
     const q = new URLSearchParams();
