@@ -107,3 +107,52 @@ func TestNoisyNeighbourIsContained(t *testing.T) {
 		t.Fatalf("tenant A after B's calls: %d, want 429", code)
 	}
 }
+
+// TestUserWriteLimitIsEnforced proves one user cannot flood write endpoints
+// (POST/PUT/PATCH/DELETE), while that same user's reads keep working.
+func TestUserWriteLimitIsEnforced(t *testing.T) {
+	old := rateLimitUserWritePerMinute
+	rateLimitUserWritePerMinute = 2
+	defer func() { rateLimitUserWritePerMinute = old }()
+
+	upstream := httptest.NewServer(&fakeUpstash{})
+	defer upstream.Close()
+	limiter := ratelimit.New(upstream.URL, "test-token")
+
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	guarded := redisRateLimit(limiter, ok)
+	entry := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := httpx.WithAuth(r.Context(), "tenant-a", r.Header.Get("X-Test-User"), "admin", "user")
+		guarded.ServeHTTP(w, r.WithContext(ctx))
+	})
+	srv := httptest.NewServer(entry)
+	defer srv.Close()
+
+	call := func(method, user string) int {
+		req, _ := http.NewRequest(method, srv.URL+"/v1/invoices", nil)
+		req.Header.Set("X-Test-User", user)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("request: %v", err)
+		}
+		defer res.Body.Close()
+		return res.StatusCode
+	}
+	if code := call(http.MethodPost, "user-1"); code != 200 {
+		t.Fatalf("write 1: %d, want 200", code)
+	}
+	if code := call(http.MethodPost, "user-1"); code != 200 {
+		t.Fatalf("write 2: %d, want 200", code)
+	}
+	if code := call(http.MethodPost, "user-1"); code != http.StatusTooManyRequests {
+		t.Fatalf("write 3: %d, want 429", code)
+	}
+	if code := call(http.MethodGet, "user-1"); code != 200 {
+		t.Fatalf("read after write limit: %d, want 200", code)
+	}
+	if code := call(http.MethodPost, "user-2"); code != 200 {
+		t.Fatalf("other user write: %d, want 200", code)
+	}
+}

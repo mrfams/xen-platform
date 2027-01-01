@@ -102,6 +102,31 @@ func TaxGroupFor(hasValid, hasExpired bool) (group, warning string) {
 	return "resident", ""
 }
 
+// permitDocState decides whether one permit document makes the worker a
+// valid non-resident for a pay period (ps..pe). Dates decide first: a permit
+// that expired before the period is expired, and one valid during the period
+// is valid even if it has expired since (historical payslips must not change).
+// The stored status is only a fallback when the document has no expiry date.
+func permitDocState(status, exp, iss, ps, pe string) (valid, expired bool) {
+	if iss != "" && iss > pe {
+		// Not issued yet at the end of the period.
+		return false, false
+	}
+	if exp != "" {
+		if exp < ps {
+			return false, true
+		}
+		return true, false
+	}
+	switch status {
+	case "valid", "expiring":
+		return true, false
+	case "expired":
+		return false, true
+	}
+	return false, false
+}
+
 // permitFacts reads valid/expired residence-type documents for a
 // period. If the table is missing (old database), falls back to
 // resident with no warning: facts stay facts, never invented.
@@ -121,12 +146,11 @@ func (s *Service) permitFacts(ctx context.Context, tx pgx.Tx, tenantID, employee
 		if err := rows.Scan(&status, &exp, &iss); err != nil {
 			continue
 		}
-		issuedOK := iss == "" || iss <= pe
-		expiredByDate := exp != "" && exp < ps
-		if (status == "valid" || status == "expiring") && issuedOK && !expiredByDate {
+		v, e := permitDocState(status, exp, iss, ps, pe)
+		if v {
 			valid = true
 		}
-		if status == "expired" || expiredByDate {
+		if e {
 			expired = true
 		}
 	}
@@ -146,6 +170,9 @@ type PermitInput struct {
 	IssuingCountry string `json:"issuing_country"`
 	IssuedOn       string `json:"issued_on"`
 	ExpiresOn      string `json:"expires_on"`
+	// Status is accepted for compatibility but ignored. The stored status is
+	// derived from the expiry date, and payroll uses the pay period dates.
+	Status string `json:"status,omitempty"`
 }
 
 // PermitView is one stored document.

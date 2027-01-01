@@ -441,10 +441,20 @@ func rateLimit(limiter *ratelimit.Limiter, production bool, next http.Handler) h
 // Per-minute limits for the shared limiter. They are variables so a test can
 // lower them and prove that one noisy tenant cannot use up another's budget.
 var (
-	rateLimitAuthPerMinute   = 600    // 10 per second sustained per IP and path
-	rateLimitAPIPerMinute    = 60000  // per IP and path
-	rateLimitTenantPerMinute = 300000 // whole company across all endpoints
+	rateLimitAuthPerMinute      = 600    // 10 per second sustained per IP and path
+	rateLimitAPIPerMinute       = 60000  // per IP and path
+	rateLimitTenantPerMinute    = 300000 // whole company across all endpoints
+	rateLimitUserWritePerMinute = 600    // 10 writes per second sustained per user
 )
+
+// isWriteMethod reports whether a request changes state.
+func isWriteMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	}
+	return false
+}
 
 // redisRateLimit applies fixed one-minute windows in Redis. Limits are
 // shared by every API replica and survive deploys. If Redis is unreachable
@@ -472,6 +482,15 @@ func redisRateLimit(limiter *ratelimit.Limiter, next http.Handler) http.Handler 
 				}
 			}
 		}
+		// Per-user write limit: one user cannot flood state changes such as
+		// pay runs, invoices or journals, even from many sessions.
+		if allowed && isWriteMethod(r.Method) {
+			if uid := httpx.UserID(r.Context()); uid != "" {
+				if ok, err := limiter.Allow(r.Context(), fmt.Sprintf("rl:userwrite:%s:%d", uid, window), rateLimitUserWritePerMinute, 60); err == nil && !ok {
+					allowed = false
+				}
+			}
+		}
 		if !allowed {
 			w.Header().Set("Retry-After", "1")
 			writeJSON(w, http.StatusTooManyRequests, map[string]any{
@@ -494,6 +513,7 @@ func memoryRateLimit(next http.Handler) http.Handler {
 	}
 	buckets := map[string]*bucket{}
 	tenantBuckets := map[string]*bucket{}
+	userWriteBuckets := map[string]*bucket{}
 	var evictions atomic.Int64
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		isAuth := strings.HasPrefix(r.URL.Path, "/v1/auth/")
@@ -545,6 +565,27 @@ func memoryRateLimit(next http.Handler) http.Handler {
 				}
 			}
 		}
+		// Per-user write limit: separate bucket so reads are never blocked.
+		if allowed && isWriteMethod(r.Method) {
+			if uid := httpx.UserID(r.Context()); uid != "" {
+				ub, ok := userWriteBuckets[uid]
+				if !ok {
+					ub = &bucket{tokens: float64(rateLimitUserWritePerMinute), last: now}
+					userWriteBuckets[uid] = ub
+				}
+				elapsed := now.Sub(ub.last).Seconds()
+				ub.tokens += elapsed * float64(rateLimitUserWritePerMinute) / 60
+				if ub.tokens > float64(rateLimitUserWritePerMinute) {
+					ub.tokens = float64(rateLimitUserWritePerMinute)
+				}
+				ub.last = now
+				if ub.tokens < 1 {
+					allowed = false
+				} else {
+					ub.tokens--
+				}
+			}
+		}
 		// Occasional sweep so idle IPs do not grow the map forever.
 		if evictions.Add(1)%10000 == 0 {
 			for k, v := range buckets {
@@ -555,6 +596,11 @@ func memoryRateLimit(next http.Handler) http.Handler {
 			for k, v := range tenantBuckets {
 				if now.Sub(v.last) > 10*time.Minute {
 					delete(tenantBuckets, k)
+				}
+			}
+			for k, v := range userWriteBuckets {
+				if now.Sub(v.last) > 10*time.Minute {
+					delete(userWriteBuckets, k)
 				}
 			}
 		}

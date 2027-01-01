@@ -100,6 +100,9 @@ type CreateEmployeeInput struct {
 	Location          string         `json:"location,omitempty"`
 	StrictUnique      bool           `json:"strict_unique,omitempty"`
 	CustomFields      map[string]any `json:"custom_fields"`
+	// Status is accepted for compatibility but ignored. New employees
+	// always start active.
+	Status string `json:"status,omitempty"`
 }
 
 type CreateTermInput struct {
@@ -615,6 +618,9 @@ func (s *Service) SetBankSealed(ctx context.Context, employeeID, holder, routing
 
 // AddTimeEntry records hours. Uniqueness is (employee, date, kind).
 func (s *Service) AddTimeEntry(ctx context.Context, employeeID, workDate, kind string, hours string, note string, statuses ...string) error {
+	// statuses is optional and manager-set: pending for review, or approved.
+	// The HTTP route passes the request status; callers that omit it default
+	// to approved.
 	if err := httpx.RequireRole(ctx, "manager"); err != nil {
 		return err
 	}

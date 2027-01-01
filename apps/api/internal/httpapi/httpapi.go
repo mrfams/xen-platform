@@ -572,7 +572,7 @@ func (s *Server) hr(mux *http.ServeMux) {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note); err != nil {
+		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note, in.Status); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}

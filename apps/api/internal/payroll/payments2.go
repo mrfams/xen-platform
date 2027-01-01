@@ -35,6 +35,9 @@ type ConfirmationInput struct {
 	EmployeeID string `json:"employee_id"`
 	PaidCents  int64  `json:"paid_cents"`
 	Reference  string `json:"reference"`
+	// Status is accepted for compatibility but ignored. It is derived from
+	// the paid amount against the amount due.
+	Status string `json:"status,omitempty"`
 }
 
 type ConfirmationView struct {

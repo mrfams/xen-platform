@@ -9,12 +9,13 @@ import (
 )
 
 type colInfo struct {
-	name       string
-	dataType   string
-	udtName    string
-	nullable   string
-	hasDefault bool
-	isIdentity bool
+	name        string
+	dataType    string
+	udtName     string
+	nullable    string
+	hasDefault  bool
+	isIdentity  bool
+	isGenerated bool
 }
 
 func (e *env) auditDeepTouchTables() error {
@@ -28,7 +29,15 @@ func (e *env) auditDeepTouchTables() error {
 	_ = e.store.Pool.QueryRow(e.ctx, "insert into agent_chats (tenant_id, user_id, title) values ($1::uuid,$2::uuid,'x') returning id::text", tid, uid).Scan(&chatID)
 	_ = chatID
 	_, _ = e.store.Pool.Exec(e.ctx, "insert into hr_career_paths (tenant_id, name) values ($1::uuid,'x') on conflict do nothing", tid)
-	_, _ = e.store.Pool.Exec(e.ctx, "insert into hr_onboarding_plans (tenant_id, name) values ($1::uuid,'x') on conflict do nothing", tid)
+	// Parent rows for tables whose foreign keys point at them.
+	if emp.ID != "" {
+		_ = e.execAs(tid, uid, `insert into hr_onboarding_plans (tenant_id, employee_id, kind) values ($1::uuid,$2::uuid,'onboarding') on conflict do nothing`, tid, emp.ID)
+	}
+	_ = e.execAs(tid, uid, "insert into tenant_sso (tenant_id) values ($1::uuid) on conflict do nothing", tid)
+	_ = e.execAs(tid, uid, "insert into scim_groups (tenant_id, display_name) values ($1::uuid,'deep-touch') on conflict do nothing", tid)
+	// An invoice for payments (kind=invoice_payment requires invoice_id).
+	_ = e.execAs(tid, uid, `insert into invoices (tenant_id, number, customer_name, issue_date, due_date, status, currency)
+		values ($1::uuid,'DT-1','Deep Touch',current_date,current_date,'draft','GMD') on conflict do nothing`, tid)
 
 	rows, err := e.store.Pool.Query(e.ctx, "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")
 	if err != nil {
@@ -87,7 +96,8 @@ func (e *env) auditDeepTouchTables() error {
 func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 	crows, err := e.store.Pool.Query(e.ctx,
 		`select column_name, data_type, udt_name, is_nullable,
-		        (column_default is not null) as has_default, (is_identity='YES') as is_identity
+		        (column_default is not null) as has_default, (is_identity='YES') as is_identity,
+		        (is_generated='ALWAYS') as is_generated
 		 from information_schema.columns
 		 where table_schema='public' and table_name=$1
 		 order by ordinal_position`, table)
@@ -97,7 +107,7 @@ func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 	var cols []colInfo
 	for crows.Next() {
 		var c colInfo
-		if err := crows.Scan(&c.name, &c.dataType, &c.udtName, &c.nullable, &c.hasDefault, &c.isIdentity); err != nil {
+		if err := crows.Scan(&c.name, &c.dataType, &c.udtName, &c.nullable, &c.hasDefault, &c.isIdentity, &c.isGenerated); err != nil {
 			crows.Close()
 			return err
 		}
@@ -110,11 +120,15 @@ func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 
 	fkMap := map[string][2]string{}
 	fkRows, _ := e.store.Pool.Query(e.ctx,
-		`select kcu.column_name, ccu.table_name, ccu.column_name
-		 from information_schema.table_constraints tc
-		 join information_schema.key_column_usage kcu on kcu.constraint_name=tc.constraint_name and kcu.table_schema=tc.table_schema
-		 join information_schema.constraint_column_usage ccu on ccu.constraint_name=tc.constraint_name and ccu.table_schema=tc.table_schema
-		 where tc.constraint_type='FOREIGN KEY' and tc.table_schema='public' and tc.table_name=$1`, table)
+		`select a.attname, rt.relname, ra.attname
+		 from pg_constraint c
+		 join pg_class t on t.oid = c.conrelid
+		 join pg_namespace n on n.oid = t.relnamespace
+		 join pg_class rt on rt.oid = c.confrelid
+		 join unnest(c.conkey, c.confkey) as k(conkey, confkey) on true
+		 join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.conkey
+		 join pg_attribute ra on ra.attrelid = c.confrelid and ra.attnum = k.confkey
+		 where c.contype = 'f' and n.nspname = 'public' and t.relname = $1`, table)
 	for fkRows.Next() {
 		var cn, rt, rc string
 		if err := fkRows.Scan(&cn, &rt, &rc); err == nil {
@@ -126,7 +140,7 @@ func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 	var colNames []string
 	var exprs []string
 	for _, c := range cols {
-		if c.isIdentity || c.hasDefault {
+		if c.isIdentity || c.hasDefault || c.isGenerated {
 			continue
 		}
 		colNames = append(colNames, `"`+c.name+`"`)
@@ -165,8 +179,41 @@ func (e *env) deepTouchTable(tid, uid, table string, checks []string) error {
 	return tx.Rollback(e.ctx)
 }
 
+// deepOverrides gives explicit values for columns with multi-column check
+// constraints that a per-column heuristic cannot satisfy.
+func deepOverrides(table, name string) (string, bool) {
+	switch table {
+	case "journal_lines":
+		switch name {
+		case "debit_cents":
+			return "1", true
+		case "credit_cents":
+			return "0", true
+		}
+	case "payments":
+		switch name {
+		case "kind":
+			return "'invoice_payment'", true
+		case "bill_id":
+			return "null", true
+		}
+	case "clock_punches":
+		if name == "punch_out" {
+			return "null", true
+		}
+	case "filing_preparations":
+		if name == "tax_year" {
+			return "2026", true
+		}
+	}
+	return "", false
+}
+
 func (e *env) deepExpr(tid, uid string, c colInfo, table string, fkMap map[string][2]string, checks []string) string {
 	name := strings.ToLower(c.name)
+	if v, ok := deepOverrides(table, name); ok {
+		return v
+	}
 	if name == "tenant_id" || name == "org_id" || name == "organization_id" {
 		return fmt.Sprintf("'%s'::uuid", tid)
 	}
