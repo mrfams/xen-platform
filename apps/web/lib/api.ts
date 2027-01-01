@@ -305,6 +305,21 @@ export type AgentConfig = {
 };
 
 export const agentApi = {
+  recurringJobs: () => request<any[]>("/v1/agents/recurring-jobs"),
+  createRecurringJob: (b: { name: string; goal: string; schedule: string }) =>
+    request<any>("/v1/agents/recurring-jobs", { method: "POST", body: JSON.stringify(b) }),
+  setRecurringJobEnabled: (id: string, enabled: boolean) =>
+    request(`/v1/agents/recurring-jobs/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    }),
+  deleteRecurringJob: (id: string) =>
+    request(`/v1/agents/recurring-jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runRecurringJob: (id: string) =>
+    request(`/v1/agents/recurring-jobs/${encodeURIComponent(id)}/run`, {
+      method: "POST",
+      body: "{}",
+    }),
   config: () => request<AgentConfig>("/v1/agent/config"),
   modules: () => request<{ modules: AgentConfig["modules"] }>("/v1/agent/modules"),
   listChats: async () => (await request<{ chats: AgentChat[] }>("/v1/agent/chats")).chats,

@@ -127,6 +127,12 @@ const EXTRA_DESTS: Dest[] = [
     blurb: "Review cycles, goals, salary bands, and raises",
   },
   {
+    href: "/agents",
+    label: "Agent jobs",
+    icon: <IconBot />,
+    blurb: "Recurring jobs that ask Flow to prepare work",
+  },
+  {
     href: "/workflows",
     label: "Workflows & documents",
     icon: <IconList />,
