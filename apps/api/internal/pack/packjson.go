@@ -512,7 +512,7 @@ func ApproveCatalogVersion(ctx context.Context, tx pgx.Tx, key string, version i
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("pack version %s@v%d not found or not approvable", key, version)
+		return httpx.NotFound(fmt.Sprintf("pack version %s@v%d not found or not approvable", key, version))
 	}
 	return nil
 }

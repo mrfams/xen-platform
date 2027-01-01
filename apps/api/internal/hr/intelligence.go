@@ -317,7 +317,7 @@ func (s *Service) AcknowledgePolicyVersion(ctx context.Context, versionID string
 	return s.tenant(ctx, func(tx pgx.Tx) error {
 		var policyID string
 		qerr := tx.QueryRow(ctx, `select policy_id::text from hr_policy_versions
-			where tenant_id=$1 and id=$2 and status='published'`,
+			where tenant_id=$1 and id::text=$2 and status='published'`,
 			httpx.TenantID(ctx), versionID).Scan(&policyID)
 		if qerr != nil {
 			return httpx.NotFound("published policy version not found")

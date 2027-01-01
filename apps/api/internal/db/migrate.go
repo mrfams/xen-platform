@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Migrate applies every .sql file in dir that has not run yet.
@@ -18,8 +19,21 @@ func (s *Store) Migrate(ctx context.Context, fsys fs.FS, dir string) error {
 	}
 	defer conn.Release()
 
-	if _, err := conn.Exec(ctx, "select pg_advisory_lock(hashtext('flow:migrations'))"); err != nil {
-		return fmt.Errorf("acquire migration lock: %w", err)
+	// Use try-lock polling instead of a blocking lock. This waits for another
+	// migration runner without hitting the short DB lock timeout set on the pool.
+	for {
+		var got bool
+		if err := conn.QueryRow(ctx, "select pg_try_advisory_lock(hashtext('flow:migrations'))").Scan(&got); err != nil {
+			return fmt.Errorf("acquire migration lock: %w", err)
+		}
+		if got {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("acquire migration lock: %w", ctx.Err())
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 	defer func() {
 		_, _ = conn.Exec(context.Background(), "select pg_advisory_unlock(hashtext('flow:migrations'))")

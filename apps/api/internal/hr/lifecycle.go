@@ -1236,6 +1236,14 @@ func (s *Service) AcknowledgePolicy(ctx context.Context, policyID string) error 
 		return err
 	}
 	return s.tenant(ctx, func(tx pgx.Tx) error {
+		var exists bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from hr_policies where tenant_id=$1 and id::text=$2)`,
+			httpx.TenantID(ctx), policyID).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return httpx.NotFound("policy not found")
+		}
 		tag, err := tx.Exec(ctx, `
 			insert into hr_policy_acknowledgements (tenant_id, policy_id, employee_id, acknowledged_at)
 			values ($1,$2,$3,now())
