@@ -12,7 +12,21 @@ import { formatMoney } from "../../../lib/money";
 import { badgeClass } from "../../../lib/ui";
 import { MoneyInput } from "../../../components/MoneyInput";
 
-type TabId = "invoices" | "bills" | "journals" | "payments" | "accounts";
+type TabId =
+  | "invoices"
+  | "bills"
+  | "journals"
+  | "payments"
+  | "accounts"
+  | "budgets"
+  | "purchaseOrders"
+  | "inventory"
+  | "recurringInvoices"
+  | "assets"
+  | "loans"
+  | "expenses"
+  | "paymentRuns"
+  | "imports";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "invoices", label: "Invoices" },
@@ -20,9 +34,118 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "journals", label: "Journals" },
   { id: "payments", label: "Payments" },
   { id: "accounts", label: "Chart of accounts" },
+  { id: "budgets", label: "Budgets" },
+  { id: "purchaseOrders", label: "Purchase orders" },
+  { id: "inventory", label: "Inventory" },
+  { id: "recurringInvoices", label: "Recurring invoices" },
+  { id: "assets", label: "Fixed assets" },
+  { id: "loans", label: "Intercompany loans" },
+  { id: "expenses", label: "Expenses" },
+  { id: "paymentRuns", label: "Payment runs" },
+  { id: "imports", label: "Imports" },
 ];
 
 const ACCOUNT_TYPES = ["asset", "liability", "equity", "income", "expense"];
+
+type ExtraCol = { label: string; key: string; money?: boolean; badge?: boolean };
+type ExtraTab = { load: () => Promise<any[]>; cols: ExtraCol[] };
+
+const EXTRA_TABS: Partial<Record<TabId, ExtraTab>> = {
+  budgets: {
+    load: () => api.budgets(),
+    cols: [
+      { label: "Name", key: "name" },
+      { label: "Year", key: "year" },
+      { label: "Status", key: "status", badge: true },
+      { label: "Lines", key: "lines" },
+      { label: "Planned", key: "planned_cents", money: true },
+    ],
+  },
+  purchaseOrders: {
+    load: () => api.purchaseOrders(),
+    cols: [
+      { label: "Number", key: "number" },
+      { label: "Vendor", key: "vendor_name" },
+      { label: "Issued", key: "issue_date" },
+      { label: "Status", key: "status", badge: true },
+      { label: "Lines", key: "lines" },
+    ],
+  },
+  inventory: {
+    load: () => api.inventoryItems(),
+    cols: [
+      { label: "Code", key: "code" },
+      { label: "Name", key: "name" },
+      { label: "Valuation", key: "valuation_method", badge: true },
+      { label: "Unit", key: "unit" },
+      { label: "Active", key: "active" },
+    ],
+  },
+  recurringInvoices: {
+    load: () => api.recurringInvoices(),
+    cols: [
+      { label: "Code", key: "code" },
+      { label: "Customer", key: "customer_name" },
+      { label: "Frequency", key: "frequency", badge: true },
+      { label: "Next date", key: "next_date" },
+      { label: "Last run", key: "last_run_date" },
+      { label: "Active", key: "active" },
+    ],
+  },
+  assets: {
+    load: () => api.fixedAssets(),
+    cols: [
+      { label: "Name", key: "name" },
+      { label: "Cost", key: "cost_cents", money: true },
+      { label: "Book value", key: "book_value_cents", money: true },
+      { label: "Life (months)", key: "useful_life_months" },
+      { label: "Status", key: "status", badge: true },
+    ],
+  },
+  loans: {
+    load: () => api.intercompanyLoans(),
+    cols: [
+      { label: "Code", key: "code" },
+      { label: "Lender", key: "lender_entity_code" },
+      { label: "Borrower", key: "borrower_entity_code" },
+      { label: "Principal", key: "principal_cents", money: true },
+      { label: "Rate (bps)", key: "rate_bps" },
+      { label: "Start", key: "start_date" },
+      { label: "Status", key: "status", badge: true },
+    ],
+  },
+  expenses: {
+    load: () => api.expenses(),
+    cols: [
+      { label: "Number", key: "number" },
+      { label: "Claimant", key: "claimant_name" },
+      { label: "Date", key: "claim_date" },
+      { label: "Status", key: "status", badge: true },
+      { label: "Total", key: "total_cents", money: true },
+    ],
+  },
+  paymentRuns: {
+    load: () => api.paymentRuns(),
+    cols: [
+      { label: "Number", key: "number" },
+      { label: "Status", key: "status", badge: true },
+      { label: "Run date", key: "run_date" },
+      { label: "Bank account", key: "bank_account_code" },
+      { label: "Total", key: "total_cents", money: true },
+    ],
+  },
+  imports: {
+    load: () => api.imports(),
+    cols: [
+      { label: "Kind", key: "kind" },
+      { label: "Status", key: "status", badge: true },
+      { label: "Rows", key: "total_rows" },
+      { label: "OK", key: "ok_rows" },
+      { label: "Errors", key: "error_rows" },
+      { label: "Created", key: "created_at" },
+    ],
+  },
+};
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -46,6 +169,7 @@ export default function AccountingPage() {
   const [journals, setJournals] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [extraRows, setExtraRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -106,6 +230,7 @@ export default function AccountingPage() {
       else if (tab === "bills") setBills(await api.bills());
       else if (tab === "journals") setJournals(await api.journals());
       else if (tab === "payments") setPayments(await api.payments());
+      else if (EXTRA_TABS[tab]) setExtraRows(await EXTRA_TABS[tab]!.load());
       else setAccounts(await api.accounts());
     } catch (e: any) {
       setError(userActionFor(e));
@@ -373,6 +498,7 @@ export default function AccountingPage() {
     (r) => match(r) && (!statusFilter || r.kind === statusFilter),
   );
   const shownAccounts = accounts.filter(match);
+  const shownExtra = extraRows.filter(match);
 
   const counts: Record<TabId, number> = {
     invoices: shownInvoices.length,
@@ -380,7 +506,26 @@ export default function AccountingPage() {
     journals: shownJournals.length,
     payments: shownPayments.length,
     accounts: shownAccounts.length,
+    budgets: tab === "budgets" ? shownExtra.length : 0,
+    purchaseOrders: tab === "purchaseOrders" ? shownExtra.length : 0,
+    inventory: tab === "inventory" ? shownExtra.length : 0,
+    recurringInvoices: tab === "recurringInvoices" ? shownExtra.length : 0,
+    assets: tab === "assets" ? shownExtra.length : 0,
+    loans: tab === "loans" ? shownExtra.length : 0,
+    expenses: tab === "expenses" ? shownExtra.length : 0,
+    paymentRuns: tab === "paymentRuns" ? shownExtra.length : 0,
+    imports: tab === "imports" ? shownExtra.length : 0,
   };
+  const createLabel =
+    tab === "invoices"
+      ? "New invoice"
+      : tab === "bills"
+        ? "New bill"
+        : tab === "journals"
+          ? "New journal"
+          : tab === "accounts"
+            ? "New account"
+            : "";
 
   return (
     <div>
@@ -463,19 +608,11 @@ export default function AccountingPage() {
           </select>
         )}
         <span className="spacer" />
-        <button type="button" className="primary btn-sm" onClick={() => setShowCreate((v) => !v)}>
-          {showCreate
-            ? "Close"
-            : tab === "invoices"
-              ? "New invoice"
-              : tab === "bills"
-                ? "New bill"
-                : tab === "journals"
-                  ? "New journal"
-                  : tab === "accounts"
-                    ? "New account"
-                    : ""}
-        </button>
+        {createLabel ? (
+          <button type="button" className="primary btn-sm" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? "Close" : createLabel}
+          </button>
+        ) : null}
         <button
           type="button"
           className="ghost btn-sm"
@@ -1211,6 +1348,56 @@ export default function AccountingPage() {
                         No accounts found.
                       </td>
                     </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
+
+            {EXTRA_TABS[tab] && (
+              <table>
+                <thead>
+                  <tr>
+                    {EXTRA_TABS[tab]!.cols.map((c) => (
+                      <th key={c.key} className={c.money ? "num" : undefined}>
+                        {c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownExtra.length === 0 ? (
+                    <tr>
+                      <td colSpan={EXTRA_TABS[tab]!.cols.length} className="muted">
+                        Nothing here yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    shownExtra.map((r, i) => (
+                      <tr key={String(r.id ?? i)}>
+                        {EXTRA_TABS[tab]!.cols.map((c) => {
+                          const v = r[c.key];
+                          if (c.money)
+                            return (
+                              <td key={c.key} className="num money">
+                                {typeof v === "number" ? formatMoney(v) : "—"}
+                              </td>
+                            );
+                          if (c.badge)
+                            return (
+                              <td key={c.key}>
+                                <Badge value={v} />
+                              </td>
+                            );
+                          if (typeof v === "boolean")
+                            return <td key={c.key}>{v ? "Yes" : "No"}</td>;
+                          return (
+                            <td key={c.key}>
+                              {v === null || v === undefined || v === "" ? "—" : String(v)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>

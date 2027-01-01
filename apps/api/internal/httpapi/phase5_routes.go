@@ -75,6 +75,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("GET /v1/ap-policies", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListAPPolicies(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/ap-policies", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, true) {
 			return
@@ -102,6 +110,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("GET /v1/purchase-orders", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListPurchaseOrders(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/purchase-orders", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, true) {
 			return
@@ -123,6 +139,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		out, err := s.Acct.ListPO(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/goods-receipts", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListGoodsReceipts(r.Context())
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -211,6 +235,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "paid"})
+	})
+	mux.HandleFunc("GET /v1/inventory/items", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListInventoryItems(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/inventory/items", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, true) {
@@ -366,6 +398,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 
+	mux.HandleFunc("GET /v1/recurring-invoices", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListRecurringInvoices(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/recurring-invoices", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, true) {
 			return
@@ -426,6 +466,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"id": id})
 	})
+	mux.HandleFunc("GET /v1/dunning-levels", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListDunningLevels(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/dunning-levels", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, true) {
 			return
@@ -474,6 +522,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		out, err := s.Acct.ListBankAccounts(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/bank-import-rules", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListBankImportRules(r.Context())
 		if err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -793,6 +849,14 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 			return
 		}
 		out, err := s.Acct.RollingForecast(r.Context(), r.PathValue("id"), in.Months, in.GrowthBPS)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/intercompany-loans", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListIntercompanyLoans(r.Context())
 		if err != nil {
 			httpx.WriteError(w, err)
 			return

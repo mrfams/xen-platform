@@ -850,9 +850,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ journal_id: journalId }),
     }),
+  budgets: () => request<any[]>("/v1/budgets"),
   createBudget: (b: unknown) => request("/v1/budgets", { method: "POST", body: JSON.stringify(b) }),
   budgetVsActual: (id: string) => request<any[]>(`/v1/budgets/${id}/vs-actual`),
   fixedAssets: () => request<any[]>("/v1/fixed-assets"),
+  goodsReceipts: () => request<any[]>("/v1/goods-receipts"),
+  inventoryItems: () => request<any[]>("/v1/inventory/items"),
+  recurringInvoices: () => request<any[]>("/v1/recurring-invoices"),
+  intercompanyLoans: () => request<any[]>("/v1/intercompany-loans"),
+  dunningLevels: () => request<any[]>("/v1/dunning-levels"),
+  apPolicies: () => request<any[]>("/v1/ap-policies"),
+  imports: () => request<any[]>("/v1/imports"),
+  bankImportRules: () => request<any[]>("/v1/bank-import-rules"),
   createAsset: (b: unknown) =>
     request("/v1/fixed-assets", { method: "POST", body: JSON.stringify(b) }),
   depreciateAsset: (id: string, periodMonth: string) =>
@@ -1208,6 +1217,18 @@ export const hrApi = {
     return request<any[]>(`/v1/course-enrolments${s ? `?${s}` : ""}`);
   },
   surveys: () => request<any[]>("/v1/surveys"),
+  engagementSurveys: () => request<any[]>("/v1/engagement-surveys"),
+  shiftTemplates: () => request<any[]>("/v1/shift-templates"),
+  attendanceRules: () => request<any[]>("/v1/attendance-rules"),
+  leaveAdjustments: (employeeId = "") =>
+    request<any[]>(
+      `/v1/leave-adjustments${employeeId ? `?employee_id=${encodeURIComponent(employeeId)}` : ""}`,
+    ),
+  flexEntries: (employeeId = "") =>
+    request<any[]>(
+      `/v1/flex-entries${employeeId ? `?employee_id=${encodeURIComponent(employeeId)}` : ""}`,
+    ),
+  workflowTemplates: () => request<any[]>("/v1/workflow-templates"),
   workflows: (entityType = "", state = "") => {
     const q = new URLSearchParams();
     if (entityType) q.set("entity_type", entityType);

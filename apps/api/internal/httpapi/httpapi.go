@@ -710,6 +710,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /v1/leave-adjustments", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListLeaveAdjustments(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/leave-adjustments", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			EmployeeID      string `json:"employee_id"`
@@ -1090,6 +1098,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "application/pdf")
 		w.WriteHeader(200)
 		_, _ = w.Write(pdf)
+	})
+	mux.HandleFunc("GET /v1/workflow-templates", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListWorkflowTemplates(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/workflow-templates", func(w http.ResponseWriter, r *http.Request) {
 		var in hr.WorkflowTemplateInput
@@ -1715,6 +1731,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 	})
 
 	// Phase 3: attendance rules as data.
+	mux.HandleFunc("GET /v1/attendance-rules", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListAttendanceRules(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/attendance-rules", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Code      string `json:"code"`
@@ -1734,6 +1758,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 	})
 
 	// Phase 3: flex balances.
+	mux.HandleFunc("GET /v1/flex-entries", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListFlexEntries(r.Context(), r.URL.Query().Get("employee_id"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/flex-entries", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			EmployeeID string `json:"employee_id"`
@@ -1762,6 +1794,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 	})
 
 	// Phase 3: shift templates and rotations (the roster plan).
+	mux.HandleFunc("GET /v1/shift-templates", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListShiftTemplates(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/shift-templates", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Code  string `json:"code"`
@@ -3841,6 +3881,14 @@ func (s *Server) acct(mux *http.ServeMux) {
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"status": "matched"})
+	})
+	mux.HandleFunc("GET /v1/budgets", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListBudgets(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/budgets", func(w http.ResponseWriter, r *http.Request) {
 		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {

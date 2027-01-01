@@ -20,6 +20,14 @@ import (
 // module guard applies (owner/admin always pass).
 func (s *Server) phase6(mux *http.ServeMux) {
 
+	mux.HandleFunc("GET /v1/imports", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Acct.ListImportBatches(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 	mux.HandleFunc("POST /v1/imports/csv", func(w http.ResponseWriter, r *http.Request) {
 		if httpx.ActorType(r.Context()) == "agent" {
 			hx(w, httpx.Forbidden("the agent cannot import data. A person must do it."))

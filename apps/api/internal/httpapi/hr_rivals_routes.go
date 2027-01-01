@@ -241,6 +241,18 @@ func (s *Server) hrRivals(mux *http.ServeMux) {
 
 	// ---------- engagement surveys ----------
 
+	mux.HandleFunc("GET /v1/engagement-surveys", func(w http.ResponseWriter, r *http.Request) {
+		if !manager(w, r) {
+			return
+		}
+		out, err := s.HR.ListEngagementSurveys(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+
 	mux.HandleFunc("POST /v1/engagement-surveys", func(w http.ResponseWriter, r *http.Request) {
 		if !admin(w, r) {
 			return
