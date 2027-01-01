@@ -57,6 +57,22 @@ function Empty({ children }: { children: string }) {
   return <p className="muted">{children}</p>;
 }
 
+function formatValue(v: any): string {
+  if (Array.isArray(v)) {
+    return v.map((x) => (typeof x === "object" ? formatValue(x) : String(x))).join(", ");
+  }
+  if (v && typeof v === "object") {
+    return Object.entries(v)
+      .filter(([, val]) => val !== null && val !== undefined && val !== "")
+      .map(
+        ([key, val]) =>
+          `${humanize(key)}: ${typeof val === "object" ? formatValue(val) : String(val)}`,
+      )
+      .join("; ");
+  }
+  return String(v);
+}
+
 function KeyValues({ row }: { row: Record<string, any> }) {
   const entries = Object.entries(row).filter(
     ([k, v]) => v !== null && v !== undefined && v !== "" && k !== "id" && k !== "tenant_id",
@@ -69,7 +85,7 @@ function KeyValues({ row }: { row: Record<string, any> }) {
           <dt>{humanize(k)}</dt>
           <dd>
             {typeof v === "object"
-              ? JSON.stringify(v)
+              ? formatValue(v)
               : typeof v === "boolean"
                 ? v
                   ? "Yes"
