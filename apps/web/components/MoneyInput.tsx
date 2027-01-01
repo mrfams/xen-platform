@@ -25,7 +25,9 @@ export function MoneyInput({
   id,
 }: MoneyInputProps) {
   const [text, setText] = useState<string>(() =>
-    value == null || value === "" ? "" : minorToNumber(Number(value), currency).toFixed(currencyMinorUnits(currency)),
+    value == null || value === ""
+      ? ""
+      : minorToNumber(Number(value), currency).toFixed(currencyMinorUnits(currency)),
   );
   // sync external value
   useEffect(() => {
@@ -56,6 +58,5 @@ export function MoneyInput({
     />
   );
 }
-
 
 export default MoneyInput;

@@ -32,13 +32,13 @@ export default function CareersPage() {
           </Reveal>
           <Reveal delay={70}>
             <p>
-              We do not post a long list of open roles here yet. If you want to work on
-              payroll, accounting, or agents, write to us. Tell us what you have built and
-              what you want to build next.
+              We do not post a long list of open roles here yet. If you want to work on payroll,
+              accounting, or agents, write to us. Tell us what you have built and what you want to
+              build next.
             </p>
             <p>
-              Email <a href="mailto:careers@flow.app">careers@flow.app</a> with a short
-              note and a link to your work.
+              Email <a href="mailto:careers@flow.app">careers@flow.app</a> with a short note and a
+              link to your work.
             </p>
           </Reveal>
         </div>
