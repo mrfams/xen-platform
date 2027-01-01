@@ -225,7 +225,10 @@ func (e *env) auditRouteCoverage() error {
 	var fcPeriods []any
 
 	for _, c := range calls {
-		code, resp, _ := e.api(c.tok, c.method, c.path, c.body)
+		code, resp, raw := e.api(c.tok, c.method, c.path, c.body)
+		if code < 200 || code >= 300 {
+			fmt.Printf("  rc non2xx: %s %s -> %d %s\n", c.method, c.path, code, trunc(raw, 120))
+		}
 		// capture ids
 		if c.path == "/v1/scim/v2/Users" && c.method == "POST" && code >= 200 && code < 300 {
 			createdUserID = jstr(resp, "id")
