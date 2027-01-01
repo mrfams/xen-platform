@@ -33,11 +33,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -238,6 +241,10 @@ fun EmployeeCreateScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var jobTitle by rememberSaveable { mutableStateOf("") }
     var startDate by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var nationality by rememberSaveable { mutableStateOf("") }
+    var dateOfBirth by rememberSaveable { mutableStateOf("") }
+    var showStart by remember { mutableStateOf(false) }
+    var showDob by remember { mutableStateOf(false) }
     var workerType by rememberSaveable { mutableStateOf("employee") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -255,7 +262,15 @@ fun EmployeeCreateScreen(
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = jobTitle, onValueChange = { jobTitle = it; error = "" }, label = "Job title", enabled = !busy)
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = startDate, onValueChange = { startDate = it; error = "" }, label = "Start date (YYYY-MM-DD)", enabled = !busy)
+            OutlinedButton(onClick = { showStart = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Start date: $startDate")
+            }
+            Spacer(Modifier.height(12.dp))
+            FlowTextField(value = nationality, onValueChange = { nationality = it; error = "" }, label = "Nationality", enabled = !busy)
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { showDob = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (dateOfBirth.isBlank()) "Date of birth (optional)" else "Date of birth: $dateOfBirth")
+            }
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = workerType, onValueChange = { workerType = it; error = "" }, label = "Worker type", enabled = !busy, placeholder = "employee, contractor, …")
         }
@@ -271,7 +286,7 @@ fun EmployeeCreateScreen(
                 error = ""
                 scope.launch {
                     try {
-                        val e = repo.createEmployee(firstName, lastName, email, jobTitle, startDate, workerType)
+                        val e = repo.createEmployee(firstName, lastName, email, jobTitle, startDate, workerType, nationality, dateOfBirth)
                         onCreated(e.id)
                     } catch (ex: ApiException) {
                         error = ex.message
@@ -284,6 +299,40 @@ fun EmployeeCreateScreen(
             },
         )
         Spacer(Modifier.height(28.dp))
+    }
+    if (showStart) {
+        val state = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showStart = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ms = state.selectedDateMillis
+                    if (ms != null) {
+                        val d = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                        startDate = d.toString()
+                    }
+                    showStart = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showStart = false }) { Text("Cancel") } },
+        ) { DatePicker(state = state) }
+    }
+    if (showDob) {
+        val state = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDob = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ms = state.selectedDateMillis
+                    if (ms != null) {
+                        val d = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                        dateOfBirth = d.toString()
+                    }
+                    showDob = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDob = false }) { Text("Cancel") } },
+        ) { DatePicker(state = state) }
     }
 }
 

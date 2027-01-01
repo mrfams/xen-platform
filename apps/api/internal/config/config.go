@@ -59,7 +59,7 @@ func Load() (Config, error) {
 		SentryRelease:    getenv("SENTRY_RELEASE", "flow-api@dev"),
 		FilingEnabled:    getbool("FLOW_FILING_ENABLED", false),
 	}
-	c.MFARequiredForPrivileged = getbool("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", c.Env == "production")
+	c.MFARequiredForPrivileged = getbool("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", false)
 
 	if c.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")

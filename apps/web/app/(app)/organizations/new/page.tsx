@@ -43,6 +43,8 @@ export default function NewOrganizationPage() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [countryQuery, setCountryQuery] = useState("");
+  const [currencyQuery, setCurrencyQuery] = useState("");
   const [activeOrgs, setActiveOrgs] = useState(0);
 
   useEffect(() => {
@@ -208,41 +210,97 @@ export default function NewOrganizationPage() {
         <div className="form-grid-2">
           <div>
             <label htmlFor="new-org-country">Country</label>
-            <select
+            <input
               id="new-org-country"
-              value={form.country}
-              onChange={(e) => onCountryChange(e.target.value)}
-              required
-            >
-              <option value="">Choose a country</option>
-              {(ref?.countries ?? []).map((c) => (
-                <option key={c.code} value={c.code}>
-                  {countryLabel(c)}
-                </option>
-              ))}
-              {form.country && !(ref?.countries ?? []).some((c) => c.code === form.country) && (
-                <option value={form.country}>{form.country}</option>
+              value={countryQuery}
+              onChange={(e) => setCountryQuery(e.target.value)}
+              placeholder="Search a country"
+              autoComplete="off"
+              style={{ marginBottom: 6 }}
+            />
+            <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid #ddd", borderRadius: 6 }}>
+              {(ref?.countries ?? [])
+                .filter(
+                  (c) =>
+                    !countryQuery.trim() ||
+                    c.name.toLowerCase().includes(countryQuery.trim().toLowerCase()) ||
+                    c.code.toLowerCase().includes(countryQuery.trim().toLowerCase()),
+                )
+                .slice(0, countryQuery.trim() ? 12 : 8)
+                .map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => {
+                      onCountryChange(c.code);
+                      setCountryQuery("");
+                    }}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      textAlign: "left",
+                      padding: "6px 10px",
+                      background: form.country === c.code ? "#eef" : "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {countryLabel(c)}
+                  </button>
+                ))}
+              {form.country && (
+                <div style={{ padding: "6px 10px", fontSize: 12, color: "#666" }}>
+                  Selected: {form.country}
+                </div>
               )}
-            </select>
+            </div>
           </div>
           <div>
             <label htmlFor="new-org-currency">Default currency</label>
-            <select
+            <input
               id="new-org-currency"
-              value={form.currency}
-              onChange={(e) => set("currency", e.target.value)}
-              required
-            >
-              <option value="">Choose a currency</option>
-              {(ref?.currencies ?? []).map((c) => (
-                <option key={c.code} value={c.code}>
-                  {currencyLabel(c)}
-                </option>
-              ))}
-              {form.currency && !(ref?.currencies ?? []).some((c) => c.code === form.currency) && (
-                <option value={form.currency}>{form.currency}</option>
+              value={currencyQuery}
+              onChange={(e) => setCurrencyQuery(e.target.value)}
+              placeholder="Search a currency"
+              autoComplete="off"
+              style={{ marginBottom: 6 }}
+            />
+            <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid #ddd", borderRadius: 6 }}>
+              {(ref?.currencies ?? [])
+                .filter(
+                  (c) =>
+                    !currencyQuery.trim() ||
+                    c.code.toLowerCase().includes(currencyQuery.trim().toLowerCase()) ||
+                    c.name.toLowerCase().includes(currencyQuery.trim().toLowerCase()),
+                )
+                .slice(0, currencyQuery.trim() ? 12 : 8)
+                .map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => {
+                      set("currency", c.code);
+                      setCurrencyQuery("");
+                    }}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      textAlign: "left",
+                      padding: "6px 10px",
+                      background: form.currency === c.code ? "#eef" : "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {currencyLabel(c)}
+                  </button>
+                ))}
+              {form.currency && (
+                <div style={{ padding: "6px 10px", fontSize: 12, color: "#666" }}>
+                  Selected: {form.currency}
+                </div>
               )}
-            </select>
+            </div>
           </div>
         </div>
         <div className="form-grid-2">

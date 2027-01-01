@@ -345,6 +345,8 @@ class FlowRepository(
         jobTitle: String,
         startDate: String,
         workerType: String = "employee",
+        nationality: String = "",
+        dateOfBirth: String = "",
     ): Employee {
         val body = buildJsonObject {
             put("first_name", firstName.trim())
@@ -353,6 +355,8 @@ class FlowRepository(
             if (jobTitle.isNotBlank()) put("job_title", jobTitle.trim())
             put("start_date", startDate.trim())
             if (workerType.isNotBlank()) put("worker_type", workerType.trim())
+            if (nationality.isNotBlank()) put("nationality", nationality.trim())
+            if (dateOfBirth.isNotBlank()) put("date_of_birth", dateOfBirth.trim())
         }.toString()
         return api.post("/v1/employees", body, Employee.serializer())
     }
