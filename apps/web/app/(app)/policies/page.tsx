@@ -247,7 +247,7 @@ export default function PoliciesPage() {
                               onClick={() =>
                                 void run(
                                   v.id,
-                                  () => hrApi.publishPolicyVersion(v.id),
+                                  () => hrApi.publishPolicyVersion(selected, v.id),
                                   "Version published.",
                                 )
                               }
@@ -262,7 +262,7 @@ export default function PoliciesPage() {
                               onClick={() =>
                                 void run(
                                   v.id,
-                                  () => hrApi.acknowledgePolicyVersion(v.id),
+                                  () => hrApi.acknowledgePolicyVersion(selected, v.id),
                                   "Acknowledged.",
                                 )
                               }
