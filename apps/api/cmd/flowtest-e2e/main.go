@@ -152,7 +152,7 @@ func main() {
 		must(err, prefix+"set bank")
 
 		// Approval limits: limit below gross, second approver required.
-		_, err = pay.SetApprovalLimits(prepCtx, payroll.ApprovalLimitsInput{LimitCents: 1, SecondApprover: true, AgentMaxCents: 0})
+		_, err = pay.SetApprovalLimits(apprCtx, payroll.ApprovalLimitsInput{LimitCents: 1, SecondApprover: true, AgentMaxCents: 0})
 		must(err, prefix+"set approval limits")
 
 		runID, err := pay.CreateRun(prepCtx, prefix+"run", "2026-01-01", "2026-01-31", "2026-02-01")
