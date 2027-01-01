@@ -315,7 +315,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
 		}
 		// MFA enforcement for privileged roles on write actions (production default).
-		if mfaEnforced(s.Cfg.MFARequiredForPrivileged, role, r.Method) {
+		if mfaEnforced(s.Cfg.MFARequiredForPrivileged, role, r.Method, r.URL.Path) {
 			var enabled bool
 			_ = s.Store.WithUser(ctx, cuid, func(tx pgx.Tx) error {
 				return tx.QueryRow(ctx, `select totp_enabled from users where id=$1`, cuid).Scan(&enabled)
@@ -344,7 +344,12 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 // mfaEnforced reports whether this request needs the caller to have TOTP
 // enabled. Only privileged roles on write methods are gated, and only when
 // the deployment turns the rule on (production default).
-func mfaEnforced(cfgMFA bool, role, method string) bool {
+func mfaEnforced(cfgMFA bool, role, method, path string) bool {
+	// Self-service actions (clocking in, leave requests, own profile) never
+	// require MFA, even for privileged roles acting on their own record.
+	if strings.HasPrefix(path, "/v1/me/") || path == "/v1/time-entries" || strings.HasPrefix(path, "/v1/time-entries/") {
+		return false
+	}
 	return cfgMFA && isPrivilegedRole(role) && isWriteMethod(method)
 }
 
