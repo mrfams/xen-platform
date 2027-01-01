@@ -1229,6 +1229,13 @@ export const hrApi = {
       `/v1/flex-entries${employeeId ? `?employee_id=${encodeURIComponent(employeeId)}` : ""}`,
     ),
   workflowTemplates: () => request<any[]>("/v1/workflow-templates"),
+  workflowDefinitions: () => request<any[]>("/v1/workflow-definitions"),
+  saveWorkflowDefinition: (b: unknown) =>
+    request<any>("/v1/workflow-definitions", { method: "POST", body: JSON.stringify(b) }),
+  documentTemplates: (key = "") =>
+    request<any[]>(`/v1/document-templates${key ? `?key=${encodeURIComponent(key)}` : ""}`),
+  saveDocumentTemplate: (b: unknown) =>
+    request<any>("/v1/document-templates", { method: "POST", body: JSON.stringify(b) }),
   workflows: (entityType = "", state = "") => {
     const q = new URLSearchParams();
     if (entityType) q.set("entity_type", entityType);

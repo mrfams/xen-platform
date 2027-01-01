@@ -127,6 +127,12 @@ const EXTRA_DESTS: Dest[] = [
     blurb: "Review cycles, goals, salary bands, and raises",
   },
   {
+    href: "/workflows",
+    label: "Workflows & documents",
+    icon: <IconList />,
+    blurb: "Author workflow steps and document templates as versions",
+  },
+  {
     href: "/accounting",
     label: "Accounting",
     icon: <IconList />,

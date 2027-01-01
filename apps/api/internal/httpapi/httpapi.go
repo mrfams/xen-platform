@@ -4289,6 +4289,61 @@ func (s *Server) flex(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /v1/workflow-definitions", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Meta.ListWorkflowDefs(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/workflow-definitions", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Key   string         `json:"key"`
+			Label string         `json:"label"`
+			Steps []meta.StepDef `json:"steps"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		out, err := s.Meta.SaveWorkflowDef(r.Context(), in.Key, in.Label, in.Steps)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
+	mux.HandleFunc("GET /v1/document-templates", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.Meta.ListDocumentTemplates(r.Context(), r.URL.Query().Get("key"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("POST /v1/document-templates", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Key    string `json:"key"`
+			Kind   string `json:"kind"`
+			Body   string `json:"body"`
+			Active *bool  `json:"active"`
+		}
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		active := true
+		if in.Active != nil {
+			active = *in.Active
+		}
+		out, err := s.Meta.SaveDocumentTemplate(r.Context(), in.Key, in.Kind, in.Body, active)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 201, out)
+	})
 	mux.HandleFunc("GET /v1/rules", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.Rules.List(r.Context())
 		if err != nil {
