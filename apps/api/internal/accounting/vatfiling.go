@@ -80,7 +80,7 @@ func (s *Service) CreateDraftVATFiling(ctx context.Context, from, to, note strin
 		}
 		if qerr := tx.QueryRow(ctx, `
 			insert into vat_filings (tenant_id, from_date, to_date, rows, output_cents, input_cents, net_cents, note, created_by)
-			values ($1,$2::date,$3::date,$4,$5,$6,$7,nullif($8,''),nullif($9,'')::uuid)
+			values ($1,$2::date,$3::date,$4,$5,$6,$7,coalesce(nullif($8,''),''),nullif($9,'')::uuid)
 			returning id::text, created_at::text`, tid, from, to, raw, output, input, net, strings.TrimSpace(note), httpx.UserID(ctx)).Scan(&out.ID, &out.CreatedAt); qerr != nil {
 			return qerr
 		}

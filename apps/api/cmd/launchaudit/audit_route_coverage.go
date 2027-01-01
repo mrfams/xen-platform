@@ -47,6 +47,15 @@ func (e *env) auditRouteCoverage() error {
 	})
 	billID := jstr(bill, "id")
 	fmt.Println("DEBUG billID", billID)
+	prCode, prResp, _ := e.api(token, "POST", "/v1/payment-runs", map[string]any{
+		"number": "RC-PR-" + e.uniq(), "run_date": "2026-02-01", "bank_account_code": "1010",
+		"lines": []map[string]any{{"bill_id": billID, "amount_cents": 50000}},
+	})
+	prID := jstr(prResp, "id")
+	if prID != "" {
+		e.api(token, "GET", "/v1/payment-runs/"+prID+"/file.csv", nil)
+	}
+	_ = prCode
 
 	// Recurring job.
 	code, job, _ := e.api(token, "POST", "/v1/agents/recurring-jobs", map[string]any{"name": "RC job", "goal": "prepare", "schedule": "daily"})
@@ -189,7 +198,7 @@ func (e *env) auditRouteCoverage() error {
 		{"POST", "/v1/vat-filings", map[string]any{"from": "2026-01-01", "to": "2026-01-31"}, token},
 		{"GET", "/v1/budgets", nil, token},
 		{"GET", "/v1/workflow-definitions", nil, token},
-		{"POST", "/v1/workflow-definitions", map[string]any{"key": "rcwf", "label": "RC wf", "steps": []map[string]any{{"name": "s"}}}, token},
+		{"POST", "/v1/workflow-definitions", map[string]any{"key": "rcwf", "label": "RC wf", "steps": []map[string]any{{"key": "s1", "label": "Step 1"}}}, token},
 		{"GET", "/v1/document-templates", nil, token},
 		{"POST", "/v1/document-templates", map[string]any{"key": "rc.doc2", "kind": "note", "body": "hi"}, token},
 		{"POST", "/v1/rules/" + ruleID + "/deactivate", map[string]any{}, token},
@@ -250,7 +259,9 @@ func (e *env) auditRouteCoverage() error {
 	var createdUserID, createdGroupID, vatFilingID, purgeReqID string
 	for _, c := range calls {
 		code, resp, raw := e.api(c.tok, c.method, c.path, c.body)
-		_ = raw
+		if code < 200 || code >= 300 {
+			fmt.Printf("  rc non2xx: %s %s -> %d %s\n", c.method, c.path, code, trunc(raw, 120))
+		}
 		if c.path == "/scim/v2/Users" && c.method == "POST" && code >= 200 && code < 300 {
 			createdUserID = jstr(resp, "id")
 		}
@@ -298,7 +309,8 @@ func (e *env) auditRouteCoverage() error {
 		e.api(token, "POST", "/v1/organizations/"+tid+"/purge/"+purgeReqID+"/approve", map[string]any{})
 	}
 	if periodID != "" {
-		e.api(token, "POST", "/v1/periods/"+periodID+"/reopen", map[string]any{"reason": "audit"})
+		e.api(token, "POST", "/v1/periods/"+periodID+"/lock", map[string]any{})
+		e.api(token, "POST", "/v1/periods/"+periodID+"/reopen", map[string]any{"reason": "audit reopen"})
 	}
 	if fcID != "" {
 		e.api(token, "POST", "/v1/fiscal-calendars/"+fcID+"/generate-periods", map[string]any{})
