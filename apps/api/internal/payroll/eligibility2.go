@@ -83,6 +83,12 @@ func parseDate(s string) (string, error) {
 // for the same key closes the open row at the day before from_date,
 // so history stays readable for past runs.
 func (s *Service) SetAttribute(ctx context.Context, in AttributeInput) (AttributeView, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return AttributeView{}, err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return AttributeView{}, httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	in2, err := validateAttribute(in)
 	if err != nil {
 		return AttributeView{}, err
@@ -167,6 +173,12 @@ var allowedTargetTypes = map[string]bool{
 }
 
 func (s *Service) AssignStructureToTarget(ctx context.Context, in StructureTargetInput) error {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	in.TargetType = strings.ToLower(strings.TrimSpace(in.TargetType))
 	if in.StructureCode == "" {
 		in.StructureCode = in.StructureID
@@ -265,6 +277,12 @@ func DefaultLeaveCatalog() []LeaveTypeInput {
 
 // UpsertLeaveType stores one catalog row for the tenant.
 func (s *Service) UpsertLeaveType(ctx context.Context, in LeaveTypeInput) error {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	in.Code = strings.ToLower(strings.TrimSpace(in.Code))
 	if in.Code == "" || strings.TrimSpace(in.Name) == "" {
 		return httpx.BadRequest("code and name required")

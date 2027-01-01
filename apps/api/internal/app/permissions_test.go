@@ -67,7 +67,7 @@ func TestPermissionCatalogEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join("..", "..", "..", "..", "tools", "permission-gate-evidence.json")
+	target := filepath.Join("..", "..", "..", "..", "artifacts", "permission-gate-evidence.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		t.Fatalf("create tools dir: %v", err)
 	}

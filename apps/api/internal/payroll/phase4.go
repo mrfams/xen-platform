@@ -181,17 +181,14 @@ type PensionEnrollmentInput struct {
 	EmployerBPS     *int   `json:"employer_bps,omitempty"`
 	SalarySacrifice *bool  `json:"salary_sacrifice,omitempty"`
 	EffectiveFrom   string `json:"effective_from"`
-	Status          string `json:"status,omitempty"`
 }
 
 func (s *Service) CreatePensionEnrollment(ctx context.Context, in PensionEnrollmentInput) (string, error) {
 	if in.EmployeeID == "" || in.EffectiveFrom == "" {
 		return "", httpx.BadRequest("employee_id and effective_from are required")
 	}
-	status := in.Status
-	if status == "" {
-		status = "active"
-	}
+	// Status is system-managed: new enrollments start active.
+	status := "active"
 	tenantID := httpx.TenantID(ctx)
 	var id string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {

@@ -145,6 +145,30 @@ func main() {
 		}
 		writeJSON(w, 200, res)
 	}))
+	// Background agent checks (always-running): urgent detectors hourly,
+	// full (including non-urgent) detectors once a day.
+	go func() {
+		t := time.NewTicker(1 * time.Hour)
+		defer t.Stop()
+		daily := time.NewTicker(24 * time.Hour)
+		defer daily.Stop()
+		// Run once shortly after startup.
+		time.Sleep(30 * time.Second)
+		svc.RunAgentDetectors(ctx, false)
+		svc.RunDueRecurringJobs(ctx)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				svc.RunAgentDetectors(ctx, true)
+				svc.RunDueRecurringJobs(ctx)
+			case <-daily.C:
+				svc.RunAgentDetectors(ctx, false)
+			}
+		}
+	}()
+
 	// Background outbox worker (in-process until Trigger.dev is configured).
 	go func() {
 		t := time.NewTicker(15 * time.Second)

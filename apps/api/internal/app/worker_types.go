@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -20,12 +21,34 @@ type WorkerTypeView struct {
 }
 
 type WorkerTypeInput struct {
-	Code             string `json:"code"`
+	Code             string `json:"code,omitempty"`
 	Name             string `json:"name"`
 	BenefitsEligible *bool  `json:"benefits_eligible,omitempty"`
 }
 
 var workerTypeCodeRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+
+// slugWorkerTypeCode turns a human name into a system-owned code.
+func slugWorkerTypeCode(name string) string {
+	s := strings.ToLower(strings.TrimSpace(name))
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else if r == ' ' || r == '-' || r == '_' {
+			b.WriteRune('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	out = regexp.MustCompile(`-+`).ReplaceAllString(out, "-")
+	if out == "" {
+		out = "worker-type"
+	}
+	if len(out) > 40 {
+		out = out[:40]
+	}
+	return out
+}
 
 // ListWorkerTypes returns the worker types of the active organization.
 func (s *Service) ListWorkerTypes(ctx context.Context) ([]WorkerTypeView, error) {
@@ -58,13 +81,18 @@ func (s *Service) CreateWorkerType(ctx context.Context, in WorkerTypeInput) (Wor
 	if err := httpx.RequirePermission(ctx, "people.manage"); err != nil {
 		return WorkerTypeView{}, err
 	}
-	code := strings.ToLower(strings.TrimSpace(in.Code))
 	name := strings.TrimSpace(in.Name)
-	if !workerTypeCodeRe.MatchString(code) {
-		return WorkerTypeView{}, httpx.BadRequest("worker type code must use lowercase letters, numbers, dashes or underscores")
-	}
 	if name == "" {
 		return WorkerTypeView{}, httpx.BadRequest("worker type name is required")
+	}
+	// Auto-generate the code from the name when the caller does not supply one.
+	// Users never enter worker type codes; the system owns them.
+	code := strings.ToLower(strings.TrimSpace(in.Code))
+	if code == "" {
+		code = slugWorkerTypeCode(name)
+	}
+	if !workerTypeCodeRe.MatchString(code) {
+		return WorkerTypeView{}, httpx.BadRequest("worker type code must use lowercase letters, numbers, dashes or underscores")
 	}
 	if len(name) > 80 {
 		return WorkerTypeView{}, httpx.BadRequest("worker type name is too long")
@@ -75,11 +103,24 @@ func (s *Service) CreateWorkerType(ctx context.Context, in WorkerTypeInput) (Wor
 	}
 	var out WorkerTypeView
 	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {
+		// Ensure a unique code for this tenant; never overwrite an existing type.
+		base := code
+		for i := 2; ; i++ {
+			var exists bool
+			if err := tx.QueryRow(ctx, `select exists(select 1 from worker_types where tenant_id=$1 and code=$2)`, httpx.TenantID(ctx), code).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				break
+			}
+			code = fmt.Sprintf("%s-%d", base, i)
+			if !workerTypeCodeRe.MatchString(code) {
+				return httpx.BadRequest("worker type code too long")
+			}
+		}
 		err := tx.QueryRow(ctx, `
 			insert into worker_types (tenant_id, code, name, benefits_eligible)
 			values ($1,$2,$3,$4)
-			on conflict (tenant_id, code) do update
-			  set name=excluded.name, benefits_eligible=excluded.benefits_eligible
 			returning id::text, code, name, benefits_eligible`,
 			httpx.TenantID(ctx), code, name, benefits).Scan(&out.ID, &out.Code, &out.Name, &out.BenefitsEligible)
 		if err != nil {

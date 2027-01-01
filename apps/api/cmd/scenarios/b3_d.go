@@ -742,7 +742,7 @@ func life103(h *H) Res {
 	r := Res{}
 	tid, uid := b3New(h, "Work Auth")
 	ctx := b3Ctx(tid, uid, "admin")
-	emp, _ := h.createEmp(tid, uid, hr.CreateEmployeeInput{FirstName: "Unauthorized", LastName: "Life", Status: "probation"})
+	emp, _ := h.createEmp(tid, uid, hr.CreateEmployeeInput{FirstName: "Unauthorized", LastName: "Life"})
 	// Set work permit fields through UpdateEmployeeRecord (allowed fields).
 	uerr := h.hr.UpdateEmployeeRecord(ctx, emp.ID, map[string]any{"work_permit_ref": "PENDING-REF", "work_permit_expiry": "2026-11-30"})
 	verCols := b3Num(h, tid, uid, `select count(*) from information_schema.columns where table_name in ('employees','employee_documents') and column_name in ('work_authorized','authorization_verified','verification_status','verified_by','verified_at')`)

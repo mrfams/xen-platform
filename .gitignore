@@ -41,3 +41,5 @@ google-services.json
 *.keystore
 *.aab
 *.apk
+
+run_with_env.sh

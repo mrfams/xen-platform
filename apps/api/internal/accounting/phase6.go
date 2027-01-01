@@ -23,6 +23,7 @@ import (
 
 	"flow/api/internal/audit"
 	"flow/api/internal/httpx"
+	"flow/api/internal/payroll"
 )
 
 // ---------- Webhook HTTP delivery (called from the outbox tick) ----------
@@ -397,8 +398,8 @@ func importEmployeeRow(ctx context.Context, tx pgx.Tx, tid, first, last, email, 
 	if _, err := time.Parse("2006-01-02", start); err != nil {
 		return "start_date must be a valid YYYY-MM-DD date", ""
 	}
-	if freq != "" && freq != "weekly" && freq != "biweekly" && freq != "semimonthly" && freq != "monthly" {
-		return "pay_frequency must be weekly, biweekly, semimonthly or monthly", ""
+	if freq != "" && !payroll.ValidPayFrequency(freq) {
+		return "pay_frequency must be weekly, biweekly, semimonthly, monthly, or every:N:days/weeks", ""
 	}
 	if amountStr != "" {
 		if amt, perr := strconv.ParseInt(amountStr, 10, 64); perr != nil || amt < 0 {

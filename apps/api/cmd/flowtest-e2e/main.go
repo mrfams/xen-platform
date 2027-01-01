@@ -404,7 +404,7 @@ func main() {
 		}
 		fmt.Printf("ok %spayment file checksum verified (batch %s)\n", prefix, pf.BatchID)
 		empCtxID := empID
-		confIn := []payroll.ConfirmationInput{{EmployeeID: empCtxID, PaidCents: 1, Status: "paid"}}
+		confIn := []payroll.ConfirmationInput{{EmployeeID: empCtxID, PaidCents: 1}}
 		if _, err := pay.RecordConfirmations(apprCtx, runID, pf.Scheme, confIn); err == nil {
 			// approver is not the preparer, approve first then confirm
 		}

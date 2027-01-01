@@ -60,6 +60,7 @@ func (s *Server) Routes() http.Handler {
 	s.featureFlags(mux)
 	s.quotas(mux)
 	s.notifications(mux)
+	s.agents(mux)
 	s.oidc(mux)
 	s.scim(mux)
 	s.scimTokenRoutes(mux)
@@ -571,7 +572,7 @@ func (s *Server) hr(mux *http.ServeMux) {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note, in.Status); err != nil {
+		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
@@ -1850,6 +1851,10 @@ func (s *Server) hr(mux *http.ServeMux) {
 
 func (s *Server) pay(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/pay-cycles", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "admin"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Frequency  string `json:"frequency"`
 			AnchorDate string `json:"anchor_date"`
@@ -1880,6 +1885,10 @@ func (s *Server) pay(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]any{"period_start": ps, "period_end": pe, "pay_date": pe})
 	})
 	mux.HandleFunc("POST /v1/pay-adjustments", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in payroll.AdjustmentInput
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -1901,6 +1910,10 @@ func (s *Server) pay(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/pay-runs", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Label       string `json:"label"`
 			PeriodStart string `json:"period_start"`
@@ -1921,6 +1934,10 @@ func (s *Server) pay(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 201, map[string]string{"id": id})
 	})
 	mux.HandleFunc("POST /v1/pay-runs/{id}/calculate", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		out, err := s.Payroll.Calculate(r.Context(), r.PathValue("id"))
 		if err != nil {
 			// Missing statutory setup is a user-fixable state, not a server error.
@@ -1934,6 +1951,10 @@ func (s *Server) pay(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/pay-runs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		out, err := s.Payroll.GetRun(r.Context(), r.PathValue("id"))
 		if err != nil {
 			httpx.WriteError(w, err)
@@ -1942,6 +1963,10 @@ func (s *Server) pay(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("GET /v1/pay-runs", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		limit, offset := httpx.ParsePagination(r)
 		out, err := s.Payroll.ListRuns(r.Context(), limit, offset)
 		if err != nil {
@@ -3246,6 +3271,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/accounts", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Code   string `json:"code"`
 			Name   string `json:"name"`
@@ -3271,6 +3300,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/periods", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Label string `json:"label"`
 			Start string `json:"start_date"`
@@ -3287,6 +3320,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 201, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("POST /v1/periods/{id}/reopen", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Reason string `json:"reason"`
 		}
@@ -3299,6 +3336,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 	})
 
 	mux.HandleFunc("POST /v1/periods/{id}/lock", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		if err := s.Acct.ClosePeriod(r.Context(), r.PathValue("id")); err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -3306,6 +3347,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "locked"})
 	})
 	mux.HandleFunc("POST /v1/journals", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Date        string                        `json:"date"`
 			Memo        string                        `json:"memo"`
@@ -3326,6 +3371,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 201, map[string]string{"id": id, "number": num})
 	})
 	mux.HandleFunc("POST /v1/journals/{id}/reverse", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		rev, err := s.Acct.ReverseJournal(r.Context(), r.PathValue("id"))
 		if err != nil {
 			httpx.WriteError(w, err)
@@ -3343,6 +3392,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/invoices", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Number   string                    `json:"number"`
 			Customer string                    `json:"customer_name"`
@@ -3365,6 +3418,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 201, map[string]string{"id": id})
 	})
 	mux.HandleFunc("POST /v1/bills", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Number          string                    `json:"number"`
 			Vendor          string                    `json:"vendor_name"`
@@ -3410,6 +3467,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/bills/{id}/approve", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		if err := s.Acct.ApproveBill(r.Context(), r.PathValue("id")); err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -3417,6 +3478,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "approved"})
 	})
 	mux.HandleFunc("POST /v1/bills/{id}/post", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		jid, err := s.Acct.PostBill(r.Context(), r.PathValue("id"))
 		if err != nil {
 			httpx.WriteError(w, err)
@@ -3425,6 +3490,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "posted", "journal_id": jid})
 	})
 	mux.HandleFunc("POST /v1/invoices/{id}/void", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		if err := s.Acct.VoidInvoice(r.Context(), r.PathValue("id")); err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -3442,6 +3511,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/invoices/{id}/hold", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Reason string `json:"reason"`
 		}
@@ -3453,6 +3526,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "held"})
 	})
 	mux.HandleFunc("POST /v1/invoices/{id}/release", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		if err := s.Acct.ReleaseInvoiceHold(r.Context(), r.PathValue("id")); err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -3460,6 +3537,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "released"})
 	})
 	mux.HandleFunc("POST /v1/invoices/{id}/write-off", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Reason string `json:"reason"`
 			Date   string `json:"date"`
@@ -3473,6 +3554,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/bills/{id}/hold", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Reason string `json:"reason"`
 		}
@@ -3484,6 +3569,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "held"})
 	})
 	mux.HandleFunc("POST /v1/bills/{id}/release", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		if err := s.Acct.ReleaseBillHold(r.Context(), r.PathValue("id")); err != nil {
 			httpx.WriteError(w, err)
 			return
@@ -3506,6 +3595,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/vat-filings", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			From string `json:"from"`
 			To   string `json:"to"`
@@ -3520,6 +3613,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 201, out)
 	})
 	mux.HandleFunc("POST /v1/vat-filings/{id}/file", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Reference string `json:"reference"`
 		}
@@ -3552,6 +3649,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 	})
 
 	mux.HandleFunc("POST /v1/credit-notes", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in accounting.CreditNoteInput
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -3573,6 +3674,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/credit-notes/{id}/issue", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		jid, err := s.Acct.IssueCreditNote(r.Context(), r.PathValue("id"))
 		if err != nil {
 			httpx.WriteError(w, err)
@@ -3589,6 +3694,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/parties", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in accounting.PartyInput
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -3602,6 +3711,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 201, out)
 	})
 	mux.HandleFunc("POST /v1/periods/{id}/checklist", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Lock  bool `json:"lock"`
 			Force bool `json:"force"`
@@ -3669,6 +3782,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/bank-reconciliations", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			BankAccountCode  string                     `json:"bank_account_code"`
 			StatementDate    string                     `json:"statement_date"`
@@ -3695,6 +3812,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]any{"reconciliation": view, "lines": detail})
 	})
 	mux.HandleFunc("POST /v1/bank-reconciliations/{id}/lines/{lineId}/match", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			JournalID string `json:"journal_id"`
 		}
@@ -3706,6 +3827,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]string{"status": "matched"})
 	})
 	mux.HandleFunc("POST /v1/budgets", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Name  string                       `json:"name"`
 			Year  int                          `json:"year"`
@@ -3731,6 +3856,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/fixed-assets", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in accounting.AssetInput
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -3752,6 +3881,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/fixed-assets/{id}/depreciate", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			PeriodMonth string `json:"period_month"`
 		}
@@ -3767,6 +3900,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]any{"amount_cents": amt, "journal_id": jid})
 	})
 	mux.HandleFunc("POST /v1/fx-rates", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in accounting.FXInput
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -3804,6 +3941,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]any{"converted_cents": converted, "rate_micros": rate})
 	})
 	mux.HandleFunc("POST /v1/opening-balances", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			AsOfDate string                    `json:"as_of_date"`
 			Items    []accounting.OpeningInput `json:"items"`
@@ -3828,6 +3969,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/recurring-journals", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in accounting.RecurringInput
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -3849,6 +3994,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /v1/recurring-journals/run-due", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			AsOf string `json:"as_of"`
 		}
@@ -3861,6 +4010,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]any{"posted": n})
 	})
 	mux.HandleFunc("POST /v1/payments", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			InvoiceID string `json:"invoice_id"`
 			BillID    string `json:"bill_id"`
@@ -3900,6 +4053,10 @@ func (s *Server) acct(mux *http.ServeMux) {
 		httpx.WriteJSON(w, 200, map[string]any{"rows": rows, "total_debit_cents": td, "total_credit_cents": tc, "balanced": td == tc})
 	})
 	mux.HandleFunc("POST /v1/reports/consolidate", func(w http.ResponseWriter, r *http.Request) {
+		if err := httpx.RequireRole(r.Context(), "manager"); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
 		var in struct {
 			Date        string `json:"date"`
 			EntityCode  string `json:"entity_code"`

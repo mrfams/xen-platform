@@ -3,6 +3,7 @@ package payroll
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -143,7 +144,6 @@ type PermitInput struct {
 	DocType        string `json:"doc_type"`
 	DocNumber      string `json:"doc_number"`
 	IssuingCountry string `json:"issuing_country"`
-	Status         string `json:"status"`
 	IssuedOn       string `json:"issued_on"`
 	ExpiresOn      string `json:"expires_on"`
 }
@@ -171,12 +171,20 @@ func (s *Service) CreatePermit(ctx context.Context, in PermitInput) (PermitView,
 	if !permitDocTypes[dt] {
 		return PermitView{}, httpx.BadRequest("doc_type must be residence, work_permit, permit or visa")
 	}
-	st := strings.ToLower(strings.TrimSpace(in.Status))
-	if st == "" {
-		st = "unknown"
+	// Status is system-managed: derived from the expiry date.
+	st := "valid"
+	if in.ExpiresOn != "" {
+		if t, err := time.Parse("2006-01-02", in.ExpiresOn); err == nil {
+			now := time.Now().UTC().Truncate(24 * time.Hour)
+			if t.Before(now) {
+				st = "expired"
+			} else if t.Before(now.AddDate(0, 0, 30)) {
+				st = "expiring"
+			}
+		}
 	}
-	if !permitStatuses[st] {
-		return PermitView{}, httpx.BadRequest("status must be valid, expiring, expired or unknown")
+	if in.ExpiresOn == "" && in.IssuedOn == "" {
+		st = "unknown"
 	}
 	if in.IssuedOn != "" && in.ExpiresOn != "" && in.ExpiresOn < in.IssuedOn {
 		return PermitView{}, httpx.BadRequest("expires_on must not be before issued_on")

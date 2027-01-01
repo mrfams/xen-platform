@@ -2,6 +2,8 @@ package payroll
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -164,23 +166,75 @@ func (s *Service) PreviewArrears(ctx context.Context, in ArrearsInput) (ArrearsO
 	return ComputeArrears(in)
 }
 
+// ValidPayFrequency reports whether a frequency string is a preset or a validated
+// custom value.
+func ValidPayFrequency(freq string) bool {
+	switch freq {
+	case "", "weekly", "biweekly", "semimonthly", "monthly":
+		return true
+	}
+	if !strings.HasPrefix(freq, "every:") {
+		return false
+	}
+	parts := strings.Split(freq, ":")
+	if len(parts) != 3 {
+		return false
+	}
+	n, err := strconv.Atoi(parts[1])
+	if err != nil || n < 1 || n > 365 {
+		return false
+	}
+	switch parts[2] {
+	case "days":
+		return n >= 1 && n <= 365
+	case "weeks":
+		return n >= 1 && n <= 52
+	default:
+		return false
+	}
+}
+
 // MonthlyBaseCents turns one term amount into a monthly figure. Pure, so the
 // conversion is easy to test. Rounding is half up.
 func MonthlyBaseCents(amount int64, payFrequency string) (int64, error) {
 	if amount < 0 {
 		return 0, httpx.BadRequest("amount cannot be negative")
 	}
-	switch payFrequency {
-	case "monthly":
+	switch {
+	case payFrequency == "monthly":
 		return amount, nil
-	case "semimonthly":
+	case payFrequency == "semimonthly":
 		return amount * 2, nil
-	case "biweekly":
+	case payFrequency == "biweekly":
 		return (amount*26 + 6) / 12, nil
-	case "weekly":
+	case payFrequency == "weekly":
 		return (amount*52 + 6) / 12, nil
+	case strings.HasPrefix(payFrequency, "every:"):
+		// Custom validated frequency: every:N:days or every:N:weeks.
+		parts := strings.Split(payFrequency, ":")
+		if len(parts) != 3 {
+			return 0, httpx.BadRequest("custom pay_frequency must be every:N:days or every:N:weeks")
+		}
+		n, err := strconv.Atoi(parts[1])
+		if err != nil || n < 1 || n > 365 {
+			return 0, httpx.BadRequest("custom frequency count must be 1..365")
+		}
+		switch parts[2] {
+		case "days":
+			if n == 0 {
+				return 0, httpx.BadRequest("custom frequency count must be positive")
+			}
+			return (amount * 30) / int64(n), nil
+		case "weeks":
+			if n < 1 || n > 52 {
+				return 0, httpx.BadRequest("custom week count must be 1..52")
+			}
+			return (amount * 52) / (int64(n) * 12), nil
+		default:
+			return 0, httpx.BadRequest("custom pay_frequency unit must be days or weeks")
+		}
 	default:
-		return 0, httpx.BadRequest("pay_frequency must be weekly, biweekly, semimonthly or monthly")
+		return 0, httpx.BadRequest("pay_frequency must be weekly, biweekly, semimonthly, monthly, or every:N:days/weeks")
 	}
 }
 

@@ -86,6 +86,12 @@ func (s *Service) GetApprovalLimits(ctx context.Context) (ApprovalLimitsView, er
 }
 
 func (s *Service) SetApprovalLimits(ctx context.Context, in ApprovalLimitsInput) (ApprovalLimitsView, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return ApprovalLimitsView{}, err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return ApprovalLimitsView{}, httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	if in.LimitCents < 0 || in.AgentMaxCents < 0 {
 		return ApprovalLimitsView{}, httpx.BadRequest("limits cannot be negative")
 	}
@@ -271,6 +277,12 @@ func (s *Service) GetRetention(ctx context.Context) (RetentionView, error) {
 }
 
 func (s *Service) SetRetention(ctx context.Context, in RetentionInput) (RetentionView, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return RetentionView{}, err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return RetentionView{}, httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	if in.RetentionMonths < 1 {
 		return RetentionView{}, httpx.BadRequest("retention_months must be at least 1")
 	}

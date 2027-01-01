@@ -33,7 +33,6 @@ type PaymentBatchView struct {
 
 type ConfirmationInput struct {
 	EmployeeID string `json:"employee_id"`
-	Status     string `json:"status"` // paid|partial|failed|pending
 	PaidCents  int64  `json:"paid_cents"`
 	Reference  string `json:"reference"`
 }
@@ -147,15 +146,12 @@ func (s *Service) RecordConfirmations(ctx context.Context, runID string, scheme 
 				return httpx.BadRequest("employee is not in this pay run: " + c.EmployeeID)
 			}
 			paid := c.PaidCents
-			if c.Status == "paid" && paid == 0 {
+			if paid == 0 {
 				paid = due
 			}
 			status, unpaid, serr := confirmationStatus(due, paid)
 			if serr != nil {
 				return httpx.BadRequest(serr.Error())
-			}
-			if c.Status != "" && c.Status != "pending" && c.Status != status {
-				// Caller said paid but the money says otherwise: trust the money.
 			}
 			var v ConfirmationView
 			err = tx.QueryRow(ctx, `

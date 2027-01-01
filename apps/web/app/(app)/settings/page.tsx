@@ -60,7 +60,7 @@ const NAV: { id: SectionId; label: string; icon: React.ReactNode }[] = [
   { id: "fields", label: "Rules & fields", icon: <IconSliders /> },
   { id: "knowledge", label: "Knowledge", icon: <IconBooks /> },
   { id: "memory", label: "Agent memory", icon: <IconBot /> },
-  { id: "filing", label: "Tax filing", icon: <IconCheck /> },
+  { id: "filing", label: "Payroll tax filing", icon: <IconCheck /> },
   { id: "golive", label: "Go live", icon: <IconShield /> },
   { id: "integrations", label: "Integrations", icon: <IconGrid /> },
   { id: "audit", label: "Audit log", icon: <IconShield /> },
@@ -2070,10 +2070,11 @@ export default function Settings() {
 
           {active === "filing" && (
             <section className="card settings-section" id="filing">
-              <h3 style={{ marginTop: 0 }}>Tax filing</h3>
+              <h3 style={{ marginTop: 0 }}>Payroll tax filing</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                Flow prepares a filing from pay that is already posted. It sends nothing to a tax
-                office: this build keeps filings on your server.
+                Flow prepares a payroll tax filing from pay that is already posted. It sends nothing
+                to a tax office: this build keeps filings on your server. VAT returns are on the VAT
+                page.
               </p>
               <div className="grid cols2">
                 <div>

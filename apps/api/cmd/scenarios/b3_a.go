@@ -389,7 +389,7 @@ func life012(h *H) Res {
 	r := Res{}
 	tid, uid := b3New(h, "Incomplete Onboarding")
 	ctx := b3Ctx(tid, uid, "admin")
-	e, _ := h.createEmp(tid, uid, hr.CreateEmployeeInput{FirstName: "Early", LastName: "Start", Status: "probation"})
+	e, _ := h.createEmp(tid, uid, hr.CreateEmployeeInput{FirstName: "Early", LastName: "Start"})
 	_ = h.hr.SetOnboardingStep(ctx, e.ID, "contract", "Contract signed", "2026-12-18", "pending", "")
 	_ = h.hr.SetOnboardingStep(ctx, e.ID, "equipment", "Equipment issued", "2026-12-20", "pending", "")
 	steps, _ := h.hr.ListOnboarding(ctx, e.ID)

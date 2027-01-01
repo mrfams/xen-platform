@@ -2934,6 +2934,12 @@ func validFrequency(freq string, customDays int) error {
 }
 
 func (s *Service) CreateCycle(ctx context.Context, freq, anchorDate, label string, customDaysOpt ...int) (CycleView, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return CycleView{}, err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return CycleView{}, httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	freq = strings.ToLower(freq)
 	customDays := 0
 	if len(customDaysOpt) > 0 {

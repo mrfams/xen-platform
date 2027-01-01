@@ -106,7 +106,7 @@ func TestOpenAPIContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join("..", "..", "..", "..", "tools", "openapi-contract-evidence.json")
+	target := filepath.Join("..", "..", "..", "..", "artifacts", "openapi-contract-evidence.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		t.Fatal(err)
 	}

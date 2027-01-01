@@ -1,8 +1,1055 @@
 # Roadmap (generated from gap register)
 
-Generated: 2026-12-26T11:30:18.236Z
+Generated: 2027-01-01T17:42:26.427Z
 
-Gaps: 0 (blocker 0, major 0, minor 0).
+Gaps: 1038 (blocker 103, major 124, minor 811).
+
+## BLOCKER (103)
+
+- [ ] FLOW_MFA_REQUIRED_FOR_PRIVILEGED — config — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] SENTRY_RELEASE — config — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] gm_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] ke_housing_levy_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] ke_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] ng_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] uk_paye_nonresident — pack_line — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] us_federal_tax_nonresident — pack_line — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] DELETE /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] DELETE /scim/v2/Users/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] DELETE /v1/agents/recurring-jobs/{id} — route — owner: agent — target: v1 (launch blocker) — effort: S
+- [ ] DELETE /v1/me/device-tokens/{token} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /scim/v2/ResourceTypes — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/agents/recurring-jobs — route — owner: agent — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/agents/today — route — owner: agent — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/auth/saml/metadata — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/billing — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/close/checklist — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/exports/party-statement.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/exports/trial-balance-monthly.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/exports/vat-filing.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/fiscal-calendars — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/fiscal-calendars/{id}/periods — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/holds — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/notifications — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/organizations/{id}/purge — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/parties/{id}/statement — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/payment-runs/{id}/file.csv — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/payroll/final-settlement — route — owner: payroll — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/reference — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/reports/balance-sheet-prior-year — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/reports/pl-prior-year — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/vat-filings — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] GET /v1/worker-types — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] PATCH /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] PATCH /v1/agents/recurring-jobs/{id} — route — owner: agent — target: v1 (launch blocker) — effort: S
+- [ ] PATCH /v1/fiscal-calendars/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/agents/recurring-jobs — route — owner: agent — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/agents/recurring-jobs/{id}/run — route — owner: agent — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/auth/password — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/auth/verify-email — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/bills/{id}/hold — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/bills/{id}/release — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/connectors/{kind}/sync — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/connectors/slack/test — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/dunning/run — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/invoices/{id}/hold — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/invoices/{id}/release — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/invoices/{id}/write-off — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/me/device-tokens — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/me/device-tokens/test — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/notifications/{id}/read — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/notifications/read-all — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/organizations/{id}/purge — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/organizations/{id}/purge/{req}/approve — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/organizations/{id}/restore — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/packs/{key}/versions/{version}/approve — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/packs/install — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/packs/upload — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/payroll/arrears — route — owner: payroll — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/payroll/arrears/preview — route — owner: payroll — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/payroll/final-settlement/preview — route — owner: payroll — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/periods/{id}/reopen — route — owner: accounting — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/rules/{id}/deactivate — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/scim/tokens/{id}/revoke — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/vat-filings — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/vat-filings/{id}/file — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/webhooks/deliveries/{id}/replay — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] POST /v1/worker-types — route — owner: hr — target: v1 (launch blocker) — effort: S
+- [ ] PUT /scim/v2/Groups/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] PUT /scim/v2/Users/{id} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] PUT /v1/connectors/{kind} — route — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /careers — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /components — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /developers — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /growth — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /hiring — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /receivables — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /rules — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /settings/import — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /settings/sso — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /statements — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /subprocessors — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /vat — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] /verify-email — screen — owner: platform — target: v1 (launch blocker) — effort: S
+- [ ] agent_recurring_jobs — table — owner: agent — target: v1 (launch blocker) — effort: M
+- [ ] agent_usage — table — owner: agent — target: v1 (launch blocker) — effort: M
+- [ ] app_feature_flags — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] billing_events — table — owner: accounting — target: v1 (launch blocker) — effort: M
+- [ ] device_tokens — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] scim_group_members — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] scim_groups — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] scim_tokens — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] scim_users — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] sso_domains — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] tenant_billing — table — owner: accounting — target: v1 (launch blocker) — effort: M
+- [ ] tenant_purge_log — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] tenant_purge_requests — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] tenant_quotas — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] tenant_sso — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] vat_filings — table — owner: platform — target: v1 (launch blocker) — effort: M
+- [ ] worker_types — table — owner: platform — target: v1 (launch blocker) — effort: M
+
+## MAJOR (124)
+
+- [ ] GET /v1/accounts — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/bank-accounts — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/employee-loans — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employee-loans/{id}/balance — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employee-referrals — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employee-skills — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employee-skills/expiring — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees/{id} — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees/{id}/certificate — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees/{id}/profile — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees/{id}/role-history — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees/{id}/status-history — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/employees/{id}/tax-profile — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/exports/employees.csv — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/invoices — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/journals — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/leave-balances — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/leave-requests — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/leave-types — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/me/employee — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/me/leave-requests — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/pay-runs — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id} — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/anomalies — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/bank-file — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/payment-batch — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/payment-confirmations — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/payment-failures — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/payslips — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/payslips/{lineID}/pdf — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/pension-file — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/pay-runs/{id}/reconciliation — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/approval-limits — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/attributes — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/calendars — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/calendars/upcoming — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/components/definitions — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/employees/{id}/employments — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/filing-calendar — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/filing-prep — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/filing-status — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/inputs — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/leave-types — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/obligations — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/permits — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/remittance — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/retention — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/tax-export — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/payroll/year-end — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/recurring-journals — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/reports/payroll-cost — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/reports/payroll-cost/category — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/reports/payroll-cost/department — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/reports/payroll-cost/location — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/reports/payroll-trend — route — owner: payroll — target: v1 — effort: S
+- [ ] GET /v1/reports/tax-remittance — route — owner: accounting — target: v1 — effort: S
+- [ ] GET /v1/statutory-leave-kinds — route — owner: hr — target: v1 — effort: S
+- [ ] GET /v1/tax-codes — route — owner: accounting — target: v1 — effort: S
+- [ ] PATCH /v1/employees/{id}/custom-fields — route — owner: hr — target: v1 — effort: S
+- [ ] PATCH /v1/employees/{id}/fields — route — owner: hr — target: v1 — effort: S
+- [ ] PATCH /v1/employees/{id}/record — route — owner: hr — target: v1 — effort: S
+- [ ] PATCH /v1/me/employee — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/accounts — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/bank-accounts — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/employee-loans — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employee-referrals — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employee-referrals/{id}/status — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employee-skills — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees/{id}/bank — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees/{id}/documents — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees/{id}/pay-group — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees/{id}/status — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees/{id}/tax-profile — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/employees/{id}/terminate — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/employees/terms — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/invoices — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/invoices/{id}/e-invoice — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/invoices/{id}/void — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/invoices/send-with-limit — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/journals — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/journals/{id}/reverse — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/leave-accrual — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/leave-adjustments — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/leave-balances — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/leave-requests — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/leave-requests/{id}/decide — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/leave-types — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/me/leave-requests — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/memberships/{userID}/link-employee — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/pay-runs — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/accrue — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/approve — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/calculate — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/correct — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/payment-batch/approve — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/payment-batch/void — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/payment-confirmations — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/payment-failures/resolve — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/post — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/pay-runs/{id}/void — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/approval-limits — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/attributes — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/calendars — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/compensation/structures — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/component-overrides — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/components/definitions — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/employments — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/filing-prep — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/filing-prep/{id}/submit-local — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/inputs — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/inputs/{id}/approve — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/leave-types — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/permits — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/retention — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/payroll/structure-targets — route — owner: payroll — target: v1 — effort: S
+- [ ] POST /v1/recurring-invoices — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/recurring-invoices/run-due — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/recurring-journals — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/recurring-journals/run-due — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/statutory-leave-kinds — route — owner: hr — target: v1 — effort: S
+- [ ] POST /v1/tax-codes — route — owner: accounting — target: v1 — effort: S
+- [ ] POST /v1/tax/compute — route — owner: accounting — target: v1 — effort: S
+
+## MINOR (811)
+
+- [ ] CORS_ALLOWED_ORIGINS — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_INTERNAL_SECRET — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_OIDC_CLIENT_ID — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_OIDC_CLIENT_SECRET — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_OIDC_ISSUER — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_OIDC_REDIRECT_URL — config — owner: platform — target: v1.1 — effort: S
+- [ ] FLOW_WEBHOOK_ALLOW_PRIVATE — config — owner: platform — target: v1.1 — effort: S
+- [ ] SENTRY_DSN — config — owner: platform — target: v1.1 — effort: S
+- [ ] UPSTASH_REDIS_REST_TOKEN — config — owner: platform — target: v1.1 — effort: S
+- [ ] UPSTASH_REDIS_REST_URL — config — owner: platform — target: v1.1 — effort: S
+- [ ] DELETE /v1/invitations/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] DELETE /v1/locations/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] DELETE /v1/members/{userID} — route — owner: hr — target: v1.1 — effort: S
+- [ ] DELETE /v1/org/roles/{key} — route — owner: hr — target: v1.1 — effort: S
+- [ ] DELETE /v1/teams/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] DELETE /v1/tenant — route — owner: platform — target: v1.1 — effort: S
+- [ ] DELETE /v1/timesheet-lines/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /openapi.json — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /scim/v2/Groups — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /scim/v2/ServiceProviderConfig — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /scim/v2/Users — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /scim/v2/Users/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/agent/hr/contracts-expiring — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/agent/hr/headcount — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/agent/hr/pipeline — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/agent/hr/policies-due — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/api-keys — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/arrangements — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/assets/register — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/attachments — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/audit-log — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/audit-report.csv — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/mfa/status — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/oidc/callback — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/oidc/login — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/sso/callback — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/sso/resolve — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/auth/sso/start — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/bank-change-requests — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/bank-imports/unmatched — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/bank-reconciliations/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/benefit-enrollments — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/benefit-plans — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/bills — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/bills/{id} — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/bills/duplicates — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/budgets/{id}/vs-actual — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/budgets/{id}/vs-actual-dim — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/candidates — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/candidates/{id}/summary — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/capabilities — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/changes — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/classifications — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/clock/punches — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/clock/punches-stamped — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/connectors — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/contract-types — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/contracts — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/contracts/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/cost-centers — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/course-enrolments — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/course-requirements — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/courses — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/credit-notes — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/deferred-revenue — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/departments — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/doc-templates — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/documents — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/employments — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/engagement-surveys/{id}/report — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/entities — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/equity-events — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/expenses — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/exports/trial-balance.csv — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/feature-flags — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/feature-flags/{key} — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/fixed-assets — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/flex-balance — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/fx-rates/convert — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/garnishments — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/goals — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/goals/full — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/headcount-plans — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/health — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/holidays — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/holidays/entity — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/hr-case-access-log — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-cases — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-cases/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-country-rules — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-country-rules/applicable — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-custom-record-types — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-custom-records — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/hr-sensitive-reads — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/imports/{batchID}/errors — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/interviews — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/inventory/items/{id}/moves — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/inventory/items/{id}/valuation — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/invitations — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/invite/{token} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/jobs — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/locations — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/me — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/me/payslip/{lineID}/pdf — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/me/payslips — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/me/profile — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/me/team — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/me/time-entries — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/members — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/meta/objects — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/module-permissions — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/offboarding — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/offboarding/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/offers — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/offers/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/onboarding-steps — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/opening-balances — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/ops/alerts — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/ops/backups — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/ops/launch-readiness — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/org-chart — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/org/assignments — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/org/roles — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/organization — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/organization/structure — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/organizations — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/outbox/pending — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/ownership/transfers — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/parties — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/pay-adjustments — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/pay-components — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/pay-cycles — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/pay-cycles/preview — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/pay-groups — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/payment-runs — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/payslips/{id} — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/pension-enrollments — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/pension-schemes — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/performance-criteria — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/performance-cycles — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/performance-cycles/{id}/calibration — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/performance-reviews — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/periods — route — owner: accounting — target: v1.1 — effort: S
+- [ ] GET /v1/permits — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/policies — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/policies/{id}/applicable — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/policies/{id}/report — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/policies/{id}/versions — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/positions — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/profile-changes — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/projects — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/purchase-orders/{id}/lines — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/purchase-orders/{id}/three-way-match — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/quotas — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/raise-proposals — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/recognitions — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/reports/absence — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/aging — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/allowance-breakdown — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/reports/balance-sheet — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/bank-reconciliations — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/budget-vs-actual — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/reports/cash-flow — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/cashflow-forecast — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/contractor-totals — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/department-cost — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/reports/dunning — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/garnishment-remittance — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/general-ledger — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/headcount — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/hr — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/reports/hr-intelligence — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/reports/new-hires — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/overtime-cost — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/reports/pl — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/pl-by-dimension — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/salary-distribution — route — owner: payroll — target: v1.1 — effort: S
+- [ ] GET /v1/reports/trial-balance — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/reports/vat-return — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/rules — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/salary-bands — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/saved-reports — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/scim/tokens — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/shift-requests — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/shifts — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/sso/config — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/surveys — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/surveys/{id}/report — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/talent-pool-members — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/talent-pools — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/teams — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/tenant/export — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/tenant/lifecycle — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/tenants — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/time-entries — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/time-rules — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/timesheets — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/timesheets/{id} — route — owner: hr — target: v1.1 — effort: S
+- [ ] GET /v1/webhooks — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/webhooks/deliveries — route — owner: platform — target: v1.1 — effort: S
+- [ ] GET /v1/workflows — route — owner: hr — target: v1.1 — effort: S
+- [ ] PATCH /scim/v2/Users/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] PATCH /v1/departments/{id}/meta — route — owner: hr — target: v1.1 — effort: S
+- [ ] PATCH /v1/documents/{id}/esign — route — owner: platform — target: v1.1 — effort: S
+- [ ] PATCH /v1/entities/{id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] PATCH /v1/members/{userID} — route — owner: hr — target: v1.1 — effort: S
+- [ ] PATCH /v1/org/roles/{key} — route — owner: hr — target: v1.1 — effort: S
+- [ ] PATCH /v1/organization — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /scim/v2/Groups — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /scim/v2/Users — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/ap-policies — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/api-keys — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/api-keys/{id}/revoke — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/arrangements — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/assets/{id}/dispose — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/assets/components — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/attachments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/attendance-rules — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/forgot — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/auth/login — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/logout — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/mfa/confirm — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/mfa/disable — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/mfa/enroll — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/mfa/verify — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/oidc — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/refresh — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/reset — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/revoke-all — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/signup — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/sso/saml/acs — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/auth/switch-org — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/auth/verify — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-change-requests — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-change-requests/{id}/decide — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-import-rules — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-imports — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-imports/csv — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-reconciliations — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bank-reconciliations/{id}/lines/{lineId}/match — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/benefit-enrollments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/benefit-enrollments/{id}/end — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/benefit-plans — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/bills — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/bills/{id}/approve — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/bills/{id}/approve-policy — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/bills/{id}/post — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/bills/capture — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/budgets — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/budgets/{id}/rolling-forecast — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/budgets/dimensions — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/candidates — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/candidates/{id}/hire — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/candidates/{id}/interviews — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/candidates/{id}/references — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/candidates/{id}/scorecards — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/candidates/{id}/stage — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/changes — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/changes/{id}/decide — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/changes/apply-due — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/classifications — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/clock/in — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/clock/out — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/connectors/stripe/webhook/{tenant_id} — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/contact — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/contract-amendments/{id}/decide — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/contract-types — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/contracts — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/contracts/{id}/amend — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/contracts/{id}/end — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/contracts/{id}/renew — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/cost-centers — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/course-enrolments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/course-enrolments/{id}/complete — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/course-enrolments/{id}/start — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/course-requirements — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/courses — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/credit-notes — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/credit-notes/{id}/issue — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/deferred-revenue — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/deferred-revenue/post-due — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/departments — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/doc-templates — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/doc-templates/{code}/render — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/documents/{id}/versions — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/dunning-levels — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/engagement-surveys — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/engagement-surveys/{id}/respond — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/entities — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/equity-events — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/expenses — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/expenses/{id}/approve — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/expenses/{id}/pay — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/feature-flags — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/fiscal-calendars — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/fiscal-calendars/{id}/generate-periods — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/fiscal-calendars/{id}/year-end-close — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/fixed-assets — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/fixed-assets/{id}/depreciate — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/flex-entries — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/foundation/defaults — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/fx-rates — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/fx/revalue — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/garnishments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/garnishments/{id}/end — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/goals — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/goals/{id}/progress — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/goals/full — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/goods-receipts — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/headcount-plans — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/holidays — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/hr-cases — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-cases/{id}/close — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-cases/{id}/events — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-country-rules — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-country-rules/{id}/publish — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-country-rules/{id}/sign — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-custom-record-types — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-custom-records — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-custom-records/{id}/decide — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-custom-records/{id}/submit — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/hr-monitors/run — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/imports/csv — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/intercompany-loans — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/intercompany-loans/{id}/accrue-interest — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/inventory/items — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/inventory/items/{id}/post-cogs — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/inventory/moves — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/invitations — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/invitations/{id}/resend — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/invitations/{id}/revoke — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/invitations/bulk — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/invite/{token}/accept — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/invite/{token}/decline — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/jobs — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/locations — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/mcp — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/me/time-entries — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/members/{userID}/restore — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/members/{userID}/suspend — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/meta/fields — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/module-permissions — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/oauth/token — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/offboarding — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offboarding-tasks/{id}/done — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offboarding-tasks/{id}/waive — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offboarding/{id}/cancel — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offboarding/{id}/complete — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offers — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offers/{id}/candidate-decision — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offers/{id}/decide — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offers/{id}/hire — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/offers/{id}/send — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/onboarding-steps — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/opening-balances — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/ops/alerts/{id}/ack — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/ops/backups — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/org/assignments — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/org/roles — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/organizations — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/ownership/transfers — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/ownership/transfers/{id}/accept — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/ownership/transfers/{id}/cancel — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/packs/gm/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/ke/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/ng/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/tz/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/uk/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/packs/us/install — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/parties — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/pay-adjustments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/pay-components — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/pay-cycles — route — owner: payroll — target: v1.1 — effort: S
+- [ ] POST /v1/pay-groups — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/payment-runs — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/payment-runs/{id}/execute — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/payments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/pension-enrollments — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/pension-enrollments/{id}/opt-out — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/pension-schemes — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/performance-criteria — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/performance-cycles — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/performance-cycles/{id}/close — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/performance-reviews — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/performance-reviews/{id}/decide — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/performance-reviews/form — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/periods — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/periods/{id}/checklist — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/periods/{id}/lock — route — owner: accounting — target: v1.1 — effort: S
+- [ ] POST /v1/policies — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/policies/{id}/acknowledge — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/policies/{id}/versions — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/policies/{id}/versions/{vid}/acknowledge — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/policies/{id}/versions/{vid}/publish — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/positions — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/profile-changes — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/profile-changes/{id}/decide — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/projects — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/purchase-orders — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/raise-proposals — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/raise-proposals/{id}/apply — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/recognitions — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/reports/consolidate — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/reports/consolidated-tb — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/rules — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/rules/{id}/approve — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/rules/test — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/salary-bands — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/saved-reports — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/scim/tokens — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/shift-requests — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/shift-requests/{id}/decide — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/shift-rotations/publish — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/shift-templates — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/shifts — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/surveys — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/surveys/{id}/respond — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/talent-pools — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/talent-pools/{id}/members — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/teams — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/tenant/suspend — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/time-entries — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/time-entries/{id}/decide — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/time-rules — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/{id}/approve — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/{id}/lines — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/{id}/lock — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/{id}/reject — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/{id}/reopen — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/{id}/submit — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/timesheets/build — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/training/apply — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/training/enrol-required — route — owner: hr — target: v1.1 — effort: S
+- [ ] POST /v1/webhooks — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/webhooks/{event}/test — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/workflow-templates — route — owner: platform — target: v1.1 — effort: S
+- [ ] POST /v1/workflows/start — route — owner: platform — target: v1.1 — effort: S
+- [ ] PUT /v1/quotas — route — owner: platform — target: v1.1 — effort: S
+- [ ] PUT /v1/sso/config — route — owner: platform — target: v1.1 — effort: S
+- [ ] /close — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /lifecycle — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /packs — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /payments — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /restore — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /settlement — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /team — screen — owner: platform — target: v1.1 — effort: S
+- [ ] /trust — screen — owner: platform — target: v1.1 — effort: S
+- [ ] access_provisioning — table — owner: platform — target: v1.1 — effort: M
+- [ ] accounts — table — owner: accounting — target: v1.1 — effort: M
+- [ ] accrual_schedules — table — owner: platform — target: v1.1 — effort: M
+- [ ] agent_chat_messages — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_chats — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_context_sessions — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_files — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_knowledge — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_memory — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_onboarding — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_pending — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_proposals — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_recommendations — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_responses — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_tasks — table — owner: agent — target: v1.1 — effort: M
+- [ ] agent_workflows — table — owner: agent — target: v1.1 — effort: M
+- [ ] ap_policies — table — owner: accounting — target: v1.1 — effort: M
+- [ ] api_keys — table — owner: platform — target: v1.1 — effort: M
+- [ ] applications — table — owner: platform — target: v1.1 — effort: M
+- [ ] approval_actions — table — owner: platform — target: v1.1 — effort: M
+- [ ] approval_delegations — table — owner: platform — target: v1.1 — effort: M
+- [ ] approval_scopes — table — owner: platform — target: v1.1 — effort: M
+- [ ] arrangement_change_policies — table — owner: platform — target: v1.1 — effort: M
+- [ ] asset_components — table — owner: accounting — target: v1.1 — effort: M
+- [ ] attachments — table — owner: accounting — target: v1.1 — effort: M
+- [ ] attendance_rules — table — owner: hr — target: v1.1 — effort: M
+- [ ] audit_log — table — owner: platform — target: v1.1 — effort: M
+- [ ] auth_tokens — table — owner: platform — target: v1.1 — effort: M
+- [ ] backup_runs — table — owner: accounting — target: v1.1 — effort: M
+- [ ] balance_reconciliations — table — owner: platform — target: v1.1 — effort: M
+- [ ] bank_accounts — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bank_change_requests — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bank_import_rules — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bank_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bank_reconciliations — table — owner: accounting — target: v1.1 — effort: M
+- [ ] batch_progress — table — owner: platform — target: v1.1 — effort: M
+- [ ] benefit_conversions — table — owner: platform — target: v1.1 — effort: M
+- [ ] benefit_enrollments — table — owner: payroll — target: v1.1 — effort: M
+- [ ] benefit_plans — table — owner: payroll — target: v1.1 — effort: M
+- [ ] bill_approvals — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bill_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bills — table — owner: accounting — target: v1.1 — effort: M
+- [ ] board_appointments — table — owner: platform — target: v1.1 — effort: M
+- [ ] board_members — table — owner: platform — target: v1.1 — effort: M
+- [ ] budget_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] budgets — table — owner: accounting — target: v1.1 — effort: M
+- [ ] bulk_actions — table — owner: platform — target: v1.1 — effort: M
+- [ ] bulk_approvals — table — owner: platform — target: v1.1 — effort: M
+- [ ] bulk_jobs — table — owner: platform — target: v1.1 — effort: M
+- [ ] bulk_terminations — table — owner: platform — target: v1.1 — effort: M
+- [ ] bulk_transfers — table — owner: platform — target: v1.1 — effort: M
+- [ ] callouts — table — owner: platform — target: v1.1 — effort: M
+- [ ] candidate_consents — table — owner: hr — target: v1.1 — effort: M
+- [ ] candidate_documents — table — owner: platform — target: v1.1 — effort: M
+- [ ] candidate_interviews — table — owner: hr — target: v1.1 — effort: M
+- [ ] candidate_offers — table — owner: hr — target: v1.1 — effort: M
+- [ ] candidate_references — table — owner: hr — target: v1.1 — effort: M
+- [ ] candidates — table — owner: hr — target: v1.1 — effort: M
+- [ ] capabilities — table — owner: platform — target: v1.1 — effort: M
+- [ ] case_conflicts — table — owner: platform — target: v1.1 — effort: M
+- [ ] case_stages — table — owner: platform — target: v1.1 — effort: M
+- [ ] cash_counts — table — owner: platform — target: v1.1 — effort: M
+- [ ] cash_drawers — table — owner: platform — target: v1.1 — effort: M
+- [ ] classification_reviews — table — owner: platform — target: v1.1 — effort: M
+- [ ] clock_punches — table — owner: hr — target: v1.1 — effort: M
+- [ ] commission_plans — table — owner: platform — target: v1.1 — effort: M
+- [ ] commission_tiers — table — owner: platform — target: v1.1 — effort: M
+- [ ] compensation_changes — table — owner: platform — target: v1.1 — effort: M
+- [ ] compensation_structure_lines — table — owner: platform — target: v1.1 — effort: M
+- [ ] compensation_structure_targets — table — owner: payroll — target: v1.1 — effort: M
+- [ ] compensation_structures — table — owner: platform — target: v1.1 — effort: M
+- [ ] component_definitions — table — owner: platform — target: v1.1 — effort: M
+- [ ] component_overrides — table — owner: platform — target: v1.1 — effort: M
+- [ ] conflict_declarations — table — owner: platform — target: v1.1 — effort: M
+- [ ] connectors — table — owner: platform — target: v1.1 — effort: M
+- [ ] contact_messages — table — owner: platform — target: v1.1 — effort: M
+- [ ] contract_amendments — table — owner: hr — target: v1.1 — effort: M
+- [ ] contract_templates — table — owner: platform — target: v1.1 — effort: M
+- [ ] contract_types — table — owner: hr — target: v1.1 — effort: M
+- [ ] contracts — table — owner: hr — target: v1.1 — effort: M
+- [ ] cost_centers — table — owner: hr — target: v1.1 — effort: M
+- [ ] course_enrolments — table — owner: hr — target: v1.1 — effort: M
+- [ ] course_requirements — table — owner: hr — target: v1.1 — effort: M
+- [ ] courses — table — owner: hr — target: v1.1 — effort: M
+- [ ] coverage_requirements — table — owner: platform — target: v1.1 — effort: M
+- [ ] credit_note_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] credit_notes — table — owner: accounting — target: v1.1 — effort: M
+- [ ] data_transfers — table — owner: platform — target: v1.1 — effort: M
+- [ ] deferred_revenue_postings — table — owner: platform — target: v1.1 — effort: M
+- [ ] deferred_revenue_schedules — table — owner: platform — target: v1.1 — effort: M
+- [ ] department_managers — table — owner: hr — target: v1.1 — effort: M
+- [ ] department_parent_history — table — owner: hr — target: v1.1 — effort: M
+- [ ] departments — table — owner: payroll — target: v1.1 — effort: M
+- [ ] depreciation_entries — table — owner: accounting — target: v1.1 — effort: M
+- [ ] doc_templates — table — owner: platform — target: v1.1 — effort: M
+- [ ] document_templates — table — owner: platform — target: v1.1 — effort: M
+- [ ] donations — table — owner: platform — target: v1.1 — effort: M
+- [ ] dunning_levels — table — owner: accounting — target: v1.1 — effort: M
+- [ ] employee_address_history — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_assignments — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_attributes — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employee_bank — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employee_documents — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employee_equipment — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_expenses — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_goals — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_loans — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employee_locations — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_missing_info_tasks — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_permit_documents — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_referrals — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_relationships — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_reporting — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_role_history — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employee_skills — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_status_history — table — owner: hr — target: v1.1 — effort: M
+- [ ] employee_tax_profiles — table — owner: accounting — target: v1.1 — effort: M
+- [ ] employee_terms_history — table — owner: hr — target: v1.1 — effort: M
+- [ ] employees — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employment_classifications — table — owner: hr — target: v1.1 — effort: M
+- [ ] employment_links — table — owner: platform — target: v1.1 — effort: M
+- [ ] employment_rescissions — table — owner: platform — target: v1.1 — effort: M
+- [ ] employment_terms — table — owner: payroll — target: v1.1 — effort: M
+- [ ] employments — table — owner: platform — target: v1.1 — effort: M
+- [ ] entity_transfers — table — owner: platform — target: v1.1 — effort: M
+- [ ] equity_events — table — owner: payroll — target: v1.1 — effort: M
+- [ ] equity_holders — table — owner: platform — target: v1.1 — effort: M
+- [ ] expense_claims — table — owner: accounting — target: v1.1 — effort: M
+- [ ] expense_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] failed_payments — table — owner: platform — target: v1.1 — effort: M
+- [ ] feature_flags — table — owner: platform — target: v1.1 — effort: M
+- [ ] field_defs — table — owner: platform — target: v1.1 — effort: M
+- [ ] filing_preparations — table — owner: platform — target: v1.1 — effort: M
+- [ ] final_pay — table — owner: platform — target: v1.1 — effort: M
+- [ ] final_pay_calculations — table — owner: platform — target: v1.1 — effort: M
+- [ ] final_settlements — table — owner: platform — target: v1.1 — effort: M
+- [ ] financial_statements — table — owner: platform — target: v1.1 — effort: M
+- [ ] fiscal_calendars — table — owner: accounting — target: v1.1 — effort: M
+- [ ] fiscal_periods — table — owner: accounting — target: v1.1 — effort: M
+- [ ] fixed_assets — table — owner: accounting — target: v1.1 — effort: M
+- [ ] flex_entries — table — owner: hr — target: v1.1 — effort: M
+- [ ] fte_compensation_rules — table — owner: platform — target: v1.1 — effort: M
+- [ ] fx_rates — table — owner: accounting — target: v1.1 — effort: M
+- [ ] fx_revaluation_events — table — owner: accounting — target: v1.1 — effort: M
+- [ ] garnishments — table — owner: payroll — target: v1.1 — effort: M
+- [ ] goods_receipt_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] goods_receipts — table — owner: accounting — target: v1.1 — effort: M
+- [ ] governance_roles — table — owner: platform — target: v1.1 — effort: M
+- [ ] grants — table — owner: platform — target: v1.1 — effort: M
+- [ ] headcount_plans — table — owner: hr — target: v1.1 — effort: M
+- [ ] hiring_document_requirements — table — owner: platform — target: v1.1 — effort: M
+- [ ] holidays — table — owner: payroll — target: v1.1 — effort: M
+- [ ] hr_alerts — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_backups — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_bias_checks — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_career_path_steps — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_career_paths — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_access_log — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_correspondence — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_deadline_extensions — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_events — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_evidence — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_hearings — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_investigations — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_mediation — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_sanctions — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_sla_events — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_whistleblower — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_case_witnesses — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_cases — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_change_requests — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_consent_records — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_country_rules — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_cross_border_assignments — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_custom_record_types — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_custom_records — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_data_subject_requests — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_delegations — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_export_jobs — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_external_sync — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_feedback — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_import_batches — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_integration_connections — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_job_channels — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_job_postings — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_joint_approvals — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_legal_holds — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_locked_periods — table — owner: accounting — target: v1.1 — effort: M
+- [ ] hr_notifications — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_object_history — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_onboarding_assets — table — owner: accounting — target: v1.1 — effort: M
+- [ ] hr_onboarding_plans — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_one_to_ones — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_org_restructures — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_permission_rules — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_policies — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_policy_acknowledgements — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_policy_versions — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_privacy_notices — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_rating_distributions — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_retention_policies — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_sensitive_read_log — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_simulations — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_succession_plans — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_time_rules — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_translations — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_webhook_deliveries — table — owner: hr — target: v1.1 — effort: M
+- [ ] hr_webhooks — table — owner: hr — target: v1.1 — effort: M
+- [ ] import_batches — table — owner: accounting — target: v1.1 — effort: M
+- [ ] import_chunks — table — owner: platform — target: v1.1 — effort: M
+- [ ] import_errors — table — owner: accounting — target: v1.1 — effort: M
+- [ ] imprest_floats — table — owner: platform — target: v1.1 — effort: M
+- [ ] intercompany_loans — table — owner: accounting — target: v1.1 — effort: M
+- [ ] interview_scorecards — table — owner: hr — target: v1.1 — effort: M
+- [ ] inventory_items — table — owner: accounting — target: v1.1 — effort: M
+- [ ] invitations — table — owner: hr — target: v1.1 — effort: M
+- [ ] invoice_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] invoices — table — owner: accounting — target: v1.1 — effort: M
+- [ ] job_runs — table — owner: platform — target: v1.1 — effort: M
+- [ ] job_versions — table — owner: platform — target: v1.1 — effort: M
+- [ ] jobs — table — owner: hr — target: v1.1 — effort: M
+- [ ] journal_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] journals — table — owner: accounting — target: v1.1 — effort: M
+- [ ] leave_adjustments — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_balances — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_carryovers — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_documents — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_encashments — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_entitlement_ledger — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_requests — table — owner: payroll — target: v1.1 — effort: M
+- [ ] leave_schedule_reviews — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_types — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_validation_rules — table — owner: hr — target: v1.1 — effort: M
+- [ ] leave_year_close — table — owner: hr — target: v1.1 — effort: M
+- [ ] legal_entities — table — owner: hr — target: v1.1 — effort: M
+- [ ] loan_adjustments — table — owner: platform — target: v1.1 — effort: M
+- [ ] locations — table — owner: platform — target: v1.1 — effort: M
+- [ ] membership_permissions — table — owner: hr — target: v1.1 — effort: M
+- [ ] memberships — table — owner: platform — target: v1.1 — effort: M
+- [ ] misclassification_warnings — table — owner: platform — target: v1.1 — effort: M
+- [ ] module_permissions — table — owner: accounting — target: v1.1 — effort: M
+- [ ] modules — table — owner: platform — target: v1.1 — effort: M
+- [ ] notifications — table — owner: platform — target: v1.1 — effort: M
+- [ ] object_defs — table — owner: platform — target: v1.1 — effort: M
+- [ ] offboarding_cases — table — owner: hr — target: v1.1 — effort: M
+- [ ] offboarding_tasks — table — owner: hr — target: v1.1 — effort: M
+- [ ] offer_approvals — table — owner: platform — target: v1.1 — effort: M
+- [ ] on_call — table — owner: platform — target: v1.1 — effort: M
+- [ ] on_call_rosters — table — owner: platform — target: v1.1 — effort: M
+- [ ] onboarding_steps — table — owner: payroll — target: v1.1 — effort: M
+- [ ] oncall_assignments — table — owner: platform — target: v1.1 — effort: M
+- [ ] opening_balances — table — owner: accounting — target: v1.1 — effort: M
+- [ ] operating_calendars — table — owner: platform — target: v1.1 — effort: M
+- [ ] ops_alerts — table — owner: accounting — target: v1.1 — effort: M
+- [ ] org_holidays — table — owner: payroll — target: v1.1 — effort: M
+- [ ] org_locations — table — owner: hr — target: v1.1 — effort: M
+- [ ] org_roles — table — owner: hr — target: v1.1 — effort: M
+- [ ] org_splits — table — owner: hr — target: v1.1 — effort: M
+- [ ] org_teams — table — owner: hr — target: v1.1 — effort: M
+- [ ] outbox — table — owner: platform — target: v1.1 — effort: M
+- [ ] ownership_interests — table — owner: platform — target: v1.1 — effort: M
+- [ ] ownership_transfers — table — owner: hr — target: v1.1 — effort: M
+- [ ] pack_installs — table — owner: platform — target: v1.1 — effort: M
+- [ ] pack_versions — table — owner: platform — target: v1.1 — effort: M
+- [ ] packs — table — owner: platform — target: v1.1 — effort: M
+- [ ] parties — table — owner: accounting — target: v1.1 — effort: M
+- [ ] pay_adjustments — table — owner: platform — target: v1.1 — effort: M
+- [ ] pay_components — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_cycles — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_elements — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_groups — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_line_splits — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_run_line_amounts — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_run_lines — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pay_runs — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payment_run_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] payment_runs — table — owner: accounting — target: v1.1 — effort: M
+- [ ] payments — table — owner: accounting — target: v1.1 — effort: M
+- [ ] payroll_approval_limits — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_calendars — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_field_keys — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_inputs — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_leave_types — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_payment_batches — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_payment_confirmations — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_payment_failures — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payroll_retention_policies — table — owner: payroll — target: v1.1 — effort: M
+- [ ] payslips — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pension_enrollments — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pension_scheme_rates — table — owner: payroll — target: v1.1 — effort: M
+- [ ] pension_schemes — table — owner: payroll — target: v1.1 — effort: M
+- [ ] performance_criteria — table — owner: hr — target: v1.1 — effort: M
+- [ ] performance_cycles — table — owner: hr — target: v1.1 — effort: M
+- [ ] performance_reviews — table — owner: hr — target: v1.1 — effort: M
+- [ ] performance_scores — table — owner: hr — target: v1.1 — effort: M
+- [ ] periods — table — owner: accounting — target: v1.1 — effort: M
+- [ ] petty_cash — table — owner: platform — target: v1.1 — effort: M
+- [ ] positions — table — owner: hr — target: v1.1 — effort: M
+- [ ] prepayment_schedules — table — owner: platform — target: v1.1 — effort: M
+- [ ] profile_change_requests — table — owner: payroll — target: v1.1 — effort: M
+- [ ] project_memberships — table — owner: platform — target: v1.1 — effort: M
+- [ ] projects — table — owner: hr — target: v1.1 — effort: M
+- [ ] public_holidays — table — owner: payroll — target: v1.1 — effort: M
+- [ ] purchase_order_lines — table — owner: accounting — target: v1.1 — effort: M
+- [ ] purchase_orders — table — owner: accounting — target: v1.1 — effort: M
+- [ ] raise_proposals — table — owner: hr — target: v1.1 — effort: M
+- [ ] recognitions — table — owner: hr — target: v1.1 — effort: M
+- [ ] recurring_invoices — table — owner: accounting — target: v1.1 — effort: M
+- [ ] recurring_journals — table — owner: accounting — target: v1.1 — effort: M
+- [ ] rehire_reconciliations — table — owner: platform — target: v1.1 — effort: M
+- [ ] reimbursements — table — owner: platform — target: v1.1 — effort: M
+- [ ] related_parties — table — owner: platform — target: v1.1 — effort: M
+- [ ] relocation_reviews — table — owner: platform — target: v1.1 — effort: M
+- [ ] rest_rules — table — owner: platform — target: v1.1 — effort: M
+- [ ] role_permissions — table — owner: hr — target: v1.1 — effort: M
+- [ ] rule_change_requests — table — owner: platform — target: v1.1 — effort: M
+- [ ] rule_versions — table — owner: platform — target: v1.1 — effort: M
+- [ ] rules — table — owner: platform — target: v1.1 — effort: M
+- [ ] salary_bands — table — owner: hr — target: v1.1 — effort: M
+- [ ] salary_change_requests — table — owner: platform — target: v1.1 — effort: M
+- [ ] sales_transactions — table — owner: platform — target: v1.1 — effort: M
+- [ ] saved_reports — table — owner: accounting — target: v1.1 — effort: M
+- [ ] secondments — table — owner: platform — target: v1.1 — effort: M
+- [ ] separation_requests — table — owner: platform — target: v1.1 — effort: M
+- [ ] sessions — table — owner: platform — target: v1.1 — effort: M
+- [ ] shareholders — table — owner: platform — target: v1.1 — effort: M
+- [ ] shift_groups — table — owner: platform — target: v1.1 — effort: M
+- [ ] shift_history — table — owner: platform — target: v1.1 — effort: M
+- [ ] shift_qualifications — table — owner: platform — target: v1.1 — effort: M
+- [ ] shift_requests — table — owner: hr — target: v1.1 — effort: M
+- [ ] shift_rotations — table — owner: hr — target: v1.1 — effort: M
+- [ ] shift_schedule_history — table — owner: platform — target: v1.1 — effort: M
+- [ ] shift_templates — table — owner: hr — target: v1.1 — effort: M
+- [ ] shifts — table — owner: platform — target: v1.1 — effort: M
+- [ ] standby_assignments — table — owner: platform — target: v1.1 — effort: M
+- [ ] statutory_leave_kinds — table — owner: payroll — target: v1.1 — effort: M
+- [ ] stock_moves — table — owner: accounting — target: v1.1 — effort: M
+- [ ] survey_responses — table — owner: hr — target: v1.1 — effort: M
+- [ ] surveys — table — owner: hr — target: v1.1 — effort: M
+- [ ] talent_pool_members — table — owner: hr — target: v1.1 — effort: M
+- [ ] talent_pools — table — owner: hr — target: v1.1 — effort: M
+- [ ] tax_codes — table — owner: accounting — target: v1.1 — effort: M
+- [ ] tenants — table — owner: platform — target: v1.1 — effort: M
+- [ ] term_approvals — table — owner: platform — target: v1.1 — effort: M
+- [ ] termination_payments — table — owner: platform — target: v1.1 — effort: M
+- [ ] time_entries — table — owner: payroll — target: v1.1 — effort: M
+- [ ] time_entry_history — table — owner: platform — target: v1.1 — effort: M
+- [ ] timesheet_lines — table — owner: hr — target: v1.1 — effort: M
+- [ ] timesheets — table — owner: hr — target: v1.1 — effort: M
+- [ ] toil_ledger — table — owner: platform — target: v1.1 — effort: M
+- [ ] totp_recovery_codes — table — owner: accounting — target: v1.1 — effort: M
+- [ ] users — table — owner: platform — target: v1.1 — effort: M
+- [ ] volunteer_expenses — table — owner: platform — target: v1.1 — effort: M
+- [ ] volunteers — table — owner: platform — target: v1.1 — effort: M
+- [ ] webhook_deliveries — table — owner: accounting — target: v1.1 — effort: M
+- [ ] webhooks — table — owner: accounting — target: v1.1 — effort: M
+- [ ] work_calendars — table — owner: platform — target: v1.1 — effort: M
+- [ ] work_location_assignments — table — owner: platform — target: v1.1 — effort: M
+- [ ] workflow_defs — table — owner: platform — target: v1.1 — effort: M
+- [ ] workflow_instances — table — owner: platform — target: v1.1 — effort: M
+- [ ] workflow_runs — table — owner: platform — target: v1.1 — effort: M
+- [ ] workflow_template_tasks — table — owner: hr — target: v1.1 — effort: M
+- [ ] workflow_templates — table — owner: hr — target: v1.1 — effort: M
+- [ ] working_arrangements — table — owner: hr — target: v1.1 — effort: M
 
 
 Rule: an item moves to PROVEN only with tests + independent oracle + signoff.

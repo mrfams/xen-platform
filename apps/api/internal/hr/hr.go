@@ -96,7 +96,6 @@ type CreateEmployeeInput struct {
 	WorkPermitExpiry  string         `json:"work_permit_expiry,omitempty"`
 	DateOfBirth       string         `json:"date_of_birth,omitempty"`
 	PayGroupID        string         `json:"pay_group_id,omitempty"`
-	Status            string         `json:"status"`
 	StartDate         string         `json:"start_date"` // YYYY-MM-DD
 	Location          string         `json:"location,omitempty"`
 	StrictUnique      bool           `json:"strict_unique,omitempty"`
@@ -116,6 +115,9 @@ type CreateTermInput struct {
 // CreateEmployee inserts an employee after validating custom fields.
 func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (EmployeeView, error) {
 	if err := noAgent(ctx); err != nil {
+		return EmployeeView{}, err
+	}
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
 		return EmployeeView{}, err
 	}
 	in.Email = strings.TrimSpace(in.Email)
@@ -141,9 +143,8 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 			return EmployeeView{}, httpx.BadRequest("work_permit_expiry must be a valid date (YYYY-MM-DD)")
 		}
 	}
-	if in.Status == "" {
-		in.Status = "active"
-	}
+	// Status is system-managed; new employees start active.
+	status := "active"
 	if in.CustomFields == nil {
 		in.CustomFields = map[string]any{}
 	}
@@ -177,7 +178,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 		qerr := tx.QueryRow(ctx, `
 			insert into employees (tenant_id, first_name, last_name, email, phone, job_title, employee_number, department_id, manager_id, status, start_date, custom_fields, legal_entity_id, cost_center_id, project_id, position_id, worker_type, date_of_birth, pay_group_id, location, possible_duplicate, nationality, second_nationality, work_permit_ref, work_permit_expiry)
 			values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,'')::uuid,nullif($9,'')::uuid,$10,$11,$12,nullif($13,'')::uuid,nullif($14,'')::uuid,nullif($15,'')::uuid,nullif($16,'')::uuid,$17,nullif($18,'')::date,nullif($19,'')::uuid,$20,$21,nullif($22,''),nullif($23,''),nullif($24,''),nullif($25,'')::date)
-			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, in.Status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.WorkerType, in.DateOfBirth, in.PayGroupID, in.Location, dup, in.Nationality, in.SecondNationality, in.WorkPermitRef, in.WorkPermitExpiry).Scan(&out.ID)
+			returning id`, httpx.TenantID(ctx), in.FirstName, in.LastName, in.Email, in.Phone, in.JobTitle, in.EmployeeNumber, in.DepartmentID, in.ManagerID, status, in.StartDate, customJSON, in.LegalEntityID, in.CostCenterID, in.ProjectID, in.PositionID, in.WorkerType, in.DateOfBirth, in.PayGroupID, in.Location, dup, in.Nationality, in.SecondNationality, in.WorkPermitRef, in.WorkPermitExpiry).Scan(&out.ID)
 		if qerr != nil {
 			return qerr
 		}
@@ -188,7 +189,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in CreateEmployeeInput) (E
 		out.Location, out.PossibleDuplicate = in.Location, dup
 		out.Nationality, out.SecondNationality = in.Nationality, in.SecondNationality
 		out.WorkPermitRef, out.WorkPermitExpiry = in.WorkPermitRef, in.WorkPermitExpiry
-		out.Status, out.StartDate = in.Status, in.StartDate
+		out.Status, out.StartDate = status, in.StartDate
 		out.CustomFields = in.CustomFields
 		if dup {
 			_, _ = tx.Exec(ctx, `insert into misclassification_warnings (tenant_id, employee_id, message) values ($1,$2,$3)`, httpx.TenantID(ctx), out.ID, "possible duplicate employee record")
@@ -554,6 +555,9 @@ func (s *Service) CreateTerm(ctx context.Context, in CreateTermInput) error {
 	if err := noAgent(ctx); err != nil {
 		return err
 	}
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return err
+	}
 	if in.EmployeeID == "" || in.AmountCents < 0 {
 		return httpx.BadRequest("employee and amount required")
 	}
@@ -691,6 +695,9 @@ func (s *Service) AddTimeEntry(ctx context.Context, employeeID, workDate, kind s
 
 // CreateLeave requests leave. Approval is a separate step.
 func (s *Service) CreateLeave(ctx context.Context, employeeID, kind, start, end string) (string, error) {
+	if err := noAgent(ctx); err != nil {
+		return "", err
+	}
 	if kind == "" {
 		kind = "pto"
 	}
@@ -856,6 +863,12 @@ type LeaveBalanceView struct {
 // SetLeaveBalance sets the entitlement and carryover for one employee,
 // kind and year. It creates the row when missing.
 func (s *Service) SetLeaveBalance(ctx context.Context, employeeID, kind string, year int, entitled, carryover int64) error {
+	if err := noAgent(ctx); err != nil {
+		return err
+	}
+	if err := httpx.RequireRole(ctx, "manager"); err != nil {
+		return err
+	}
 	if employeeID == "" || year < 2000 || year > 2100 || entitled < 0 || carryover < 0 {
 		return httpx.BadRequest("employee, year, entitled and carryover required")
 	}

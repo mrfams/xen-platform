@@ -64,6 +64,12 @@ func validateCalendarInput(in CalendarInput) error {
 }
 
 func (s *Service) UpsertCalendar(ctx context.Context, in CalendarInput) (CalendarView, error) {
+	if err := httpx.RequireRole(ctx, "admin"); err != nil {
+		return CalendarView{}, err
+	}
+	if httpx.ActorType(ctx) == "agent" {
+		return CalendarView{}, httpx.Forbidden("the assistant cannot change pay settings. A person must do it.")
+	}
 	if err := validateCalendarInput(in); err != nil {
 		return CalendarView{}, err
 	}

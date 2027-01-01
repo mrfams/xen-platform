@@ -121,7 +121,7 @@ func TestSchemaEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join("..", "..", "..", "..", "tools", "table-gate-evidence.json")
+	target := filepath.Join("..", "..", "..", "..", "artifacts", "table-gate-evidence.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		t.Fatalf("create tools dir: %v", err)
 	}

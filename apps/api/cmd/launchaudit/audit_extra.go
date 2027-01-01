@@ -319,7 +319,7 @@ func (e *env) auditNoPackNonresident() error {
 	ctx := ctxAs(tid, uid, "owner")
 	if _, err := e.pay.CreatePermit(ctx, payroll.PermitInput{
 		EmployeeID: foreign.ID, DocType: "work_permit", DocNumber: "CA-WP-1",
-		IssuingCountry: "CA", Status: "valid", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31",
+		IssuingCountry: "CA", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31",
 	}); err != nil {
 		return fmt.Errorf("permit: %w", err)
 	}

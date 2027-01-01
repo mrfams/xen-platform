@@ -370,9 +370,8 @@ class FlowRepository(
     suspend fun workerTypes(): List<WorkerType> =
         api.get("/v1/worker-types", ListSerializer(WorkerType.serializer()))
 
-    suspend fun createWorkerType(code: String, name: String): WorkerType {
+    suspend fun createWorkerType(name: String): WorkerType {
         val body = buildJsonObject {
-            put("code", code.trim().lowercase())
             put("name", name.trim())
         }.toString()
         return api.post("/v1/worker-types", body, WorkerType.serializer())

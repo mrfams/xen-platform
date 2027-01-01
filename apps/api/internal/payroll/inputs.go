@@ -80,6 +80,10 @@ func (s *Service) CreatePayrollInput(ctx context.Context, in PayrollInputInput) 
 		return PayrollInputView{}, httpx.BadRequest("amount_cents must be positive for " + src + " inputs")
 	}
 	status := "pending"
+	// Only system sources may auto-approve; agents and humans cannot self-approve at create.
+	if httpx.ActorType(ctx) == "agent" {
+		in.AutoApprove = false
+	}
 	if in.AutoApprove && (src == "attendance" || src == "shifts" || src == "overtime" || src == "leave") {
 		status = "approved"
 	}

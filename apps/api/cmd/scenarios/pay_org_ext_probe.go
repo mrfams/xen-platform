@@ -171,7 +171,7 @@ func payOrgProbeExt(h *H, batch int, p *payOrgProbe) {
 	// P. Attributes, permits, integration and currency
 	attrErr := b2Attr(h, tid, uid, emp.ID, "work_location", "GM", "2026-01-01")
 	attrErr2 := b2Attr(h, tid, uid, emp.ID, "tax_residency", "GM", "2026-01-01")
-	_, permitErr := h.pay.CreatePermit(ctx, payroll.PermitInput{EmployeeID: emp.ID, DocType: "work_permit", DocNumber: "WPX", IssuingCountry: "GM", Status: "valid", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31"})
+	_, permitErr := h.pay.CreatePermit(ctx, payroll.PermitInput{EmployeeID: emp.ID, DocType: "work_permit", DocNumber: "WPX", IssuingCountry: "GM", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31"})
 	p.set("s.integration", attrErr == "" && attrErr2 == "" && permitErr == nil, "attributes=%q/%q permit=%s", attrErr, attrErr2, hrErr(permitErr))
 
 	defFx, fxErr := h.pay.CreateComponentDef(ctx, payroll.ComponentDef{Code: "fx_allow_x", Name: "FX Allowance", Kind: "earning", CalcType: "fixed", AmountCents: 10000, Currency: "USD"})

@@ -254,7 +254,7 @@ func payOrgProbeBatch2(h *H, p *payOrgProbe) {
 	p.set("p2.j", errJ1 == "" && errJ2 == "" && runJErr == nil && b2Line(runJ, eJ.ID).GrossCents == 6000000, "residence=%q work=%q run gross=%d err=%s", errJ1, errJ2, b2Line(runJ, eJ.ID).GrossCents, hrErr(runJErr))
 	errJ3 := b2Attr(h, tid, uid, eJ.ID, "work_location", "SN", "2026-03-01")
 	p.set("p2.j.effective", errJ3 == "" && runJErr == nil, "cross-border location change effective 2026-03-01 err=%q", errJ3)
-	_, permitErr := h.pay.CreatePermit(ctx, payroll.PermitInput{EmployeeID: eJ.ID, DocType: "work_permit", DocNumber: "WP-1", IssuingCountry: "GB", Status: "valid", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31"})
+	_, permitErr := h.pay.CreatePermit(ctx, payroll.PermitInput{EmployeeID: eJ.ID, DocType: "work_permit", DocNumber: "WP-1", IssuingCountry: "GB", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31"})
 	p.set("p2.j.invalid", permitErr == nil, "cross-border permit recorded err=%s", hrErr(permitErr))
 }
 

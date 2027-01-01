@@ -34,6 +34,8 @@ func TestConfigEvidence(t *testing.T) {
 	set("UPSTASH_REDIS_REST_URL", "")
 	set("UPSTASH_REDIS_REST_TOKEN", "")
 	set("SENTRY_DSN", "")
+	set("SENTRY_RELEASE", "")
+	set("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", "")
 	set("FLOW_FILING_ENABLED", "")
 	// t.Setenv treats empty as set-to-empty; os.Getenv returns empty.
 	c, err := Load()
@@ -41,7 +43,8 @@ func TestConfigEvidence(t *testing.T) {
 		t.Fatalf("load defaults: %v", err)
 	}
 	if c.Env != "development" || c.Port != "8080" || c.AppURL != "http://localhost:3000" ||
-		c.EmailFrom != "no-reply@example.com" || c.RunMigrations || c.FilingEnabled {
+		c.EmailFrom != "no-reply@example.com" || c.RunMigrations || c.FilingEnabled ||
+		c.SentryRelease != "flow-api@dev" || c.MFARequiredForPrivileged {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 
@@ -58,6 +61,8 @@ func TestConfigEvidence(t *testing.T) {
 	set("UPSTASH_REDIS_REST_URL", "https://eu1-example.upstash.io")
 	set("UPSTASH_REDIS_REST_TOKEN", "upstash_test_token")
 	set("SENTRY_DSN", "https://public@o0.ingest.sentry.io/0")
+	set("SENTRY_RELEASE", "flow-api@2027.01.01")
+	set("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", "true")
 	set("FLOW_FILING_ENABLED", "true")
 	c, err = Load()
 	if err != nil {
@@ -69,7 +74,8 @@ func TestConfigEvidence(t *testing.T) {
 		c.TriggerSecretKey != "tr_test" || c.OIDCSecret != "oidc_test" ||
 		c.InternalSecret != strings.Repeat("i", 40) || !c.FilingEnabled ||
 		c.UpstashURL != "https://eu1-example.upstash.io" || c.UpstashToken != "upstash_test_token" ||
-		c.SentryDSN != "https://public@o0.ingest.sentry.io/0" {
+		c.SentryDSN != "https://public@o0.ingest.sentry.io/0" ||
+		c.SentryRelease != "flow-api@2027.01.01" || !c.MFARequiredForPrivileged {
 		t.Fatalf("overrides not applied: %+v", c)
 	}
 	// Production rejects a wildcard or localhost CORS origin.
@@ -112,7 +118,8 @@ func TestConfigEvidence(t *testing.T) {
 	}
 	keys := []string{"ENV", "PORT", "APP_URL", "DATABASE_URL", "RUN_MIGRATIONS", "JWT_SECRET",
 		"RESEND_API_KEY", "EMAIL_FROM", "TRIGGER_SECRET_KEY", "FLOW_OIDC_SECRET", "FLOW_INTERNAL_SECRET",
-		"UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "SENTRY_DSN", "FLOW_FILING_ENABLED"}
+		"UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "SENTRY_DSN", "SENTRY_RELEASE",
+		"FLOW_MFA_REQUIRED_FOR_PRIVILEGED", "FLOW_FILING_ENABLED"}
 	report := map[string]any{
 		"generatedAt": time.Now().UTC().Format(time.RFC3339),
 		"test":        "config.TestConfigEvidence",
@@ -122,7 +129,7 @@ func TestConfigEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join("..", "..", "..", "..", "tools", "config-gate-evidence.json")
+	target := filepath.Join("..", "..", "..", "..", "artifacts", "config-gate-evidence.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		t.Fatalf("create tools dir: %v", err)
 	}

@@ -480,7 +480,7 @@ func (e *env) auditTanzaniaResidency() error {
 	ctx := ctxAs(tid, uid, "owner")
 	if _, err := e.pay.CreatePermit(ctx, payroll.PermitInput{
 		EmployeeID: nonresident.ID, DocType: "work_permit", DocNumber: "TZ-WP-1",
-		IssuingCountry: "TZ", Status: "valid", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31",
+		IssuingCountry: "TZ", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31",
 	}); err != nil {
 		return fmt.Errorf("valid permit: %w", err)
 	}
@@ -497,7 +497,7 @@ func (e *env) auditTanzaniaResidency() error {
 	}
 	if _, err := e.pay.CreatePermit(ctx, payroll.PermitInput{
 		EmployeeID: nonresident.ID, DocType: "work_permit", DocNumber: "TZ-WP-1",
-		IssuingCountry: "TZ", Status: "expired", IssuedOn: "2025-01-01", ExpiresOn: "2025-12-31",
+		IssuingCountry: "TZ", IssuedOn: "2025-01-01", ExpiresOn: "2025-12-31",
 	}); err != nil {
 		return fmt.Errorf("expire permit: %w", err)
 	}
@@ -677,7 +677,7 @@ func (e *env) auditGambiaNonresident() error {
 	ctx := ctxAs(tid, uid, "owner")
 	if _, err := e.pay.CreatePermit(ctx, payroll.PermitInput{
 		EmployeeID: foreign.ID, DocType: "work_permit", DocNumber: "GM-WP-1",
-		IssuingCountry: "GM", Status: "valid", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31",
+		IssuingCountry: "GM", IssuedOn: "2026-01-01", ExpiresOn: "2026-12-31",
 	}); err != nil {
 		return fmt.Errorf("valid permit: %w", err)
 	}

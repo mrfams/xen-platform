@@ -462,6 +462,9 @@ func (s *Service) SetReferralStatus(ctx context.Context, id, status string) erro
 // ---------- recognition ----------
 
 func (s *Service) CreateRecognition(ctx context.Context, toEmployee, message string) (string, error) {
+	if err := noAgent(ctx); err != nil {
+		return "", err
+	}
 	if err := httpx.RequireRole(ctx, "member"); err != nil {
 		return "", err
 	}
@@ -745,6 +748,9 @@ type GoalInput struct {
 }
 
 func (s *Service) CreateGoalFull(ctx context.Context, in GoalInput) (string, error) {
+	if err := noAgent(ctx); err != nil {
+		return "", err
+	}
 	if err := httpx.RequireRole(ctx, "manager"); err != nil {
 		return "", err
 	}
