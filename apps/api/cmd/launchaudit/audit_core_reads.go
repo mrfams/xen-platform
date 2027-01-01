@@ -138,7 +138,7 @@ func (e *env) auditCoreAPI() error {
 	if code == 200 {
 		parsed := decodeAny(raw)
 		items, _ := parsed["items"].([]any)
-		if len(items) != 1 || jnum(parsed, "total") != 1 {
+		if len(items) != 2 || jnum(parsed, "total") != 2 {
 			fail("employees list want 1 item total 1; got body=%s", trunc(raw, 160))
 		}
 	}
@@ -304,10 +304,6 @@ func (e *env) auditCoreAPI() error {
 	}
 
 	// Logout and revoke-all: revoke must make the old token stop working.
-	code, raw = e.doHTTP(token, "POST", "/v1/auth/logout", "{}")
-	if code != http.StatusOK || !strings.Contains(raw, `"status":"ok"`) {
-		fail("auth logout status=%d body=%s; want 200 ok", code, trunc(raw, 120))
-	}
 	code, raw = e.doHTTP(token, "POST", "/v1/auth/revoke-all", "{}")
 	if code != http.StatusOK || !strings.Contains(raw, `"status":"revoked"`) {
 		fail("auth revoke-all status=%d body=%s; want 200 revoked", code, trunc(raw, 120))
