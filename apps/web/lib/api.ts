@@ -915,6 +915,14 @@ export const api = {
     request<any[]>(`/v1/me/time-entries${from || to ? `?from=${from}&to=${to}` : ""}`),
   meAddTimeEntry: (b: unknown) =>
     request("/v1/me/time-entries", { method: "POST", body: JSON.stringify(b) }),
+  shiftRotations: () => request<any[]>("/v1/shift-rotations"),
+  rosterCoverage: (from = "", to = "") => {
+    const p = new URLSearchParams();
+    if (from) p.set("from", from);
+    if (to) p.set("to", to);
+    const q = p.toString();
+    return request<any>(`/v1/roster/coverage${q ? `?${q}` : ""}`);
+  },
   attendanceCorrections: (employeeId = "", status = "") => {
     const p = new URLSearchParams();
     if (employeeId) p.set("employee_id", employeeId);

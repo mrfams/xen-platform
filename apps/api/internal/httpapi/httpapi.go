@@ -1880,6 +1880,22 @@ func (s *Server) hr(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
+	mux.HandleFunc("GET /v1/shift-rotations", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.ListShiftRotations(r.Context())
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
+	mux.HandleFunc("GET /v1/roster/coverage", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.HR.RosterCoverage(r.Context(), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})
 
 	// Phase 3: holidays per entity country.
 	mux.HandleFunc("GET /v1/holidays/entity", func(w http.ResponseWriter, r *http.Request) {

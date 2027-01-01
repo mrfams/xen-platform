@@ -14,6 +14,10 @@ export default function TeamPage() {
   const [leave, setLeave] = useState<any[]>([]);
   const [sheets, setSheets] = useState<any[]>([]);
   const [corrections, setCorrections] = useState<any[]>([]);
+  const [rotations, setRotations] = useState<any[]>([]);
+  const [coverage, setCoverage] = useState<any>(null);
+  const [covFrom, setCovFrom] = useState("");
+  const [covTo, setCovTo] = useState("");
   const [corrEmp, setCorrEmp] = useState("");
   const [corrDate, setCorrDate] = useState("");
   const [corrKind, setCorrKind] = useState("regular");
@@ -28,14 +32,16 @@ export default function TeamPage() {
   async function load() {
     setError("");
     try {
-      const [t, l, s, c] = await Promise.all([
+      const [t, l, s, c, r] = await Promise.all([
         api.team(from, to),
         api.leaveRequests("", "pending").catch(() => []),
         hrApi.timesheets("", "submitted").catch(() => []),
         api.attendanceCorrections().catch(() => []),
+        api.shiftRotations().catch(() => []),
       ]);
       setTeam(t ?? []);
       setCorrections(c ?? []);
+      setRotations(r ?? []);
       setLeave(l ?? []);
       setSheets(s ?? []);
     } catch (e: any) {
@@ -130,6 +136,16 @@ export default function TeamPage() {
       setError(userActionFor(e));
     } finally {
       setBusy("");
+    }
+  }
+
+  async function loadCoverage() {
+    setError("");
+    try {
+      const out = await api.rosterCoverage(covFrom, covTo);
+      setCoverage(out);
+    } catch (e: any) {
+      setError(userActionFor(e));
     }
   }
 
@@ -443,6 +459,103 @@ export default function TeamPage() {
           </div>
         )}
       </section>
+
+      <div className="grid cols2" style={{ marginTop: 16 }}>
+        <section className="card">
+          <h3 style={{ marginTop: 0 }}>Published rotations</h3>
+          {rotations.length === 0 ? (
+            <p className="muted">No published rotations yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Person</th>
+                    <th>Template</th>
+                    <th>Starts</th>
+                    <th>Every (days)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rotations.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.employee_name || teamName(r.employee_id)}</td>
+                      <td>{r.template_code || r.template_name || "—"}</td>
+                      <td>{r.start_date}</td>
+                      <td>{r.repeat_days}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="card">
+          <h3 style={{ marginTop: 0 }}>Roster coverage gaps</h3>
+          <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
+            <label>
+              From
+              <input
+                className="input"
+                type="date"
+                value={covFrom}
+                onChange={(e) => setCovFrom(e.target.value)}
+              />
+            </label>
+            <label>
+              To
+              <input
+                className="input"
+                type="date"
+                value={covTo}
+                onChange={(e) => setCovTo(e.target.value)}
+              />
+            </label>
+            <button type="button" className="primary btn-sm" onClick={() => void loadCoverage()}>
+              Check coverage
+            </button>
+          </div>
+          {coverage ? (
+            <>
+              {coverage.employees_without_shifts?.length ? (
+                <p className="muted" style={{ marginTop: 10 }}>
+                  No shift in range:{" "}
+                  {coverage.employees_without_shifts.map((e: any) => e.name).join(", ")}
+                </p>
+              ) : (
+                <p className="muted" style={{ marginTop: 10 }}>
+                  Everyone has at least one shift in the range.
+                </p>
+              )}
+              <div className="table-wrap" style={{ marginTop: 8 }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Scheduled</th>
+                      <th>Total</th>
+                      <th>Gap</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {coverage.days
+                      ?.filter((d: any) => Number(d.gap) > 0)
+                      .map((d: any) => (
+                        <tr key={d.work_date}>
+                          <td>{d.work_date}</td>
+                          <td>{d.scheduled}</td>
+                          <td>{d.total}</td>
+                          <td>{d.gap}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+        </section>
+      </div>
     </div>
   );
 }
