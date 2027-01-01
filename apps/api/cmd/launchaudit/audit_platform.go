@@ -168,13 +168,13 @@ func (e *env) auditPlatform() error {
 
 	// Webhooks: create, list, test, deliveries.
 	code, wh, raw := do("create webhook", token, "POST", "/v1/webhooks", map[string]any{
-		"url": "http://example.com/hook", "events": []string{"invoice.created"}, "secret": "s3cret",
+		"url": "https://example.com/hook", "events": []string{"invoice.created"}, "secret": "s3cret",
 	}, http.StatusCreated)
 	if code == 201 && jstr(wh, "id") == "" {
 		fail("webhook id missing: %s", trunc(raw, 160))
 	}
 	code, raw = e.doHTTP(token, "GET", "/v1/webhooks", "")
-	if code != 200 || !hasStr(decodeArrRaw(raw), "url", "http://example.com/hook") {
+	if code != 200 || !hasStr(decodeArrRaw(raw), "url", "https://example.com/hook") {
 		fail("webhooks list missing: status=%d body=%s", code, trunc(raw, 200))
 	}
 	do("test webhook", token, "POST", "/v1/webhooks/invoice.created/test", map[string]any{}, http.StatusCreated)

@@ -154,13 +154,13 @@ func (e *env) auditHRCore() error {
 
 	// Shift and shift list.
 	do("add shift", token, "POST", "/v1/shifts", map[string]any{
-		"employee_id": empID, "work_date": "2026-12-28", "kind": "day", "hours": "8",
+		"employee_id": empID, "work_date": "2027-01-10", "kind": "day", "hours": "8",
 	}, http.StatusCreated)
 	list("shifts", "/v1/shifts?employee_id="+empID, "employee_id", empID)
 
 	// Shift request, list, decide.
 	code, req, raw := do("create shift request", token, "POST", "/v1/shift-requests", map[string]any{
-		"kind": "drop", "from_employee": empID, "work_date": "2026-12-28", "shift_kind": "day",
+		"kind": "drop", "from_employee": empID, "work_date": "2027-01-10", "shift_kind": "day",
 	}, http.StatusCreated)
 	reqID := jstr(req, "id")
 	if code == 201 && reqID == "" {

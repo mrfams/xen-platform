@@ -87,7 +87,7 @@ func (e *env) runContractScenarioChecks(tid, owner, token, country, currency str
 	// --- HR-ORG-6083 ---
 	start = len(failures)
 	code, amd, raw = e.api(token, "POST", "/v1/contracts/"+baseID+"/amend", map[string]any{
-		"effective_from": "2027-01-01", "changes": map[string]any{"title": "Future Title"},
+		"effective_from": "2027-06-01", "changes": map[string]any{"title": "Future Title"},
 	})
 	if code != 201 {
 		fail("HR-ORG-6083 amend future status=%d body=%s; want 201", code, raw)

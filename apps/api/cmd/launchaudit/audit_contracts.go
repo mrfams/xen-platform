@@ -123,7 +123,7 @@ func (e *env) auditContracts() error {
 
 	// --- amend future-dated (scheduled, not applied) ---
 	start = len(failures)
-	code, amd, raw = e.api(token, "POST", "/v1/contracts/"+cid+"/amend", map[string]any{"effective_from": "2027-01-01", "changes": map[string]any{"title": "Future"}})
+	code, amd, raw = e.api(token, "POST", "/v1/contracts/"+cid+"/amend", map[string]any{"effective_from": "2027-06-01", "changes": map[string]any{"title": "Future"}})
 	if code != http.StatusCreated {
 		fail("amend future status=%d body=%s; want 201", code, raw)
 	}

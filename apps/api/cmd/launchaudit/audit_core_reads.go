@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+
+	"flow/api/internal/app"
+	"flow/api/internal/httpx"
 )
 
 // auditCoreAPI covers the core HTTP API reads and a few side-effect routes
@@ -44,17 +48,30 @@ func (e *env) auditCoreAPI() error {
 	uniq := e.uniq()
 	email := fmt.Sprintf("audit-core-%s@example.test", uniq)
 	code, raw := e.doHTTP("", "POST", "/v1/auth/signup", fmt.Sprintf(
-		`{"email":%q,"password":"AuditPass123!","name":"Core Owner","company_name":"Core API Co %s","country":"GM","currency":"GMD"}`,
-		email, uniq))
+		`{"email":%q,"password":"AuditPass123!","name":"Core Owner"}`,
+		email))
 	if code != http.StatusCreated {
 		return fmt.Errorf("auth signup status=%d body=%s; want 201", code, trunc(raw, 200))
 	}
 	signup := decodeAny(raw)
-	tid, token := jstr(signup, "tenant_id"), jstr(signup, "token")
+	uid := jstr(signup, "user_id")
 	refresh := jstr(signup, "refresh")
-	if tid == "" || token == "" || refresh == "" {
+	if uid == "" || refresh == "" {
 		return fmt.Errorf("auth signup missing ids: %s", trunc(raw, 200))
 	}
+	orgCtx := httpx.WithAuth(context.Background(), "", uid, "", "user")
+	org, err := e.app.CreateOrganization(orgCtx, app.OrgCreateInput{
+		Name: "Core API Co " + uniq, Country: "GM", Currency: "GMD", Timezone: "UTC",
+	})
+	if err != nil {
+		return fmt.Errorf("create org: %w", err)
+	}
+	tid := org.ID
+	loginOut, err := e.app.Login(e.ctx, email, "AuditPass123!")
+	if err != nil {
+		return fmt.Errorf("auth login after org status error: %w", err)
+	}
+	token := loginOut.Token
 	code, raw = e.doHTTP("", "POST", "/v1/auth/refresh", fmt.Sprintf(`{"refresh":%q}`, refresh))
 	if code != http.StatusOK || jstr(decodeAny(raw), "token") == "" {
 		fail("auth refresh status=%d body=%s; want 200 new token", code, trunc(raw, 160))

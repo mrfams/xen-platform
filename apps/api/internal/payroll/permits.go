@@ -44,6 +44,27 @@ func FilterLinesByGroup(lines []StatutoryLine, group string) ([]StatutoryLine, s
 		}
 		return out, ""
 	}
+	// Self-serve (tenant) non-resident rules override pack non-resident
+	// rules for the same slot and side, so an org does not stack two
+	// non-resident rates when it adds its own rule on top of a pack.
+	selfKeys := map[string]bool{}
+	for _, l := range lines {
+		if l.TaxGroup == group && l.PackVersionID == "" {
+			selfKeys[l.Slot+"|"+l.Side] = true
+		}
+	}
+	filtered := lines
+	if len(selfKeys) > 0 {
+		filtered = []StatutoryLine{}
+		for _, l := range lines {
+			if l.TaxGroup == group && l.PackVersionID != "" && selfKeys[l.Slot+"|"+l.Side] {
+				continue
+			}
+			filtered = append(filtered, l)
+		}
+	}
+	lines = filtered
+
 	hasGroup := false
 	keys := map[string]bool{}
 	for _, l := range lines {
