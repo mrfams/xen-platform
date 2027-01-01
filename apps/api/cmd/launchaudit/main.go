@@ -681,20 +681,21 @@ func (e *env) auditGambiaNonresident() error {
 	}); err != nil {
 		return fmt.Errorf("valid permit: %w", err)
 	}
-	// No non-resident lines in the GM pack: must fall back to resident with a warning.
+	// The GM pack now ships a non-resident line (WS-1): a permitted foreign
+	// worker gets that rate, not the resident fallback.
 	runJan, err := e.calcRun(tid, uid, "2026-01-01", "2026-01-31", "2026-01-31")
 	if err != nil {
 		return err
 	}
 	fJan := lineFor(runJan, foreign.ID)
-	if fJan.FederalCents != 1133270 {
-		return fmt.Errorf("GM permitted foreign without nonresident rule PAYE=%d; want resident 1133270", fJan.FederalCents)
+	if fJan.FederalCents != 750000 {
+		return fmt.Errorf("GM permitted foreign with pack nonresident rule PAYE=%d; want 750000", fJan.FederalCents)
 	}
 	warn := bdStr(fJan, "tax_group_warning")
-	if !strings.Contains(warn, "nonresident rate not installed") {
-		return fmt.Errorf("GM permitted foreign warning=%q; want nonresident-rate-not-installed warning", warn)
+	if warn != "" {
+		return fmt.Errorf("GM permitted foreign warning=%q; want no warning", warn)
 	}
-	fmt.Printf("  evidence: GM permitted foreign with no nonresident line falls back to resident PAYE=%d warning=%q\n", fJan.FederalCents, warn)
+	fmt.Printf("  evidence: GM permitted foreign with pack nonresident line PAYE=%d warning=%q\n", fJan.FederalCents, warn)
 
 	// Org adds its own non-resident tax line (self-serve).
 	rule, err := e.rules.Create(ctx, rules.CreateInput{
