@@ -71,7 +71,7 @@ export async function signedPutUrl(
     Key: key,
     ContentType: mime || "application/octet-stream",
   });
-  const url = await getSignedUrl(getS3(), cmd, {
+  const url = await getSignedUrl(getS3() as any, cmd, {
     expiresIn: Math.max(30, Math.min(expiresSeconds, 900)),
   });
   return { url, key, expires_in: expiresSeconds };
@@ -84,7 +84,7 @@ export async function signedGetUrl(
 ): Promise<string | null> {
   if (row.storage !== "r2" || !r2Configured()) return null;
   const cmd = new GetObjectCommand({ Bucket: config.r2.bucket, Key: row.storage_key });
-  return getSignedUrl(getS3(), cmd, { expiresIn: Math.max(30, Math.min(expiresSeconds, 900)) });
+  return getSignedUrl(getS3() as any, cmd, { expiresIn: Math.max(30, Math.min(expiresSeconds, 900)) });
 }
 
 // getR2Object reads one object by key (used to check and scan a direct upload).
