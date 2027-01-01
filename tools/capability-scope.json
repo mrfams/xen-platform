@@ -1,0 +1,9 @@
+[
+  { "id": "out:bank-sending", "category": "integration", "name": "Real bank payment submission (money movement)", "owner": "platform", "reason": "v1 generates payment files only; company submits to bank", "signedOffBy": "product", "signedOffAt": "2026-12-12" },
+  { "id": "out:tax-filing-submission", "category": "integration", "name": "Tax authority e-filing submission", "owner": "platform", "reason": "v1 generates filing data/files; company submits", "signedOffBy": "product", "signedOffAt": "2026-12-12" },
+  { "id": "out:live-bank-feeds", "category": "integration", "name": "Live bank feed ingestion", "owner": "platform", "reason": "provider key required; import formats in scope", "signedOffBy": "product", "signedOffAt": "2026-12-12" },
+  { "id": "out:email-live-send", "category": "integration", "name": "Live email delivery without provider key", "owner": "platform", "reason": "queues in outbox; Resend key needed for live send", "signedOffBy": "product", "signedOffAt": "2026-12-12" },
+  { "id": "out:sso-oidc-saml", "category": "integration", "name": "SSO OIDC/SAML/SCIM", "owner": "platform", "reason": "no IdP library in go.mod; Phase 6 open", "signedOffBy": "product", "signedOffAt": "2026-12-13" },
+  { "id": "out:inventory-tier-p2", "category": "feature", "name": "Inventory (tier P2)", "owner": "accounting", "reason": "tier P2; not a launch blocker", "signedOffBy": "product", "signedOffAt": "2026-12-13" },
+  { "id": "screen:/genui-preview", "category": "screen", "name": "/genui-preview", "owner": "web", "reason": "dev-only component preview; not a production surface", "signedOffBy": "product", "signedOffAt": "2026-12-26" }
+]

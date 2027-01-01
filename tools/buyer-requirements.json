@@ -1,0 +1,12 @@
+[
+  { "id": "br-multi-country-payroll", "category": "feature", "name": "Multi-country payroll processing (US, GB, GM, KE, TZ, NG)", "priority": "blocker" },
+  { "id": "br-multi-tenant", "category": "feature", "name": "Multi-company / multi-tenant data isolation", "priority": "blocker" },
+  { "id": "br-rbac-audit", "category": "feature", "name": "Role-based access control with full audit trail", "priority": "blocker" },
+  { "id": "br-leave-attendance", "category": "feature", "name": "Leave and attendance management", "priority": "major" },
+  { "id": "br-recruitment", "category": "feature", "name": "Recruitment and onboarding workflow", "priority": "major" },
+  { "id": "br-performance", "category": "feature", "name": "Performance management (reviews, goals, cycles)", "priority": "major" },
+  { "id": "br-accounting", "category": "feature", "name": "Accounting: general ledger, AP, AR, invoicing, period close", "priority": "blocker" },
+  { "id": "br-statutory", "category": "feature", "name": "Statutory compliance reporting per country", "priority": "blocker" },
+  { "id": "br-self-service", "category": "feature", "name": "Employee self-service portal", "priority": "major" },
+  { "id": "br-workflows", "category": "feature", "name": "Configurable workflows and approval chains", "priority": "major" }
+]

@@ -12,6 +12,11 @@ tools/*.exe
 tools/*.json
 !tools/scenario-catalogue.json
 !tools/no-skip-allowlist.json
+!tools/migration-lint-baseline.json
+!tools/capability-scope.json
+!tools/capability-partial-flags.json
+!tools/capability-signoffs.json
+!tools/buyer-requirements.json
 tools/*.txt
 tools/*.md
 apps/web/tools/shots/

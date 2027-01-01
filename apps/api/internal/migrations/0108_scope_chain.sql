@@ -32,7 +32,6 @@ create table if not exists worker_types (
   updated_at timestamptz not null default now(),
   unique (tenant_id, code)
 );
-create index if not exists worker_types_tenant_idx on worker_types (tenant_id, code);
 
 -- Comp component tax treatment + eligibility (WS-4).
 alter table pay_components add column if not exists tax_treatment text not null default 'taxable'
