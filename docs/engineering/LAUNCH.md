@@ -140,3 +140,13 @@ nothing.
   running more than one agent host.
 - Users never choose a model. The model is server-only
   (`FLOW_MODEL`). An admin page to change it is planned, not built.
+
+## Work added on 2027-01-01 (phases 3-7, 10, 12)
+
+- Phase 3: attendance corrections with approval; shift rotations list and roster coverage gaps; timesheet approval writes time entries idempotently.
+- Phase 4: learning and skills screen (courses, enrolments, required training, skills with expiry).
+- Phase 5: HR cases screen (restricted, events, access log) and policies screen (versions, publish, acknowledge).
+- Phase 6: payroll country-as-data check; no country names in the calc path.
+- Phase 7: accounting depth UI (dunning levels tab, run-due recurring invoices, dunning dry run).
+- Phase 10: employee profile renders nested values without raw JSON.
+- OpenAPI routes: 645 registered after the new routes.
