@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 )
 
 func (e *env) auditRouteCoverage() error {
+	os.Setenv("FLOW_WEBHOOK_ALLOW_PRIVATE", "1")
 	tid, owner, token, err := e.newOrgLogin("RouteCoverage", "GM", "GMD")
 	if err != nil {
 		return fmt.Errorf("org: %w", err)
@@ -33,9 +35,8 @@ func (e *env) auditRouteCoverage() error {
 	// Parties, invoice, bill.
 	code, party, raw := e.api(token, "POST", "/v1/parties", map[string]any{"kind": "customer", "name": "RC Customer " + e.uniq()})
 	partyID := jstr(party, "id")
-	code, inv, raw := e.api(token, "POST", "/v1/invoices", map[string]any{
-		"number": "RC-" + e.uniq(), "customer_name": "RC Customer", "issue_date": "2026-02-01",
-		"due_date": "2026-03-01", "send": false,
+	code, inv, raw := e.api(token, "POST", "/v1/invoices", map[string]any{"number": "RC-" + e.uniq(), "customer_name": "RC Customer", "issue_date": "2026-02-01",
+		"due_date": "2026-03-01", "send": true,
 		"lines": []map[string]any{{"description": "Service", "quantity": "1", "unit_cents": 100000, "tax_cents": 0}},
 	})
 	invID := jstr(inv, "id")
@@ -44,6 +45,7 @@ func (e *env) auditRouteCoverage() error {
 		"lines": []map[string]any{{"description": "Goods", "quantity": "1", "unit_cents": 50000}},
 	})
 	billID := jstr(bill, "id")
+	fmt.Printf("  rc bill create -> %d %s id=%s\n", code, trunc(raw, 120), billID)
 
 	// Recurring job.
 	code, job, raw := e.api(token, "POST", "/v1/agents/recurring-jobs", map[string]any{"name": "RC job", "goal": "prepare", "schedule": "daily"})
@@ -60,7 +62,8 @@ func (e *env) auditRouteCoverage() error {
 	e.api(token, "POST", "/v1/document-templates", map[string]any{"key": "rc.doc", "name": "RC doc", "body": "hello"})
 
 	// Rule: create then deactivate.
-	code, rule, raw := e.api(token, "POST", "/v1/rules", map[string]any{"name": "RC rule", "expression": "true", "scope": "tenant"})
+	code, rule, raw := e.api(token, "POST", "/v1/rules", map[string]any{"code": "rc_rule", "expression": "true", "scope": "tenant"})
+	fmt.Printf("  rc rule create -> %d %s\n", code, trunc(raw, 120))
 	ruleID := jstr(rule, "id")
 	if ruleID == "" {
 		code, list, _ := e.api(token, "GET", "/v1/rules", nil)
@@ -93,6 +96,7 @@ func (e *env) auditRouteCoverage() error {
 	// Period id.
 	periodID := ""
 	code, _, periodsRaw := e.api(token, "GET", "/v1/periods", nil)
+	fmt.Printf("  rc periods -> %d %s\n", code, trunc(periodsRaw, 120))
 	var periodsArr []any
 	if err := json.Unmarshal([]byte(periodsRaw), &periodsArr); err == nil && len(periodsArr) > 0 {
 		if m, ok := periodsArr[0].(map[string]any); ok {
@@ -107,12 +111,27 @@ func (e *env) auditRouteCoverage() error {
 		_, _ = w.Write([]byte("ok"))
 	}))
 	defer slackServer.Close()
-	e.api(token, "PUT", "/v1/connectors/slack", map[string]any{"enabled": true, "config": map[string]string{"webhook_url": slackServer.URL}})
+	csvServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("date,description,amount_cents\n2026-02-01,RC,1000\n"))
+	}))
+	defer csvServer.Close()
+	e.api(token, "PUT", "/v1/connectors/slack", map[string]any{"enabled": true, "secret": slackServer.URL})
+	e.api(token, "PUT", "/v1/connectors/bank_feed", map[string]any{"enabled": true, "config": map[string]string{"feed_url": csvServer.URL}})
 	e.api(token, "POST", "/v1/connectors/bank_feed/sync", map[string]any{})
 
 	// Stripe connector with secret.
 	stripeSecret := "whsec_test_secret"
 	e.api(token, "PUT", "/v1/connectors/stripe", map[string]any{"enabled": true, "secret": stripeSecret})
+
+	// OAuth client credentials.
+	code, apiKeyResp, _ := e.api(token, "POST", "/v1/api-keys", map[string]any{"name": "RC key", "scopes": []string{"people.read"}})
+	apiKeyID := jstr(apiKeyResp, "id")
+	apiKeySecret := jstr(apiKeyResp, "key")
+	fmt.Printf("  rc api key -> %d id=%s\n", code, apiKeyID)
+	if apiKeyID != "" && apiKeySecret != "" {
+		e.api("", "POST", "/v1/oauth/token", map[string]any{"grant_type": "client_credentials", "client_id": apiKeyID, "client_secret": apiKeySecret})
+	}
 
 	// Calls list.
 	calls := []struct {
@@ -138,7 +157,9 @@ func (e *env) auditRouteCoverage() error {
 		{"GET", "/v1/engagement-surveys", nil, token},
 		{"POST", "/v1/auth/verify-email", map[string]any{}, token},
 		{"GET", "/v1/tenant/export", nil, token},
-		{"POST", "/v1/packs/install", map[string]any{"key": "gm", "version": "2026"}, token},
+		{"POST", "/v1/packs/upload", map[string]any{"key": "rcpack", "name": "RC Pack", "country": "GM", "currency": "GMD", "year": 2026, "lines": []map[string]any{{"code": "rc_line", "name": "RC line", "expression": "0", "side": "worker"}}}, token},
+		{"POST", "/v1/packs/rcpack/versions/1/approve", map[string]any{}, token},
+		{"POST", "/v1/packs/install", map[string]any{"key": "rcpack"}, token},
 		{"GET", "/v1/leave-adjustments", nil, token},
 		{"GET", "/v1/attendance-corrections", nil, token},
 		{"POST", "/v1/attendance-corrections", map[string]any{"employee_id": empID, "work_date": "2026-03-02", "kind": "regular", "hours": "8", "reason": "audit correction"}, token},
@@ -153,9 +174,9 @@ func (e *env) auditRouteCoverage() error {
 		{"GET", "/v1/shift-rotations", nil, token},
 		{"GET", "/v1/roster/coverage", nil, token},
 		{"GET", "/v1/payroll/final-settlement?employee_id=" + empID + "&last_day=2026-03-31", nil, token},
-		{"POST", "/v1/payroll/final-settlement/preview", map[string]any{"employee_id": empID, "as_of": "2026-03-31"}, token},
-		{"POST", "/v1/payroll/arrears/preview", map[string]any{"employee_id": empID, "from": "2026-01-01", "to": "2026-03-31"}, token},
-		{"POST", "/v1/payroll/arrears", map[string]any{"employee_id": empID, "from": "2026-01-01", "to": "2026-03-31", "amount_cents": 1000}, token},
+		{"POST", "/v1/payroll/final-settlement/preview", map[string]any{"monthly_base_cents": 5000000, "period_start": "2026-03-01", "period_end": "2026-03-31", "last_day": "2026-03-15"}, token},
+		{"POST", "/v1/payroll/arrears/preview", map[string]any{"old_period_cents": 100000, "new_period_cents": 120000, "period_start": "2026-01-01", "period_end": "2026-01-31", "effective_from": "2026-01-15"}, token},
+		{"POST", "/v1/payroll/arrears", map[string]any{"employee_id": empID, "old_period_cents": 100000, "new_period_cents": 120000, "period_start": "2026-01-01", "period_end": "2026-01-31", "effective_from": "2026-01-15", "next_period_start": "2026-02-01", "next_period_end": "2026-02-28"}, token},
 		{"GET", "/v1/invoices/" + invID, nil, token},
 		{"GET", "/v1/payments", nil, token},
 		{"GET", "/v1/holds", nil, token},
@@ -165,12 +186,12 @@ func (e *env) auditRouteCoverage() error {
 		{"POST", "/v1/bills/" + billID + "/hold", map[string]any{"reason": "audit"}, token},
 		{"POST", "/v1/bills/" + billID + "/release", map[string]any{}, token},
 		{"GET", "/v1/vat-filings", nil, token},
-		{"POST", "/v1/vat-filings", map[string]any{"period_start": "2026-01-01", "period_end": "2026-01-31"}, token},
+		{"POST", "/v1/vat-filings", map[string]any{"from": "2026-01-01", "to": "2026-01-31"}, token},
 		{"GET", "/v1/budgets", nil, token},
 		{"GET", "/v1/workflow-definitions", nil, token},
-		{"POST", "/v1/workflow-definitions", map[string]any{"name": "RC wf", "steps": []map[string]any{{"name": "s"}}}, token},
+		{"POST", "/v1/workflow-definitions", map[string]any{"key": "rcwf", "label": "RC wf", "steps": []map[string]any{}}, token},
 		{"GET", "/v1/document-templates", nil, token},
-		{"POST", "/v1/document-templates", map[string]any{"key": "rc.doc2", "name": "RC doc2", "body": "hi"}, token},
+		{"POST", "/v1/document-templates", map[string]any{"key": "rc.doc2", "kind": "note", "body": "hi"}, token},
 		{"POST", "/v1/rules/" + ruleID + "/deactivate", map[string]any{}, token},
 		{"POST", "/v1/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, token},
 		{"GET", "/v1/notifications", nil, token},
@@ -194,15 +215,14 @@ func (e *env) auditRouteCoverage() error {
 		{"GET", "/v1/parties/" + partyID + "/statement", nil, token},
 		{"GET", "/v1/exports/party-statement.csv?party_id=" + partyID + "&from=2026-01-01&to=2026-03-31", nil, token},
 		{"GET", "/v1/close/checklist", nil, token},
-		{"POST", "/v1/me/device-tokens", map[string]any{"token": "rc-device2", "platform": "android"}, token},
-		{"POST", "/v1/me/device-tokens/test", map[string]any{}, token},
+		{"POST", "/v1/me/device-tokens", map[string]any{"token": "rc-device-token-1234567890", "platform": "android"}, token},
 		{"GET", "/v1/quotas", nil, token},
 		{"PUT", "/v1/quotas", map[string]any{"max_employees": 20}, token},
-		{"GET", "/v1/exports/trial-balance-monthly.csv", nil, token},
+		{"GET", "/v1/exports/trial-balance-monthly.csv?year=2026", nil, token},
 		{"GET", "/v1/reports/pl-prior-year?from=2026-01-01&to=2026-12-31", nil, token},
 		{"GET", "/v1/reports/balance-sheet-prior-year?as_of=2026-12-31", nil, token},
 		{"GET", "/v1/fiscal-calendars", nil, token},
-		{"PATCH", "/v1/fiscal-calendars/" + fcID, map[string]any{"name": "RC cal2"}, token},
+		{"PATCH", "/v1/fiscal-calendars/" + fcID, map[string]any{"name": "RC cal2", "year_start_month": 1, "year_start_day": 1}, token},
 		{"GET", "/v1/fiscal-calendars/" + fcID + "/periods", nil, token},
 		{"GET", "/v1/auth/sso/resolve?email=audit@example.com", nil, token},
 		{"GET", "/v1/auth/sso/start", nil, token},
@@ -218,14 +238,14 @@ func (e *env) auditRouteCoverage() error {
 		{"GET", "/scim/v2/ServiceProviderConfig", nil, scimToken},
 		{"GET", "/scim/v2/ResourceTypes", nil, scimToken},
 		{"GET", "/scim/v2/Users", nil, scimToken},
-		{"POST", "/scim/v2/Users", map[string]any{"userName": "rcuser", "active": true}, scimToken},
+		{"POST", "/scim/v2/Users", map[string]any{"userName": "rcuser@example.com", "active": true}, scimToken},
 		{"GET", "/scim/v2/Groups", nil, scimToken},
 		{"POST", "/scim/v2/Groups", map[string]any{"displayName": "rcgroup"}, scimToken},
 		{"GET", "/v1/exports/vat-filing.csv", nil, token},
 		{"GET", "/v1/payment-runs/00000000-0000-0000-0000-000000000000/file.csv", nil, token},
-		{"GET", "/v1/exports/trial-balance-monthly.csv", nil, token},
-		{"GET", "/v1/reports/pl-prior-year", nil, token},
-		{"GET", "/v1/reports/balance-sheet-prior-year", nil, token},
+		{"GET", "/v1/exports/trial-balance-monthly.csv?year=2026", nil, token},
+		{"GET", "/v1/reports/pl-prior-year?from=2026-01-01&to=2026-12-31", nil, token},
+		{"GET", "/v1/reports/balance-sheet-prior-year?as_of=2026-12-31", nil, token},
 	}
 
 	var createdUserID, createdGroupID, vatFilingID, purgeReqID string
@@ -255,7 +275,7 @@ func (e *env) auditRouteCoverage() error {
 	// SCIM follow-ups.
 	if createdUserID != "" {
 		e.api(scimToken, "GET", "/scim/v2/Users/"+createdUserID, nil)
-		e.api(scimToken, "PUT", "/scim/v2/Users/"+createdUserID, map[string]any{"userName": "rcuser2", "active": true})
+		e.api(scimToken, "PUT", "/scim/v2/Users/"+createdUserID, map[string]any{"userName": "rcuser2@example.com", "active": true})
 		e.api(scimToken, "PATCH", "/scim/v2/Users/"+createdUserID, map[string]any{"Operations": []map[string]any{{"op": "replace", "path": "active", "value": false}}})
 		e.api(scimToken, "DELETE", "/scim/v2/Users/"+createdUserID, nil)
 	}
@@ -267,6 +287,7 @@ func (e *env) auditRouteCoverage() error {
 	}
 	if vatFilingID != "" {
 		e.api(token, "POST", "/v1/vat-filings/"+vatFilingID+"/file", map[string]any{})
+		e.api(token, "GET", "/v1/exports/vat-filing.csv?id="+vatFilingID, nil)
 	}
 	if purgeReqID != "" {
 		e.api(token, "POST", "/v1/organizations/"+tid+"/purge/"+purgeReqID+"/approve", map[string]any{})
@@ -309,11 +330,12 @@ func (e *env) auditRouteCoverage() error {
 			}
 		}
 	}
-	if notifID != "" {
-		e.api(token, "POST", "/v1/notifications/"+notifID+"/read", map[string]any{})
+	if notifID == "" {
+		notifID = "00000000-0000-0000-0000-000000000000"
 	}
+	e.api(token, "POST", "/v1/notifications/"+notifID+"/read", map[string]any{})
 	// device token delete
-	e.api(token, "DELETE", "/v1/me/device-tokens/rc-device2", nil)
+	e.api(token, "DELETE", "/v1/me/device-tokens/rc-device-token-1234567890", nil)
 	// scim token revoke
 	if scimTokenID != "" {
 		e.api(token, "POST", "/v1/scim/tokens/"+scimTokenID+"/revoke", map[string]any{})
@@ -333,7 +355,7 @@ func (e *env) auditRouteCoverage() error {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Stripe-Signature", header)
 	rec := httptest.NewRecorder()
-	e.app.Middleware(e.router).ServeHTTP(rec, req)
+	e.router.ServeHTTP(rec, req)
 	e.recordRoute("POST", "/v1/connectors/stripe/webhook/{tenant_id}", rec.Code)
 	fmt.Printf("  rc stripe webhook -> %d %s\n", rec.Code, trunc(rec.Body.String(), 120))
 
@@ -345,8 +367,17 @@ func (e *env) auditRouteCoverage() error {
 	}
 	e.api(token, "POST", "/v1/auth/verify", map[string]any{"token": rawToken})
 
+	// Tenant lifecycle routes.
+	e.api(token, "POST", "/v1/tenant/suspend", nil)
+	e.api(token, "POST", "/v1/organizations/"+tid+"/restore", nil)
+	e.api(token, "DELETE", "/v1/tenant", map[string]any{"confirm": "DELETE"})
+	e.api(token, "GET", "/v1/organizations/"+tid+"/purge", nil)
+	e.api(token, "POST", "/v1/organizations/"+tid+"/restore", nil)
+
 	// auth password at end (revokes sessions, so keep last).
 	e.api(token, "POST", "/v1/auth/password", map[string]any{"current_password": "AuditPass123!", "new_password": "AuditPass1234!"})
+	// logout (public route).
+	e.api("", "POST", "/v1/auth/logout", nil)
 
 	return nil
 }
