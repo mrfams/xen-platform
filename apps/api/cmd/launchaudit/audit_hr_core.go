@@ -132,13 +132,13 @@ func (e *env) auditHRCore() error {
 	// Permit create and list.
 	do("create permit", token, "POST", "/v1/payroll/permits", map[string]any{
 		"employee_id": empID, "doc_type": "work_permit", "doc_number": "PERMIT-1",
-		"issuing_country": "GM", "status": "valid", "issued_on": "2026-01-01", "expires_on": "2027-01-01",
+		"issuing_country": "GM", "issued_on": "2026-01-01", "expires_on": "2027-01-01",
 	}, http.StatusCreated)
 	list("permits", "/v1/permits", "employee_id", empID)
 
 	// Time entry: add, list, decide.
 	do("add time entry", token, "POST", "/v1/time-entries", map[string]any{
-		"employee_id": empID, "work_date": "2026-02-02", "kind": "regular", "hours": "8", "status": "pending",
+		"employee_id": empID, "work_date": "2026-02-02", "kind": "regular", "hours": "8",
 	}, http.StatusCreated)
 	code, _, raw = do("time entries list", token, "GET", "/v1/time-entries?employee_id="+empID, nil, http.StatusOK)
 	timeID := ""

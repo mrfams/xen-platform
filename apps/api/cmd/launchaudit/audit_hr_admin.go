@@ -94,7 +94,7 @@ func (e *env) auditHRAdmin() error {
 	// Onboarding step.
 	do("onboarding step", token, "POST", "/v1/onboarding-steps", map[string]any{
 		"employee_id": empID, "step_key": "laptop", "label": "Laptop issued",
-		"due_date": "2026-01-05", "status": "done", "note": "issued",
+		"due_date": "2026-01-05", "note": "issued",
 	}, http.StatusCreated)
 	list("onboarding", "/v1/onboarding-steps?employee_id="+empID, "employee_id", empID)
 

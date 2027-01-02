@@ -88,7 +88,7 @@ func (e *env) auditPayRunLifecycle() error {
 		fail("payment batch not approved: %s", trunc(raw, 200))
 	}
 	code, raw = call("payment confirmations", adminToken, "POST", "/v1/pay-runs/"+runID+"/payment-confirmations",
-		fmt.Sprintf(`{"scheme":"ach","confirmations":[{"employee_id":%q,"status":"paid","paid_cents":3616730,"reference":"BANK-REF-1"}]}`, empID), http.StatusOK)
+		fmt.Sprintf(`{"scheme":"ach","confirmations":[{"employee_id":%q,"paid_cents":3616730,"reference":"BANK-REF-1"}]}`, empID), http.StatusOK)
 	if code == 200 && (!strings.Contains(raw, `"status":"paid"`) || !strings.Contains(raw, `"paid_cents":3616730`)) {
 		fail("confirmation wrong: %s", trunc(raw, 240))
 	}

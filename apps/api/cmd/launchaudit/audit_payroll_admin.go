@@ -81,7 +81,7 @@ func (e *env) auditPayrollAdmin() error {
 
 	// Permit, attribute, leave type.
 	call("permit create", token, "POST", "/v1/payroll/permits",
-		fmt.Sprintf(`{"employee_id":%q,"doc_type":"work_permit","doc_number":"WP-1","issuing_country":"GM","status":"valid","issued_on":"2025-01-01","expires_on":"2027-01-01"}`, empID), http.StatusCreated)
+		fmt.Sprintf(`{"employee_id":%q,"doc_type":"work_permit","doc_number":"WP-1","issuing_country":"GM","issued_on":"2025-01-01","expires_on":"2027-01-01"}`, empID), http.StatusCreated)
 	code, raw = call("permits list", token, "GET", "/v1/payroll/permits?employee_id="+empID, "", http.StatusOK)
 	if code == 200 && !strings.Contains(raw, "WP-1") {
 		fail("permits list missing WP-1: %s", trunc(raw, 160))
