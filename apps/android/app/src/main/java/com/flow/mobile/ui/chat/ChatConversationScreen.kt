@@ -5,7 +5,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,15 +27,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -303,25 +299,40 @@ fun ChatConversationScreen(
             }
             if (bubbles.isEmpty() && !loading) {
                 item {
-                    FlowCard {
-                        Text("Ask Flow to do work", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(6.dp))
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.Chat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text("Ask Flow to do work", style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            "Try: \"Run payroll for this month\", \"Show open bills\", \"What needs my attention today?\" or attach a receipt photo.",
+                            "Run payroll, check open bills, find a policy, or attach a receipt photo. Flow asks before it changes anything.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.height(18.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
-                                "What needs my attention today?" to "Today",
-                                "Show open bills" to "Bills",
-                                "Draft this month's pay run" to "Payroll",
-                            ).forEach { (prompt, label) ->
-                                com.flow.mobile.ui.FlowSecondaryButton(
-                                    text = label,
-                                    onClick = { runTurn(false, "", prompt, prompt) },
+                                "What needs my attention today?",
+                                "Show open bills",
+                                "Draft this month's pay run",
+                            ).forEach { prompt ->
+                                ChatSuggestionRow(
+                                    text = prompt,
                                     enabled = !sending,
+                                    onClick = { runTurn(false, "", prompt, prompt) },
                                 )
                             }
                         }
@@ -402,18 +413,12 @@ fun ChatConversationScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.background)
                 .then(
                     if (showHeader) Modifier.navigationBarsPadding().imePadding()
                     else Modifier
                 ),
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            )
             if (attachments.isNotEmpty() || uploading) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp),
@@ -451,65 +456,17 @@ fun ChatConversationScreen(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                IconButton(
-                    onClick = { if (!sending && !uploading) filePicker.launch("*/*") },
-                    enabled = !sending && !uploading,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(Icons.Rounded.AttachFile, contentDescription = "Attach a file", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    enabled = !sending,
-                    placeholder = { Text("Ask Flow…", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
-                    maxLines = 4,
-                    shape = RoundedCornerShape(22.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        cursorColor = MaterialTheme.colorScheme.primary,
-                    ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (sending || uploading || (input.isBlank() && attachments.isEmpty()))
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                            else MaterialTheme.colorScheme.primary,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (sending) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        IconButton(
-                            onClick = { send() },
-                            enabled = !uploading && (input.isNotBlank() || attachments.isNotEmpty()),
-                            modifier = Modifier.size(46.dp),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send",
-                                tint = if (input.isBlank() && attachments.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
+            ChatInputBar(
+                value = input,
+                onValueChange = { input = it },
+                onSend = { send() },
+                sending = sending,
+                enabled = !sending,
+                placeholder = "Message Flow…",
+                canSend = input.isNotBlank() || attachments.isNotEmpty(),
+                onAttach = { if (!sending && !uploading) filePicker.launch("*/*") },
+                attachEnabled = !sending && !uploading,
+            )
         }
     }
 }
@@ -520,20 +477,34 @@ private fun ChatBubbleRow(b: Bubble) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom,
     ) {
+        if (!isUser) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Chat,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Box(
             modifier = Modifier
-                .widthIn(max = 310.dp)
+                .widthIn(max = 300.dp)
                 .clip(
-                    if (isUser) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
-                    else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp),
+                    if (isUser) RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp)
+                    else RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp),
                 )
-                .background(if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                .then(
-                    if (isUser) Modifier
-                    else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)),
-                )
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .background(if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 13.dp, vertical = 9.dp),
         ) {
             Column {
                 if (b.body.isNotEmpty()) {
