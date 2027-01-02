@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import com.flow.mobile.data.AgentChat
 import com.flow.mobile.data.AppContainer
 import com.flow.mobile.ui.Formats
-import com.flow.mobile.data.Formats
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
@@ -137,7 +136,7 @@ fun ChatTabScreen(app: AppContainer) {
         ) {
             if (activeChatId != null) {
                 IconButton(onClick = { activeChatId = null }) {
-                    Icon(ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
             IconButton(onClick = { showSheet = true }) {
