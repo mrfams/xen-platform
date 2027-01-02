@@ -40,13 +40,11 @@ func (e *env) auditRouteCoverage() error {
 		"lines": []map[string]any{{"description": "Service", "quantity": "1", "unit_cents": 100000, "tax_cents": 0}},
 	})
 	invID := jstr(inv, "id")
-	fmt.Println("DEBUG invID", invID)
 	code, bill, _ := e.api(token, "POST", "/v1/bills", map[string]any{
 		"number": "RCB-" + e.uniq(), "vendor_name": "RC Vendor", "issue_date": "2026-02-01", "due_date": "2026-03-01",
 		"lines": []map[string]any{{"description": "Goods", "quantity": "1", "unit_cents": 50000}},
 	})
 	billID := jstr(bill, "id")
-	fmt.Println("DEBUG billID", billID)
 	prCode, prResp, _ := e.api(token, "POST", "/v1/payment-runs", map[string]any{
 		"number": "RC-PR-" + e.uniq(), "run_date": "2026-02-01", "bank_account_code": "1010",
 		"lines": []map[string]any{{"bill_id": billID, "amount_cents": 50000}},
@@ -111,7 +109,6 @@ func (e *env) auditRouteCoverage() error {
 		if m, ok := periodsArr[0].(map[string]any); ok {
 			periodID = jstr(m, "id")
 		}
-		fmt.Println("DEBUG periodID", periodID)
 	}
 	_ = code
 
@@ -191,7 +188,7 @@ func (e *env) auditRouteCoverage() error {
 		{"GET", "/v1/holds", nil, token},
 		{"POST", "/v1/invoices/" + invID + "/hold", map[string]any{"reason": "audit"}, token},
 		{"POST", "/v1/invoices/" + invID + "/release", map[string]any{}, token},
-		{"POST", "/v1/invoices/" + invID + "/write-off", map[string]any{"reason": "audit"}, token},
+		{"POST", "/v1/invoices/" + invID + "/write-off", map[string]any{"reason": "audit", "date": "2026-01-15"}, token},
 		{"POST", "/v1/bills/" + billID + "/hold", map[string]any{"reason": "audit"}, token},
 		{"POST", "/v1/bills/" + billID + "/release", map[string]any{}, token},
 		{"GET", "/v1/vat-filings", nil, token},
@@ -259,9 +256,7 @@ func (e *env) auditRouteCoverage() error {
 	var createdUserID, createdGroupID, vatFilingID, purgeReqID string
 	for _, c := range calls {
 		code, resp, raw := e.api(c.tok, c.method, c.path, c.body)
-		if code < 200 || code >= 300 {
-			fmt.Printf("  rc non2xx: %s %s -> %d %s\n", c.method, c.path, code, trunc(raw, 120))
-		}
+		_ = raw
 		if c.path == "/scim/v2/Users" && c.method == "POST" && code >= 200 && code < 300 {
 			createdUserID = jstr(resp, "id")
 		}
@@ -299,7 +294,6 @@ func (e *env) auditRouteCoverage() error {
 		_ = vfResp
 		_ = raw
 		vatFilingID = jstr(vfResp, "id")
-		fmt.Println("DEBUG vatFilingID", vatFilingID, "code", code, "raw", raw)
 	}
 	if vatFilingID != "" {
 		e.api(token, "POST", "/v1/vat-filings/"+vatFilingID+"/file", map[string]any{"reference": "RC-REF"})
