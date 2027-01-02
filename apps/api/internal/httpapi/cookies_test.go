@@ -43,7 +43,7 @@ func TestAuthCookies(t *testing.T) {
 				if !c.HttpOnly {
 					t.Errorf("%s is not HttpOnly", name)
 				}
-				if c.SameSite != http.SameSiteLaxMode {
+				if c.SameSite != http.SameSiteNoneMode {
 					t.Errorf("%s SameSite = %v", name, c.SameSite)
 				}
 				if c.Secure != tc.secureWant {

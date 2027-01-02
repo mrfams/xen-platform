@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Refresh
@@ -54,6 +55,7 @@ fun TimeScreen(
     onClockOut: () -> Unit,
     onOpenTimesheet: (String) -> Unit,
     onDismissMessage: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val nowMillis by produceState(initialValue = System.currentTimeMillis()) {
         while (true) {
@@ -83,6 +85,12 @@ fun TimeScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Time", style = MaterialTheme.typography.headlineLarge)
                     Spacer(Modifier.height(2.dp))

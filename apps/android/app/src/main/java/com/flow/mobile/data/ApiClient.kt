@@ -187,6 +187,15 @@ class ApiClient(
         request("POST", path, body, base, authenticated)
     }
 
+    suspend fun <T> patch(path: String, body: String? = null, serializer: kotlinx.serialization.KSerializer<T>, base: String = apiBase, authenticated: Boolean = true): T {
+        val raw = request("PATCH", path, body, base, authenticated)
+        return decode(raw, serializer)
+    }
+
+    suspend fun deleteUnit(path: String, base: String = apiBase, authenticated: Boolean = true) {
+        request("DELETE", path, null, base, authenticated)
+    }
+
     private fun <T> decode(raw: String, serializer: kotlinx.serialization.KSerializer<T>): T {
         if (raw.isBlank() || raw.trim() == "null") {
             @Suppress("UNCHECKED_CAST")

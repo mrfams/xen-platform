@@ -81,7 +81,7 @@ private data class Bubble(
 private data class Attachment(val id: String, val name: String)
 
 @Composable
-fun ChatConversationScreen(app: AppContainer, chatId: String, onBack: () -> Unit) {
+fun ChatConversationScreen(app: AppContainer, chatId: String, onBack: () -> Unit, showHeader: Boolean = true) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -250,27 +250,29 @@ fun ChatConversationScreen(app: AppContainer, chatId: String, onBack: () -> Unit
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .then(if (showHeader) Modifier.statusBarsPadding() else Modifier),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (pending != null) "Needs your OK" else "Flow agent",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (pending != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        if (showHeader) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (pending != null) "Needs your OK" else "Flow agent",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (pending != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 

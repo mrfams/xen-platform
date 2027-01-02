@@ -153,7 +153,7 @@ Ask for the MFA code (step-up) when the API returns `mfa_step_up_required`.
 - Company lifecycle: restore page for closed/paused company.
 
 ### Cross-cutting (all phases)
-- Role-aware navigation: bottom tabs stay Today, Waiting, Time, Pay, Me; add a
+- Role-aware navigation: bottom tabs stay Home, Waiting, Me; Time and Pay live under More; add a
   "More" hub under Me for role-gated sections so the bar stays simple.
 - Shared UI pieces: form fields, date picker, money input in cents, select
   sheets, confirm sheets, error/empty/loading states, pull to refresh.

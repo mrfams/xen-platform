@@ -813,17 +813,14 @@ function ChatInner() {
                 <h1 className="welcome-title">
                   {setupDone ? "What should Flow do?" : "Let us set up your company first"}
                 </h1>
-                <p className="muted welcome-sub">
-                  {setupDone
-                    ? "Ask in normal words. Flow searches its five areas — Finance, Payroll, People, Stock and buying, Company setup — reads first, then acts. Changes ask you first in Ask mode."
-                    : "Your company is new. Flow will help you add the company, country money, pay rhythm and books first. There is no history yet, so Flow will not ask about changes from last month. Say hello to start."}
-                </p>
-                {!anyReady && (
-                  <p className="muted welcome-sub" style={{ fontSize: 13 }}>
-                    Flow is not ready to reply yet on this server. Your chats and files are saved.
-                    Nothing changes until Flow is ready. Please try again later.
+                {!setupDone && (
+                  <p className="muted welcome-sub">
+                    Your company is new. Flow will help you add the company, country money, pay
+                    rhythm and books first. There is no history yet, so Flow will not ask about
+                    changes from last month. Say hello to start.
                   </p>
                 )}
+
                 <div className="starters" style={{ justifyContent: "center", marginTop: 6 }}>
                   {(setupDone
                     ? [

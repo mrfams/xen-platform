@@ -232,9 +232,23 @@ class FlowRepository(
 
     suspend fun chats(): List<AgentChat> = api.get("/v1/agent/chats", ChatsOut.serializer(), base = api.agentBase).chats
 
-    suspend fun createChat(title: String = "New conversation"): AgentChat {
-        val body = buildJsonObject { put("title", title) }.toString()
+    suspend fun createChat(title: String = "New conversation", mode: String = "ask"): AgentChat {
+        val body = buildJsonObject { put("title", title); put("mode", mode) }.toString()
         return api.post("/v1/agent/chats", body, ChatOut.serializer(), base = api.agentBase).chat
+    }
+
+    suspend fun renameChat(id: String, title: String): AgentChat {
+        val body = buildJsonObject { put("title", title) }.toString()
+        return api.patch("/v1/agent/chats/${enc(id)}", body, ChatOut.serializer(), base = api.agentBase).chat
+    }
+
+    suspend fun setChatMode(id: String, mode: String): AgentChat {
+        val body = buildJsonObject { put("mode", mode) }.toString()
+        return api.patch("/v1/agent/chats/${enc(id)}", body, ChatOut.serializer(), base = api.agentBase).chat
+    }
+
+    suspend fun deleteChat(id: String) {
+        api.deleteUnit("/v1/agent/chats/${enc(id)}", base = api.agentBase)
     }
 
     suspend fun chat(id: String): AgentChatDetail = api.get("/v1/agent/chats/${enc(id)}", AgentChatDetail.serializer(), base = api.agentBase)

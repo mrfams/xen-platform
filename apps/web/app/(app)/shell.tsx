@@ -69,24 +69,6 @@ const DESTS: Dest[] = [
     icon: <IconList />,
     blurb: "Search people, invoices, bills, pay runs, and journals",
   },
-  {
-    href: "/access",
-    label: "Access",
-    icon: <IconShield />,
-    blurb: "Members, invitations, roles, permissions, and ownership",
-  },
-  {
-    href: "/organization",
-    label: "Organization",
-    icon: <IconUsers />,
-    blurb: "Profile, custom fields, structure, and legal entities",
-  },
-  {
-    href: "/settings",
-    label: "Rules & connections",
-    icon: <IconGear />,
-    blurb: "Connections, plain-English rules, company settings",
-  },
 ];
 
 const EXTRA_DESTS: Dest[] = [
@@ -217,7 +199,6 @@ function fmtWhen(iso?: string): string {
 function useBadges() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
-    if (!token()) return;
     let live = true;
     const load = async () => {
       try {
@@ -360,7 +341,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!token()) return;
     let live = true;
     const loadSetup = () => {
       agentApi
@@ -443,10 +423,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    if (!token()) {
-      redirectToSignIn();
-      return;
-    }
     let live = true;
     api
       .me()

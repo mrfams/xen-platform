@@ -42,10 +42,6 @@ export default function NewOrganizationPage() {
   const [activeOrgs, setActiveOrgs] = useState(0);
 
   useEffect(() => {
-    if (!token()) {
-      redirectToSignIn();
-      return;
-    }
     api
       .tenants()
       .then((list) => {
@@ -53,6 +49,10 @@ export default function NewOrganizationPage() {
         setChecking(false);
       })
       .catch((e: any) => {
+        if (e?.status === 401) {
+          redirectToSignIn();
+          return;
+        }
         if (e?.status !== 401) setError(userActionFor(e));
         setChecking(false);
       });

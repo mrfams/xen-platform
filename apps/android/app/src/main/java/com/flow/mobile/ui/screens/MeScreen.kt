@@ -84,26 +84,7 @@ fun MeScreen(
     vm: MainViewModel,
     state: MainUiState,
     modifier: Modifier = Modifier,
-    onOpenMembers: () -> Unit = {},
-    onOpenEmployees: () -> Unit = {},
-    onOpenStructure: () -> Unit = {},
-    onOpenInvoices: () -> Unit = {},
-    onOpenBills: () -> Unit = {},
-    onOpenJournals: () -> Unit = {},
-    onOpenReports: () -> Unit = {},
-    onOpenPayRuns: () -> Unit = {},
-    onOpenExpenses: () -> Unit = {},
-    onOpenLeaveTeam: () -> Unit = {},
-    onOpenTimesheets: () -> Unit = {},
-    onOpenVat: () -> Unit = {},
-    onOpenPeriods: () -> Unit = {},
-    onOpenBankAccounts: () -> Unit = {},
-    onOpenUnmatched: () -> Unit = {},
-    onOpenDocuments: () -> Unit = {},
-    onOpenOnboarding: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
-    onOpenAging: () -> Unit = {},
-    onOpenOrganization: () -> Unit = {},
+    onOpenMore: () -> Unit = {},
     onOpenNewOrg: () -> Unit = {},
 ) {
     val repo = app.repository
@@ -208,7 +189,7 @@ fun MeScreen(
             }
         }
 
-        // Organization: switch, members, settings, create
+        // Organization
         item { SectionHeader("Organization") }
         item {
             FlowCard {
@@ -226,84 +207,8 @@ fun MeScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 DividerLine()
-                val canManagePeople = state.isManager || state.isAdmin
-                if (canManagePeople) {
-                    MenuRow("People", "Members, invitations, employees, terms, and job details") { onOpenEmployees() }
-                    DividerLine()
-                    MenuRow("Departments & locations", "Structure for this organization") { onOpenStructure() }
-                    DividerLine()
-                    MenuRow("Invoices", "Accounts receivable") { onOpenInvoices() }
-                    DividerLine()
-                    MenuRow("Bills", "Accounts payable") { onOpenBills() }
-                    DividerLine()
-                    MenuRow("Journals", "Manual and posted journals") { onOpenJournals() }
-                    DividerLine()
-                    MenuRow("Reports", "Trial balance and more") { onOpenReports() }
-                    DividerLine()
-                    MenuRow("Pay runs", "Calculate, approve, and post") { onOpenPayRuns() }
-                    DividerLine()
-                    MenuRow("Expenses", "Expense claims") { onOpenExpenses() }
-                    DividerLine()
-                    MenuRow("Team leave", "Approve or reject requests") { onOpenLeaveTeam() }
-                    DividerLine()
-                    MenuRow("Timesheets", "Review and approve") { onOpenTimesheets() }
-                    DividerLine()
-                    MenuRow("VAT returns", "Draft and file") { onOpenVat() }
-                    DividerLine()
-                    MenuRow("Month close", "Periods and lock") { onOpenPeriods() }
-                    DividerLine()
-                    MenuRow("Bank accounts", "Cash and bank") { onOpenBankAccounts() }
-                    DividerLine()
-                    MenuRow("Unmatched lines", "Bank lines to reconcile") { onOpenUnmatched() }
-                    DividerLine()
-                    MenuRow("Documents", "Records and expiry") { onOpenDocuments() }
-                    DividerLine()
-                    MenuRow("Onboarding", "New-hire checklists and steps") { onOpenOnboarding() }
-                    DividerLine()
-                    MenuRow("Settings", "Company, appearance, keys and connections") { onOpenSettings() }
-                    DividerLine()
-                    MenuRow("Aging", "Unpaid invoices and bills by age") { onOpenAging() }
-                    DividerLine()
-                }
-                if (state.isAdmin) {
-                    MenuRow("Organization settings", "Company name, legal details, country and currency") { onOpenOrganization() }
-                    DividerLine()
-                    val ctx = LocalContext.current
-                    val wb = BuildConfig.WEB_BASE_URL.trimEnd('/')
-                    fun openWeb(path: String) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$wb/$path"))) }
-                    MenuRow("Hiring (web)", "Job postings and candidates") { openWeb("hiring") }
-                    DividerLine()
-                    MenuRow("Cases (web)", "Employee cases and discipline") { openWeb("cases") }
-                    DividerLine()
-                    MenuRow("Policies (web)", "Company policies") { openWeb("policies") }
-                    DividerLine()
-                    MenuRow("Growth (web)", "Goals and reviews") { openWeb("growth") }
-                    DividerLine()
-                    MenuRow("Learning (web)", "Courses and training") { openWeb("learning") }
-                    DividerLine()
-                    MenuRow("Settlement (web)", "Final pay and settlements") { openWeb("settlement") }
-                    DividerLine()
-                    MenuRow("Statements (web)", "Financial statements") { openWeb("statements") }
-                    DividerLine()
-                    MenuRow("Payments (web)", "Payment runs") { openWeb("payments") }
-                    DividerLine()
-                    MenuRow("Access admin (web)", "Roles and permissions") { openWeb("access") }
-                    DividerLine()
-                    MenuRow("Rules (web)", "Business rules") { openWeb("rules") }
-                    DividerLine()
-                    MenuRow("Workflows (web)", "Approval workflows") { openWeb("workflows") }
-                    DividerLine()
-                    MenuRow("Packs (web)", "Template packs") { openWeb("packs") }
-                    DividerLine()
-                    MenuRow("Agents (web)", "AI agents") { openWeb("agents") }
-                    DividerLine()
-                    MenuRow("Import (web)", "Data import") { openWeb("settings/import") }
-                    DividerLine()
-                    MenuRow("SSO (web)", "Single sign-on") { openWeb("settings/sso") }
-                    DividerLine()
-                    MenuRow("Restore (web)", "Restore data") { openWeb("restore") }
-                    DividerLine()
-                }
+                MenuRow("More", "All sections: people, money, operations, settings") { onOpenMore() }
+                DividerLine()
                 MenuRow("Create organization", "A new separate company owned by you") { onOpenNewOrg() }
                 if (orgs.size > 1) {
                     DividerLine()

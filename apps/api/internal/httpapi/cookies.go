@@ -20,13 +20,13 @@ func (s *Server) setAuthCookies(w http.ResponseWriter, r *http.Request, out app.
 	if out.Token != "" {
 		http.SetCookie(w, &http.Cookie{
 			Name: app.CookieSession, Value: out.Token, Path: "/",
-			HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: 15 * 60,
+			HttpOnly: true, Secure: secure, SameSite: http.SameSiteNoneMode, MaxAge: 15 * 60,
 		})
 	}
 	if out.Refresh != "" {
 		http.SetCookie(w, &http.Cookie{
 			Name: app.CookieRefresh, Value: out.Refresh, Path: "/v1/auth",
-			HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: 7 * 24 * 3600,
+			HttpOnly: true, Secure: secure, SameSite: http.SameSiteNoneMode, MaxAge: 7 * 24 * 3600,
 		})
 	}
 	csrf := ""
@@ -38,7 +38,7 @@ func (s *Server) setAuthCookies(w http.ResponseWriter, r *http.Request, out app.
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: app.CookieCSRF, Value: csrf, Path: "/",
-		HttpOnly: false, Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: 7 * 24 * 3600,
+		HttpOnly: false, Secure: secure, SameSite: http.SameSiteNoneMode, MaxAge: 7 * 24 * 3600,
 	})
 }
 
@@ -55,7 +55,7 @@ func (s *Server) clearAuthCookies(w http.ResponseWriter, r *http.Request) {
 	} {
 		http.SetCookie(w, &http.Cookie{
 			Name: c.name, Value: "", Path: c.path, MaxAge: -1,
-			HttpOnly: c.name != app.CookieCSRF, Secure: secure, SameSite: http.SameSiteLaxMode,
+			HttpOnly: c.name != app.CookieCSRF, Secure: secure, SameSite: http.SameSiteNoneMode,
 		})
 	}
 }

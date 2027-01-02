@@ -68,7 +68,7 @@ Debug builds allow plain HTTP. Release builds will require HTTPS.
 
 ## 5. Screens (first release)
 
-Bottom tabs: **Today · Waiting · Time · Pay · Me**, plus Flow chat.
+Bottom tabs: **Home · Waiting · Me**, plus Flow chat (Time and Pay live under More).
 
 1. **Sign in** — email and password, stay signed in (refresh token in
    Android encrypted storage), forgot password, invitation accept, switch

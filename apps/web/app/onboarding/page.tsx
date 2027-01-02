@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { redirectToSignIn, token } from "../../lib/api";
+import { api, redirectToSignIn } from "../../lib/api";
 import StartWizard from "./wizard";
 import { IconChevron } from "../../lib/icons";
 
@@ -15,11 +15,19 @@ export default function OnboardingPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!token()) {
-      redirectToSignIn();
-      return;
-    }
-    setReady(true);
+    let live = true;
+    api
+      .me()
+      .then(() => {
+        if (live) setReady(true);
+      })
+      .catch((e: any) => {
+        if (e?.status === 401) redirectToSignIn();
+        else if (live) setReady(true);
+      });
+    return () => {
+      live = false;
+    };
   }, []);
 
   function ask(question: string) {

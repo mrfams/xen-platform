@@ -21,9 +21,13 @@ import {
   IconChevron,
   IconClock,
   IconList,
+  IconPaperclip,
   IconSend,
   IconShield,
   IconSpark,
+  IconScale,
+  IconUnlock,
+  IconCheck,
 } from "../../../lib/icons";
 
 const STARTERS = [
@@ -35,6 +39,13 @@ const STARTERS = [
 // A new company has no history yet. Do not offer reports or comparisons.
 // Offer help to settle in: setup, first records, first questions.
 const SETUP_STARTERS = ["Help me set up my company", "What should I do first?", "Add my people"];
+
+type Mode = "ask" | "autonomous" | "full";
+const MODES: { id: Mode; label: string; hint: string; icon: any }[] = [
+  { id: "ask", label: "Ask before changes", hint: "Reads are free. Every change shows you a card first.", icon: IconShield },
+  { id: "autonomous", label: "Auto", hint: "Acts when clear. Asks when not.", icon: IconScale },
+  { id: "full", label: "Full access", hint: "No questions. Flow just does it.", icon: IconUnlock },
+];
 
 // A company counts as settled when setup is marked done, all steps are
 // decided, or there is no setup record at all (older accounts).
@@ -84,6 +95,11 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
+  const [mode, setMode] = useState<Mode>("ask");
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [attached, setAttached] = useState<{ id: string; name: string; size: number; uploading?: boolean; error?: string }[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
   const [hour, setHour] = useState<number | null>(null);
   const [today, setToday] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -126,6 +142,23 @@ export default function HomePage() {
   }, [load]);
 
   useEffect(() => {
+    try {
+      const m = localStorage.getItem("flow_mode");
+      if (m === "ask" || m === "autonomous" || m === "full") setMode(m as Mode);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (modeMenuRef.current && !modeMenuRef.current.contains(e.target as Node))
+        setModeMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [modeMenuOpen]);
+
+  useEffect(() => {
     const onChanged = () => void load();
     const onFocus = () => void load();
     window.addEventListener(WAITING_EVENT, onChanged);
@@ -139,13 +172,6 @@ export default function HomePage() {
       clearInterval(t);
     };
   }, [load]);
-
-  function startTask(e?: React.FormEvent) {
-    e?.preventDefault();
-    const q = text.trim();
-    if (!q) return;
-    router.push(`/chat?draft=${encodeURIComponent(q)}&send=1`);
-  }
 
   async function resendVerify() {
     setVerifyBusy(true);
@@ -163,6 +189,60 @@ export default function HomePage() {
     } finally {
       setVerifyBusy(false);
     }
+  }
+
+  function persistLocal(m: Mode) {
+    try {
+      localStorage.setItem("flow_mode", m);
+    } catch {}
+  }
+
+  function applyMode(next: Mode) {
+    if (next === "full" && mode !== "full") {
+      // confirm on home? skip; just set
+    }
+    setMode(next);
+    persistLocal(next);
+    setModeMenuOpen(false);
+  }
+
+  async function uploadFiles(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (!list.length) return;
+    // Create a chat first, then upload.
+    try {
+      const c = await agentApi.createChat({ title: "New conversation", mode, plan: false });
+      let chatId = c.id;
+      setAttached((prev) => [...prev]);
+      for (const f of list) {
+        const tmpId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        setAttached((prev) => [...prev, { id: tmpId, name: f.name, size: f.size, uploading: true }]);
+        try {
+          const saved = await agentApi.uploadFile(chatId, f);
+          setAttached((prev) => prev.map((x) => (x.id === tmpId ? { id: saved.id, name: saved.name, size: saved.size } : x)));
+        } catch (e: any) {
+          setAttached((prev) => prev.map((x) => (x.id === tmpId ? { ...x, uploading: false, error: "Upload failed" } : x)));
+        }
+      }
+      localStorage.setItem("flow_active_chat", chatId);
+      // navigate to chat with this chat
+      const q = text.trim() ? `?c=${chatId}&draft=${encodeURIComponent(text.trim())}&send=1` : `?c=${chatId}`;
+      router.push(`/chat${q}`);
+    } catch (e: any) {
+      // ignore
+    }
+  }
+
+  async function startTask(e?: React.FormEvent) {
+    e?.preventDefault();
+    const q = text.trim();
+    const readyFiles = attached.filter((f) => !f.uploading && !f.error && !f.id.startsWith("tmp-"));
+    if (!q && !readyFiles.length) return;
+    if (readyFiles.length > 0) {
+      // files already uploaded to a chat; navigate handled in uploadFiles
+      return;
+    }
+    router.push(`/chat?draft=${encodeURIComponent(q)}&send=1`);
   }
 
   const shown = waiting.slice(0, 3);
@@ -189,18 +269,88 @@ export default function HomePage() {
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              startTask();
+              void startTask();
             }
           }}
           placeholder="Tell Flow what to do…"
           aria-label="Tell Flow what to do"
         />
         <div className="composer-bar">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            style={{ display: "none" }}
+            onChange={(e) => {
+              if (e.target.files) void uploadFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="icon-btn composer-attach"
+            title="Attach a file"
+            aria-label="Attach a file"
+            onClick={() => fileRef.current?.click()}
+          >
+            <IconPaperclip width={17} height={17} />
+          </button>
+          <div className="mode-wrap" ref={modeMenuRef}>
+            <button
+              type="button"
+              className="mode-btn"
+              onClick={() => setModeMenuOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={modeMenuOpen}
+              aria-label={`Access level: ${mode}`}
+              title="Access level"
+            >
+              {(() => {
+                const M = MODES.find((m) => m.id === mode) ?? MODES[0]!;
+                const Icon = M.icon;
+                return <Icon width={14} height={14} />;
+              })()}
+              <span>{MODES.find((m) => m.id === mode)?.label ?? "Ask before changes"}</span>
+              <IconChevron width={12} height={12} />
+            </button>
+            {modeMenuOpen && (
+              <div className="mode-menu" role="menu" aria-label="Access level">
+                <div className="mode-menu-head">Access level</div>
+                {MODES.map((m) => {
+                  const selected = mode === m.id;
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`mode-option${selected ? " selected" : ""}`}
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => applyMode(m.id)}
+                    >
+                      <span className="mode-option-icon">
+                        <Icon width={17} height={17} />
+                      </span>
+                      <span className="mode-option-text">
+                        <b>{m.label}</b>
+                        <span className="muted mode-hint">{m.hint}</span>
+                      </span>
+                      {selected && (
+                        <span className="mode-option-check">
+                          <IconCheck width={15} height={15} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <span className="composer-hint">Reads first. Changes wait for your OK.</span>
           <button
             type="submit"
             className="send-btn"
-            disabled={!text.trim()}
+            disabled={!text.trim() && attached.length === 0}
             title="Send"
             aria-label="Send"
           >

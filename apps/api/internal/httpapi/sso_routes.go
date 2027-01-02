@@ -33,7 +33,7 @@ type ssoState struct {
 func (s *Server) ssoCookie(r *http.Request) *http.Cookie {
 	return &http.Cookie{
 		Name: ssoCookieName, Path: "/v1/auth/sso",
-		HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteLaxMode, MaxAge: 600,
+		HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteNoneMode, MaxAge: 600,
 	}
 }
 
@@ -55,7 +55,7 @@ func (s *Server) ssoCallbackURL(r *http.Request) string {
 func (s *Server) ssoFail(w http.ResponseWriter, r *http.Request, code string) {
 	http.SetCookie(w, &http.Cookie{
 		Name: ssoCookieName, Value: "", Path: "/v1/auth/sso", MaxAge: -1,
-		HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteNoneMode,
 	})
 	http.Redirect(w, r, s.appURL()+"/login?error="+url.QueryEscape(code), http.StatusFound)
 }
@@ -182,7 +182,7 @@ func (s *Server) sso(mux *http.ServeMux) {
 		s.setAuthCookies(w, r, out)
 		http.SetCookie(w, &http.Cookie{
 			Name: ssoCookieName, Value: "", Path: "/v1/auth/sso", MaxAge: -1,
-			HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteLaxMode,
+			HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteNoneMode,
 		})
 		http.Redirect(w, r, s.appURL()+st.Next, http.StatusFound)
 	})

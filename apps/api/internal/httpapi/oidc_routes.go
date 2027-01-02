@@ -158,7 +158,7 @@ func (s *Server) oidc(mux *http.ServeMux) {
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: oidcCookieName, Value: cookieVal, Path: "/v1/auth/oidc",
-			HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteLaxMode, MaxAge: 600,
+			HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteNoneMode, MaxAge: 600,
 		})
 		authURL, err := p.AuthCodeURL(r.Context(), state, nonce, verifier)
 		if err != nil {
@@ -170,7 +170,7 @@ func (s *Server) oidc(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /v1/auth/oidc/callback", func(w http.ResponseWriter, r *http.Request) {
 		fail := func(code string) {
-			http.SetCookie(w, &http.Cookie{Name: oidcCookieName, Value: "", Path: "/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteLaxMode})
+			http.SetCookie(w, &http.Cookie{Name: oidcCookieName, Value: "", Path: "/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteNoneMode})
 			http.Redirect(w, r, s.appURL()+"/login?error="+url.QueryEscape(code), http.StatusFound)
 		}
 		p := s.oidcProvider()
@@ -218,7 +218,7 @@ func (s *Server) oidc(mux *http.ServeMux) {
 			return
 		}
 		s.setAuthCookies(w, r, out)
-		http.SetCookie(w, &http.Cookie{Name: oidcCookieName, Value: "", Path: "/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: oidcCookieName, Value: "", Path: "/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cookieSecure(r), SameSite: http.SameSiteNoneMode})
 		http.Redirect(w, r, s.appURL()+st.Next, http.StatusFound)
 	})
 }

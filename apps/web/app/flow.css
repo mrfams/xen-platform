@@ -731,6 +731,7 @@ tbody tr:hover {
   gap: 6px;
 }
 .send-btn {
+  margin-left: auto;
   width: 34px;
   height: 34px;
   border-radius: 11px;
