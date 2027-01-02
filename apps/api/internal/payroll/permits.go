@@ -170,9 +170,6 @@ type PermitInput struct {
 	IssuingCountry string `json:"issuing_country"`
 	IssuedOn       string `json:"issued_on"`
 	ExpiresOn      string `json:"expires_on"`
-	// Status is accepted for compatibility but ignored. The stored status is
-	// derived from the expiry date, and payroll uses the pay period dates.
-	Status string `json:"status,omitempty"`
 }
 
 // PermitView is one stored document.

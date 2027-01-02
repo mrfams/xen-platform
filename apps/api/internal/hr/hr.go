@@ -99,10 +99,7 @@ type CreateEmployeeInput struct {
 	StartDate         string         `json:"start_date"` // YYYY-MM-DD
 	Location          string         `json:"location,omitempty"`
 	StrictUnique      bool           `json:"strict_unique,omitempty"`
-	CustomFields      map[string]any `json:"custom_fields"`
-	// Status is accepted for compatibility but ignored. New employees
-	// always start active.
-	Status string `json:"status,omitempty"`
+	CustomFields map[string]any `json:"custom_fields"`
 }
 
 type CreateTermInput struct {

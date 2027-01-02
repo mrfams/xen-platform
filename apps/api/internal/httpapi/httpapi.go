@@ -564,15 +564,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 			EmployeeID string `json:"employee_id"`
 			WorkDate   string `json:"work_date"`
 			Kind       string `json:"kind"`
-			Hours      string `json:"hours"`
-			Note       string `json:"note"`
-			Status     string `json:"status"`
+			Hours string `json:"hours"`
+			Note  string `json:"note"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note, in.Status); err != nil {
+		if err := s.HR.AddTimeEntry(r.Context(), in.EmployeeID, in.WorkDate, in.Kind, in.Hours, in.Note); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
@@ -1587,15 +1586,14 @@ func (s *Server) hr(mux *http.ServeMux) {
 			EmployeeID string `json:"employee_id"`
 			StepKey    string `json:"step_key"`
 			Label      string `json:"label"`
-			DueDate    string `json:"due_date"`
-			Status     string `json:"status"`
-			Note       string `json:"note"`
+			DueDate string `json:"due_date"`
+			Note    string `json:"note"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
-		if err := s.HR.SetOnboardingStep(r.Context(), in.EmployeeID, in.StepKey, in.Label, in.DueDate, in.Status, in.Note); err != nil {
+		if err := s.HR.SetOnboardingStep(r.Context(), in.EmployeeID, in.StepKey, in.Label, in.DueDate, "pending", in.Note); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}

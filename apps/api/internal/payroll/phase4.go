@@ -181,9 +181,6 @@ type PensionEnrollmentInput struct {
 	EmployerBPS     *int   `json:"employer_bps,omitempty"`
 	SalarySacrifice *bool  `json:"salary_sacrifice,omitempty"`
 	EffectiveFrom   string `json:"effective_from"`
-	// Status is accepted for compatibility but ignored. New enrollments
-	// always start active.
-	Status string `json:"status,omitempty"`
 }
 
 func (s *Service) CreatePensionEnrollment(ctx context.Context, in PensionEnrollmentInput) (string, error) {
