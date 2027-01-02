@@ -1,6 +1,7 @@
 package com.flow.mobile.ui.chat
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,13 +13,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
@@ -79,7 +84,7 @@ private fun savePinned(ctx: Context, ids: Set<String>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatTabScreen(app: AppContainer) {
+fun ChatTabScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val repo = app.repository
     val scope = rememberCoroutineScope()
@@ -89,6 +94,8 @@ fun ChatTabScreen(app: AppContainer) {
     var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var activeChatId by remember { mutableStateOf<String?>(null) }
+    var pendingInitial by remember { mutableStateOf<String?>(null) }
+    var newInput by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var pinned by remember { mutableStateOf(loadPinned(ctx)) }
@@ -114,6 +121,31 @@ fun ChatTabScreen(app: AppContainer) {
 
     LaunchedEffect(Unit) { load() }
 
+    BackHandler(enabled = activeChatId != null) {
+        activeChatId = null
+        pendingInitial = null
+    }
+
+    fun sendNew() {
+        val text = newInput.trim()
+        if (text.isBlank() || creating) return
+        creating = true
+        error = ""
+        scope.launch {
+            try {
+                val c = repo.createChat(mode = "ask")
+                chats = listOf(c) + chats.filter { it.id != c.id }
+                pendingInitial = text
+                newInput = ""
+                activeChatId = c.id
+            } catch (e: Exception) {
+                error = e.message ?: "Could not start a chat."
+            } finally {
+                creating = false
+            }
+        }
+    }
+
     val filtered = remember(chats, searchQuery) {
         if (searchQuery.isBlank()) chats else chats.filter {
             it.title.contains(searchQuery, ignoreCase = true)
@@ -125,17 +157,17 @@ fun ChatTabScreen(app: AppContainer) {
     val activeChat = chats.firstOrNull { it.id == activeChatId }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .imePadding(),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (activeChatId != null) {
-                IconButton(onClick = { activeChatId = null }) {
+                IconButton(onClick = { activeChatId = null; pendingInitial = null }) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
@@ -189,51 +221,105 @@ fun ChatTabScreen(app: AppContainer) {
                 ChatConversationScreen(
                     app = app,
                     chatId = activeChatId!!,
-                    onBack = { activeChatId = null },
+                    onBack = { activeChatId = null; pendingInitial = null },
                     showHeader = false,
+                    initialMessage = pendingInitial,
+                    onInitialMessageConsumed = { pendingInitial = null },
                 )
             }
         } else {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (error.isNotBlank()) ErrorBanner(error, onRetry = { load() })
-                FlowCard {
-                    EmptyState(
-                        icon = Icons.AutoMirrored.Rounded.Chat,
-                        title = "Ask Flow anything",
-                        body = "Draft a pay run, check open bills, find a policy, or ask about your team. Flow shows its work and asks before it changes anything.",
-                        actionLabel = if (!creating) "New conversation" else null,
-                        onAction = {
-                            if (creating) return@EmptyState
-                            creating = true
-                            scope.launch {
-                                try {
-                                    val c = repo.createChat(mode = "ask")
-                                    chats = listOf(c) + chats.filter { it.id != c.id }
-                                    activeChatId = c.id
-                                } catch (e: Exception) {
-                                    error = e.message ?: "Could not start a chat."
-                                } finally {
-                                    creating = false
+            Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (error.isNotBlank()) ErrorBanner(error, onRetry = { load() })
+                    FlowCard {
+                        EmptyState(
+                            icon = Icons.AutoMirrored.Rounded.Chat,
+                            title = "Ask Flow anything",
+                            body = "Draft a pay run, check open bills, find a policy, or ask about your team. Flow shows its work and asks before it changes anything.",
+                        )
+                    }
+                    if (loading && chats.isEmpty()) {
+                        SkeletonList(3)
+                    } else if (chats.isNotEmpty()) {
+                        Text("Recent", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chats.take(5).forEach { c ->
+                            FlowCard(onClick = { pendingInitial = null; activeChatId = c.id }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(c.title.ifBlank { "New conversation" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("Updated ${Formats.relative(c.updated_at.ifBlank { c.created_at })}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 }
                             }
-                        },
-                    )
+                        }
+                    }
                 }
-                if (loading && chats.isEmpty()) {
-                    SkeletonList(3)
-                } else if (chats.isNotEmpty()) {
-                    Text("Recent", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    chats.take(5).forEach { c ->
-                        FlowCard(onClick = { activeChatId = c.id }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(c.title.ifBlank { "New conversation" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("Updated ${Formats.relative(c.updated_at.ifBlank { c.created_at })}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Composer for a new conversation
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        OutlinedTextField(
+                            value = newInput,
+                            onValueChange = { newInput = it },
+                            modifier = Modifier.weight(1f),
+                            enabled = !creating,
+                            placeholder = { Text("Ask Flow\u2026", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
+                            maxLines = 4,
+                            shape = RoundedCornerShape(22.dp),
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (creating || newInput.isBlank())
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                    else MaterialTheme.colorScheme.primary,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (creating) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = { sendNew() },
+                                    enabled = newInput.isNotBlank() && !creating,
+                                    modifier = Modifier.size(46.dp),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.Send,
+                                        contentDescription = "Send",
+                                        tint = if (newInput.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                 }
-                                Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -286,7 +372,7 @@ fun ChatTabScreen(app: AppContainer) {
                                 ChatRow(
                                     chat = c,
                                     pinned = true,
-                                    onSelect = { activeChatId = c.id; showSheet = false },
+                                    onSelect = { pendingInitial = null; activeChatId = c.id; showSheet = false },
                                     onTogglePin = {
                                         val newSet = pinned.toMutableSet()
                                         if (pinned.contains(c.id)) newSet.remove(c.id) else newSet.add(c.id)
@@ -314,7 +400,7 @@ fun ChatTabScreen(app: AppContainer) {
                                 ChatRow(
                                     chat = c,
                                     pinned = false,
-                                    onSelect = { activeChatId = c.id; showSheet = false },
+                                    onSelect = { pendingInitial = null; activeChatId = c.id; showSheet = false },
                                     onTogglePin = {
                                         val newSet = pinned.toMutableSet()
                                         if (pinned.contains(c.id)) newSet.remove(c.id) else newSet.add(c.id)

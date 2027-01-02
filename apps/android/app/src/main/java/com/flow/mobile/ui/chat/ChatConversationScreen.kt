@@ -81,7 +81,14 @@ private data class Bubble(
 private data class Attachment(val id: String, val name: String)
 
 @Composable
-fun ChatConversationScreen(app: AppContainer, chatId: String, onBack: () -> Unit, showHeader: Boolean = true) {
+fun ChatConversationScreen(
+    app: AppContainer,
+    chatId: String,
+    onBack: () -> Unit,
+    showHeader: Boolean = true,
+    initialMessage: String? = null,
+    onInitialMessageConsumed: () -> Unit = {},
+) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -214,6 +221,15 @@ fun ChatConversationScreen(app: AppContainer, chatId: String, onBack: () -> Unit
         if (sending) return
         val shown = if (text.isBlank() && attachments.isNotEmpty()) "Attached: " + attachments.joinToString(", ") { it.name } else text
         runTurn(isResume = false, decisionType = "", message = text, userVisibleText = shown)
+    }
+
+    var initialSent by remember(chatId) { mutableStateOf(false) }
+    LaunchedEffect(chatId, loading, initialMessage) {
+        if (!loading && initialMessage != null && !initialSent) {
+            initialSent = true
+            runTurn(isResume = false, decisionType = "", message = initialMessage, userVisibleText = initialMessage)
+            onInitialMessageConsumed()
+        }
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -387,8 +403,10 @@ fun ChatConversationScreen(app: AppContainer, chatId: String, onBack: () -> Unit
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .imePadding()
-                .navigationBarsPadding(),
+                .then(
+                    if (showHeader) Modifier.navigationBarsPadding().imePadding()
+                    else Modifier
+                ),
         ) {
             Box(
                 Modifier

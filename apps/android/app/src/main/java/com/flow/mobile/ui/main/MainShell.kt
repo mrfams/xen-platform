@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Chat
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -124,6 +126,8 @@ fun MainShell(
     }
 
     val ctx = LocalContext.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val hideBottomBar = Tab.entries[tab] == Tab.CHAT && imeVisible
     val wb = BuildConfig.WEB_BASE_URL.trimEnd('/')
     fun openWeb(path: String) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$wb/$path"))) }
 
@@ -212,6 +216,7 @@ fun MainShell(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
+            if (!hideBottomBar) {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 run {
@@ -258,11 +263,12 @@ fun MainShell(
                     }
                 }
             }
+            }
         },
     ) { inner ->
         val contentModifier = Modifier.fillMaxSize().padding(inner)
         when (Tab.entries[tab]) {
-            Tab.CHAT -> ChatTabScreen(app = app)
+            Tab.CHAT -> ChatTabScreen(app = app, modifier = contentModifier)
             Tab.HOME -> TodayScreen(
                 state = state,
                 modifier = contentModifier,
