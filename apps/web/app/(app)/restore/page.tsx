@@ -26,7 +26,7 @@ export default function RestorePage() {
     try {
       await api.restoreOrganization(tenantId);
       await api.switchOrg(tenantId);
-      localStorage.setItem("flow_tenant", tenantId);
+      localStorage.setItem("xeem_tenant", tenantId);
       window.location.assign("/home");
     } catch (e: any) {
       setErr(userActionFor(e));
@@ -38,7 +38,7 @@ export default function RestorePage() {
     <div className="pane-inner" style={{ maxWidth: 640 }}>
       <h1>Your company is paused or closed</h1>
       <p className="muted">
-        Flow still keeps every record. An owner can open the company again for 30 days after it was
+        Xeem still keeps every record. An owner can open the company again for 30 days after it was
         closed. After that, ask support for a full export before the company is removed.
       </p>
       {err && (

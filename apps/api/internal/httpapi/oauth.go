@@ -7,13 +7,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/auth"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/httpx"
 )
 
 // oauthToken implements OAuth2 client_credentials for public API clients.
 // A tenant API key is the client: client_id is the key id from
-// POST /v1/api-keys and client_secret is the raw flow_sk_... key shown once.
+// POST /v1/api-keys and client_secret is the raw xeem_sk_... key shown once.
 // The issued access_token is that same bearer key, so its scopes and
 // revocation behave the same as direct API key use.
 //
@@ -61,7 +61,7 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 	}
 	clientID = strings.TrimSpace(clientID)
 	clientSecret = strings.TrimSpace(clientSecret)
-	if clientID == "" || clientSecret == "" || !strings.HasPrefix(clientSecret, "flow_sk_") {
+	if clientID == "" || clientSecret == "" || !strings.HasPrefix(clientSecret, "xeem_sk_") {
 		oauthErr(http.StatusUnauthorized, "invalid_client", "missing or bad client credentials")
 		return
 	}

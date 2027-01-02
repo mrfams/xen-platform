@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"flow/api/internal/app"
-	"flow/api/internal/config"
+	"xeem/api/internal/app"
+	"xeem/api/internal/config"
 )
 
 // TestAuthCookies proves the session cookies are httpOnly, the CSRF cookie is

@@ -1,4 +1,4 @@
-# Flow — Complete Build Todo (A to G)
+# Xeem — Complete Build Todo (A to G)
 
 Production grade. Launch grade. No toy code. No tutorial code.
 Work in order. A phase is done only when its exit check passes.
@@ -320,7 +320,7 @@ queue, the ledger updates, every step is audited, and undo reverses it.
       `packages/contracts`. API versioned (`/v1/`).
 - [ ] Seed: demo company with employees, accounts, one posted pay run.
 - [ ] Docs: README (run locally), runbooks (deploy, rollback, restore,
-      incident), pack authoring guide, capability guide, `FLOW.md` current.
+      incident), pack authoring guide, capability guide, `XEEM.md` current.
 - [ ] Rate limits, timeouts, and graceful shutdown verified under load smoke.
 - [ ] Legal/launch surface: privacy + terms pages, data export and delete
       (tenant offboarding), status/support contact.
@@ -343,7 +343,7 @@ system with the documented steps. Monitoring, backups, and rollback are real.
 - Every capability: a registry row and a passing test.
 - Money: integer cents. Deterministic. Tested. Never the model.
 - A phase gate that fails stops the next phase. Fix the cause, rerun the gate.
-- Update `FLOW.md` and this file when a decision or status changes.
+- Update `XEEM.md` and this file when a decision or status changes.
 
 ---
 
@@ -826,7 +826,7 @@ ployee sees payslip, accountant locks period.
 
 ## Parity summary (one honest paragraph)
 
-Today Flow proves a strong payroll and accounting core on 6 companies
+Today Xeem proves a strong payroll and accounting core on 6 companies
 with 1,393 exact checks, US and UK packs, one fake no-pack country.
 It is NOT on par with big rivals across the full surface yet.
 Gaps: scoped multi-entity rules, per-person and per-group variance,

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/money"
+	"xeem/api/internal/money"
 )
 
 // Country packs are JSON data now (packs/<country>/<year>.json) installed

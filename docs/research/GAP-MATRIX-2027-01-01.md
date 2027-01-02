@@ -22,7 +22,7 @@ Owners: hr, payroll, accounting, platform, agent, web, product (per
 | Check | Command | Result |
 |---|---|---|
 | Capability audit | `node tools/capability-audit.mjs` | PASS run. 1612 capabilities: PROVEN 567, UNPROVEN 935, MISSING 103, OUT_OF_SCOPE 7. Gaps 1038 (blocker 103, major 124, minor 811). |
-| Capability audit gate | `node tools/capability-audit-gate.mjs` | FAIL — 2 config toggles have no coverage (SENTRY_RELEASE, FLOW_MFA_REQUIRED_FOR_PRIVILEGED). |
+| Capability audit gate | `node tools/capability-audit-gate.mjs` | FAIL — 2 config toggles have no coverage (SENTRY_RELEASE, XEEM_MFA_REQUIRED_FOR_PRIVILEGED). |
 | Capability gate (structure) | `node tools/capability-gate.mjs` | FAIL. routes 553/618, tables 364/381, pack_lines 31/37, config 21/23, screens 46/59. Real use: 0/618 routes, 0/381 tables (launch audit not run). |
 | Screen check | `node tools/screen-check.mjs` | PASS — 60/60 routes return 2xx/3xx. |
 | Go build | `go build ./...` | Not re-run this turn (memory). Last recorded: PASS. |
@@ -225,7 +225,7 @@ Honest note: structure coverage is not proof of behaviour. Real-use coverage is
 | Spec | Topic | Tables | Service | Route | Screen | Test | Status |
 |---|---|---|---|---|---|---|---|
 | W11.1 | Native Android, Kotlin + Compose, Material 3 | — | — | — | ~50 screens | partial | partial |
-| W11.2 | Light/dark theme, Flow styling | — | — | — | all | partial | partial |
+| W11.2 | Light/dark theme, Xeem styling | — | — | — | all | partial | partial |
 | W11.3 | Bottom nav (Today/Waiting/Time/Pay/Me) + More hub | — | — | — | all | partial | partial |
 | W11.4 | Offline punch queue with idempotency | — | — | /v1/clock-* | /me | partial | partial |
 | W11.5 | Camera/gallery upload | — | — | /v1/attachments | /me | partial | partial |
@@ -272,7 +272,7 @@ Honest note: structure coverage is not proof of behaviour. Real-use coverage is
   partial; workforce planning partial; workflows as data partial.
 - Mobile: company creation, members, employees edit, payroll/accounting depth,
   chat upgrades, MFA step-up, caching, tests remain.
-- Config toggles without coverage: SENTRY_RELEASE, FLOW_MFA_REQUIRED_FOR_PRIVILEGED.
+- Config toggles without coverage: SENTRY_RELEASE, XEEM_MFA_REQUIRED_FOR_PRIVILEGED.
 - Tables without tests (17): scim_tokens, scim_users, tenant_sso, sso_domains,
   scim_groups, scim_group_members, app_feature_flags, tenant_quotas, vat_filings,
   billing_events, tenant_billing, device_tokens, and others.

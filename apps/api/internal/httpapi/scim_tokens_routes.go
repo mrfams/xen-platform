@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // scimTokenRoutes manages SCIM bearer tokens from the signed-in admin UI.

@@ -25,18 +25,18 @@ func TestConfigEvidence(t *testing.T) {
 	set("RESEND_API_KEY", "")
 	set("EMAIL_FROM", "")
 	set("TRIGGER_SECRET_KEY", "")
-	set("FLOW_OIDC_SECRET", "")
-	set("FLOW_OIDC_ISSUER", "")
-	set("FLOW_OIDC_CLIENT_ID", "")
-	set("FLOW_OIDC_CLIENT_SECRET", "")
-	set("FLOW_OIDC_REDIRECT_URL", "")
-	set("FLOW_INTERNAL_SECRET", "")
+	set("XEEM_OIDC_SECRET", "")
+	set("XEEM_OIDC_ISSUER", "")
+	set("XEEM_OIDC_CLIENT_ID", "")
+	set("XEEM_OIDC_CLIENT_SECRET", "")
+	set("XEEM_OIDC_REDIRECT_URL", "")
+	set("XEEM_INTERNAL_SECRET", "")
 	set("UPSTASH_REDIS_REST_URL", "")
 	set("UPSTASH_REDIS_REST_TOKEN", "")
 	set("SENTRY_DSN", "")
 	set("SENTRY_RELEASE", "")
-	set("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", "")
-	set("FLOW_FILING_ENABLED", "")
+	set("XEEM_MFA_REQUIRED_FOR_PRIVILEGED", "")
+	set("XEEM_FILING_ENABLED", "")
 	// t.Setenv treats empty as set-to-empty; os.Getenv returns empty.
 	c, err := Load()
 	if err != nil {
@@ -44,38 +44,38 @@ func TestConfigEvidence(t *testing.T) {
 	}
 	if c.Env != "development" || c.Port != "8080" || c.AppURL != "http://localhost:3000" ||
 		c.EmailFrom != "no-reply@example.com" || c.RunMigrations || c.FilingEnabled ||
-		c.SentryRelease != "flow-api@dev" || c.MFARequiredForPrivileged {
+		c.SentryRelease != "xeem-api@dev" || c.MFARequiredForPrivileged {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 
 	set("ENV", "production")
 	set("PORT", "9090")
-	set("APP_URL", "https://flow.example")
+	set("APP_URL", "https://xeem.example")
 	set("RUN_MIGRATIONS", "true")
 	set("JWT_SECRET", strings.Repeat("a", 40))
 	set("RESEND_API_KEY", "re_test")
-	set("EMAIL_FROM", "no-reply@flow.example")
+	set("EMAIL_FROM", "no-reply@xeem.example")
 	set("TRIGGER_SECRET_KEY", "tr_test")
-	set("FLOW_OIDC_SECRET", "oidc_test")
-	set("FLOW_INTERNAL_SECRET", strings.Repeat("i", 40))
+	set("XEEM_OIDC_SECRET", "oidc_test")
+	set("XEEM_INTERNAL_SECRET", strings.Repeat("i", 40))
 	set("UPSTASH_REDIS_REST_URL", "https://eu1-example.upstash.io")
 	set("UPSTASH_REDIS_REST_TOKEN", "upstash_test_token")
 	set("SENTRY_DSN", "https://public@o0.ingest.sentry.io/0")
-	set("SENTRY_RELEASE", "flow-api@2027.01.01")
-	set("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", "true")
-	set("FLOW_FILING_ENABLED", "true")
+	set("SENTRY_RELEASE", "xeem-api@2027.01.01")
+	set("XEEM_MFA_REQUIRED_FOR_PRIVILEGED", "true")
+	set("XEEM_FILING_ENABLED", "true")
 	c, err = Load()
 	if err != nil {
 		t.Fatalf("load overrides: %v", err)
 	}
-	if c.Env != "production" || c.Port != "9090" || c.AppURL != "https://flow.example" ||
+	if c.Env != "production" || c.Port != "9090" || c.AppURL != "https://xeem.example" ||
 		!c.RunMigrations || c.JWTSecret != strings.Repeat("a", 40) ||
-		c.ResendAPIKey != "re_test" || c.EmailFrom != "no-reply@flow.example" ||
+		c.ResendAPIKey != "re_test" || c.EmailFrom != "no-reply@xeem.example" ||
 		c.TriggerSecretKey != "tr_test" || c.OIDCSecret != "oidc_test" ||
 		c.InternalSecret != strings.Repeat("i", 40) || !c.FilingEnabled ||
 		c.UpstashURL != "https://eu1-example.upstash.io" || c.UpstashToken != "upstash_test_token" ||
 		c.SentryDSN != "https://public@o0.ingest.sentry.io/0" ||
-		c.SentryRelease != "flow-api@2027.01.01" || !c.MFARequiredForPrivileged {
+		c.SentryRelease != "xeem-api@2027.01.01" || !c.MFARequiredForPrivileged {
 		t.Fatalf("overrides not applied: %+v", c)
 	}
 	// Production rejects a wildcard or localhost CORS origin.
@@ -87,7 +87,7 @@ func TestConfigEvidence(t *testing.T) {
 	if _, err := Load(); err == nil {
 		t.Fatal("production accepted a localhost CORS origin")
 	}
-	set("CORS_ALLOWED_ORIGINS", "https://app.flow.example")
+	set("CORS_ALLOWED_ORIGINS", "https://app.xeem.example")
 	// Upstash is optional: missing values make rate limits fail open.
 	set("UPSTASH_REDIS_REST_URL", "")
 	set("UPSTASH_REDIS_REST_TOKEN", "")
@@ -102,13 +102,13 @@ func TestConfigEvidence(t *testing.T) {
 		t.Fatal("production accepted a short JWT_SECRET")
 	}
 	// Production rejects a short or missing internal endpoint secret.
-	set("FLOW_INTERNAL_SECRET", "short")
+	set("XEEM_INTERNAL_SECRET", "short")
 	if _, err := Load(); err == nil {
-		t.Fatal("production accepted a short FLOW_INTERNAL_SECRET")
+		t.Fatal("production accepted a short XEEM_INTERNAL_SECRET")
 	}
-	set("FLOW_INTERNAL_SECRET", "")
+	set("XEEM_INTERNAL_SECRET", "")
 	if _, err := Load(); err == nil {
-		t.Fatal("production accepted a missing FLOW_INTERNAL_SECRET")
+		t.Fatal("production accepted a missing XEEM_INTERNAL_SECRET")
 	}
 	// Missing DATABASE_URL is rejected.
 	set("DATABASE_URL", "")
@@ -117,9 +117,9 @@ func TestConfigEvidence(t *testing.T) {
 		t.Fatal("missing DATABASE_URL accepted")
 	}
 	keys := []string{"ENV", "PORT", "APP_URL", "DATABASE_URL", "RUN_MIGRATIONS", "JWT_SECRET",
-		"RESEND_API_KEY", "EMAIL_FROM", "TRIGGER_SECRET_KEY", "FLOW_OIDC_SECRET", "FLOW_INTERNAL_SECRET",
+		"RESEND_API_KEY", "EMAIL_FROM", "TRIGGER_SECRET_KEY", "XEEM_OIDC_SECRET", "XEEM_INTERNAL_SECRET",
 		"UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "SENTRY_DSN", "SENTRY_RELEASE",
-		"FLOW_MFA_REQUIRED_FOR_PRIVILEGED", "FLOW_FILING_ENABLED"}
+		"XEEM_MFA_REQUIRED_FOR_PRIVILEGED", "XEEM_FILING_ENABLED"}
 	report := map[string]any{
 		"generatedAt": time.Now().UTC().Format(time.RFC3339),
 		"test":        "config.TestConfigEvidence",

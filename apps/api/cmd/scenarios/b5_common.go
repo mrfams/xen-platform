@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 func payrollEmployee(first, start string) hr.CreateEmployeeInput {

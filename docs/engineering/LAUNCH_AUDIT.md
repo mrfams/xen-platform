@@ -203,7 +203,7 @@ Run:
 
 ```bash
 cd apps/api
-FLOW_SCENARIO_DATABASE_URL="postgres://flow@127.0.0.1:5434/postgres?sslmode=disable" \
+XEEM_SCENARIO_DATABASE_URL="postgres://xeem@127.0.0.1:5434/postgres?sslmode=disable" \
   ../../tools/launchaudit.exe 2>&1 | tee ../../tools/launchaudit.log
 ```
 
@@ -770,7 +770,7 @@ journeys are still to add.
   capability migrations had `tenant_id` but no row-level security.
   Migration `0076_enforce_rls_all_tenant_tables.sql` enables and forces RLS
   and adds a tenant policy on every public table that carries `tenant_id`.
-  `TestSchemaEvidence` proves it (572 Flow tables + 43 Xen Admin tables).
+  `TestSchemaEvidence` proves it (572 Xeem tables + 43 Xen Admin tables).
 - CI (`ci.yml`) now runs `go vet`, `go test` (writes `tools/gotest.log`),
   migrations, the launch audit, web build, screen check, and the capability
   gate. The gate fails CI when any capability has no passing test.

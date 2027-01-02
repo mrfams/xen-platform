@@ -101,7 +101,7 @@ func NewSCIMToken() (raw, hash string, err error) {
 	if _, err := rand.Read(b); err != nil {
 		return "", "", err
 	}
-	raw = "flow_scim_" + hex.EncodeToString(b)
+	raw = "xeem_scim_" + hex.EncodeToString(b)
 	return raw, HashToken(raw), nil
 }
 
@@ -111,7 +111,7 @@ func NewAPIKey() (raw, hash string, err error) {
 	if _, err := rand.Read(b); err != nil {
 		return "", "", err
 	}
-	raw = "flow_sk_" + hex.EncodeToString(b)
+	raw = "xeem_sk_" + hex.EncodeToString(b)
 	h := sha256.Sum256([]byte(raw))
 	return raw, hex.EncodeToString(h[:]), nil
 }

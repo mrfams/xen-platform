@@ -11,7 +11,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { config, r2Configured } from "./config.js";
 
 function localDir(): string {
-  if (process.env.FLOW_LOCAL_FILES_DIR) return resolve(process.env.FLOW_LOCAL_FILES_DIR);
+  if (process.env.XEEM_LOCAL_FILES_DIR) return resolve(process.env.XEEM_LOCAL_FILES_DIR);
   const here = dirname(fileURLToPath(import.meta.url));
   // apps/agent/data/files resolves one level up from both src/ and dist/.
   return resolve(here, "..", "data", "files");

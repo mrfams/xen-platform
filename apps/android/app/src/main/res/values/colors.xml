@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="flow_cream">#F6F3EC</color>
-    <color name="flow_indigo">#4F52E3</color>
-    <color name="flow_lime">#D9F36A</color>
-    <color name="flow_ink">#0C0E15</color>
+    <color name="xeem_cream">#F6F3EC</color>
+    <color name="xeem_indigo">#4F52E3</color>
+    <color name="xeem_lime">#D9F36A</color>
+    <color name="xeem_ink">#0C0E15</color>
 </resources>

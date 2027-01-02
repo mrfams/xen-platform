@@ -252,7 +252,7 @@ export default function AccessPage() {
       setMsg(
         inviteTab === "link"
           ? "Invitation link created."
-          : "Invitation created. Flow sends the email when email delivery is configured.",
+          : "Invitation created. Xeem sends the email when email delivery is configured.",
       );
       const iv = await api.invitations().catch(() => []);
       setInvites(Array.isArray(iv) ? iv : []);
@@ -615,8 +615,8 @@ export default function AccessPage() {
           ? `${over.length} ${over.length === 1 ? "is" : "are"} over the approval limit${limits.second_approver ? " and would need a second approver" : ""}. `
           : "No approval limit is set. ") +
         (limits.agent_max_cents > 0
-          ? `${agentBlocked.length} ${agentBlocked.length === 1 ? "is" : "are"} over the limit Flow may prepare alone.`
-          : "Flow may prepare any pay run, but still cannot approve or post it."),
+          ? `${agentBlocked.length} ${agentBlocked.length === 1 ? "is" : "are"} over the limit Xeem may prepare alone.`
+          : "Xeem may prepare any pay run, but still cannot approve or post it."),
     );
   }
 
@@ -644,7 +644,7 @@ export default function AccessPage() {
           <h1>Access</h1>
           <p>
             Members, invitations, roles, permissions, ownership, and approval limits. Each
-            organization keeps its own list. A person keeps one Flow account across organizations.
+            organization keeps its own list. A person keeps one Xeem account across organizations.
           </p>
         </div>
         <Link href="/organization" className="ghost btn-sm">
@@ -848,7 +848,7 @@ export default function AccessPage() {
                       <div className="acc-confirm">
                         <span>
                           Remove <b>{m.name || m.email}</b> from this organization? They lose access
-                          at once. Their Flow account stays.
+                          at once. Their Xeem account stays.
                         </span>
                         <button
                           type="button"
@@ -953,7 +953,7 @@ export default function AccessPage() {
                 <h2>Invite people</h2>
                 <p>
                   Invite by email, make a shareable link with a use limit, or add several emails at
-                  once. Invitations expire. Email delivery uses Flow's mail service when it is
+                  once. Invitations expire. Email delivery uses Xeem's mail service when it is
                   configured; you can always copy the link and share it yourself.
                 </p>
               </div>
@@ -1070,7 +1070,7 @@ export default function AccessPage() {
                       required
                     />
                     <span className="acc-hint">
-                      The invitation is tied to this email. If the person already has a Flow
+                      The invitation is tied to this email. If the person already has a Xeem
                       account, they sign in to accept it.
                     </span>
                   </div>
@@ -1650,7 +1650,7 @@ export default function AccessPage() {
             </div>
             <div className="acc-limit-row">
               <span className="acc-limit-label">
-                <b>Flow may prepare up to</b>Above this, Flow cannot prepare a pay run alone.
+                <b>Xeem may prepare up to</b>Above this, Xeem cannot prepare a pay run alone.
               </span>
               <input
                 type="number"
@@ -1703,7 +1703,7 @@ export default function AccessPage() {
                 {limits.limit_cents > 0
                   ? `${moneyFmt(limits.limit_cents)} needs a second approver`
                   : "no approval limit"}
-                ; Flow prepares up to{" "}
+                ; Xeem prepares up to{" "}
                 {limits.agent_max_cents > 0 ? moneyFmt(limits.agent_max_cents) : "any amount"}.
               </p>
             )}

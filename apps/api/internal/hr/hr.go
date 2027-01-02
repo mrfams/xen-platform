@@ -10,13 +10,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
-	"flow/api/internal/push"
-	"flow/api/internal/quota"
-	"flow/api/internal/refdata"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/push"
+	"xeem/api/internal/quota"
+	"xeem/api/internal/refdata"
 )
 
 // Service operates on HR tables.

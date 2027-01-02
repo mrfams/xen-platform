@@ -1,4 +1,4 @@
-# Flow launch video script (draft for review)
+# Xeem launch video script (draft for review)
 
 Status: draft. Nothing locked. You decide what stays, what goes, what changes.
 
@@ -18,7 +18,7 @@ On screen: a still of a crowded ERP menu. Then it fades to a simple question.
 
 Voiceover:
 
-"Flow is the other way around. Agents read the record, learn how your organization actually works, and bring the work to you. They swoop in before you ask."
+"Xeem is the other way around. Agents read the record, learn how your organization actually works, and bring the work to you. They swoop in before you ask."
 
 On screen: the typed question "Why did payroll cost rise this month?" types itself. Then the answer types itself.
 
@@ -32,7 +32,7 @@ Voiceover stays quiet here. Captions carry it. Real screens, in this order.
 1. Waiting inbox. Bill: Meridian Print, INV-2041, $4,830.00, due 28 Dec. Caption: "The work comes to you."
 2. Same inbox. Payroll December: 18 people, draft ready, 2 flags. Caption: "Nothing waits in a menu."
 3. Agent chat. "Prepare December payroll. Check for anything odd." Caption: "Ask in plain words."
-4. Agent reply. Steps: read people, applied Kenya 2026 pack, two flags. Caption: "Flow reads the record."
+4. Agent reply. Steps: read people, applied Kenya 2026 pack, two flags. Caption: "Xeem reads the record."
 5. Review card. Draft pay run, 18 people, gross $86,420.00, "Review pay run". Caption: "You make the call."
 6. Approve. "Approved. Posted. Audit row written." Caption: "One click. One record."
 7. Rule card. "Overtime after 9 pm on weekdays. 1.5 x base rate. Tested." Caption: "Rules are data."

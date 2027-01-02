@@ -3,7 +3,7 @@
 Fixes for the Android app and the API it calls.
 
 ## 1. Country, currency and worker type pickers
-- Build one shared `FlowSelect` bottom-sheet picker with search, selected check mark and optional "Add new" row.
+- Build one shared `XeemSelect` bottom-sheet picker with search, selected check mark and optional "Add new" row.
 - Use it for every selector: org type, country, currency, time zone, nationality, worker type, pay kind, pay frequency, filing status, bank account currency.
 - Add `GET /v1/worker-types` and `POST /v1/worker-types`. Seed default types (employee, contractor, intern, part-time, volunteer) for every org, and allow adding more from the picker.
 - Nationality is a country picker from `/v1/reference`; no free text.

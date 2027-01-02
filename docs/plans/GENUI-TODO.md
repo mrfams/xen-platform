@@ -1,8 +1,8 @@
-# Flow — Generative UI (GenUI) Build Todo
+# Xeem — Generative UI (GenUI) Build Todo
 
 Production grade. Launch grade. No toy code. No tutorial code.
 This todo covers the move from text-only agent replies to a composable
-Generative UI system inside Flow. It builds on the existing chat, agent,
+Generative UI system inside Xeem. It builds on the existing chat, agent,
 and backend. It does not replace them.
 
 Standing rules from `TODO.md` still apply: business logic in Go only;
@@ -37,8 +37,8 @@ already approved. This todo turns that into an executable plan.
 - [x] Decide on the UI library approach. Options to evaluate:
       (a) shadcn/ui (copy-in components, Tailwind-based, matches the
       "copy into your repo" model); (b) keep the current hand-written
-      CSS in `flow.css` and add only primitives. Record the decision and
-      the reason in `FLOW.md`. Note: Flow's web app does not use
+      CSS in `xeem.css` and add only primitives. Record the decision and
+      the reason in `XEEM.md`. Note: Xeem's web app does not use
       Tailwind today; adopting shadcn means adopting Tailwind. This is a
       real cost and must be an explicit decision.
 - [x] Decide on charting: Recharts chosen (see Resolved decisions).
@@ -52,7 +52,7 @@ already approved. This todo turns that into an executable plan.
 - [x] Decide the component registry shape: a central map from component
       type string to { schema, React component, permitted actions }.
       Future modules register into this map without editing core code.
-- [x] Write the decisions into `FLOW.md` and this file before any code.
+- [x] Write the decisions into `XEEM.md` and this file before any code.
 
 Exit check 0: a written decision record exists for library, charting,
 tables, forms, transport, validation, and registry. No code changed yet.
@@ -61,7 +61,7 @@ tables, forms, transport, validation, and registry. No code changed yet.
 
 ## Phase 1 — Foundation: primitives and design tokens
 
-- [ ] Audit `apps/web/app/globals.css` and `flow.css` for existing
+- [ ] Audit `apps/web/app/globals.css` and `xeem.css` for existing
       tokens (colors, spacing, radius, typography). Document them.
 - [ ] Add the chosen UI library (shadcn or primitives) without breaking
       the existing pages. Install only what Phase 1 needs.
@@ -341,8 +341,8 @@ with real backend data, with no new component created for it.
       typography and spacing, sophisticated tables and dashboards,
       subtle animations, responsive layouts, consistent status
       indicators, strong visual hierarchy.
-- [ ] Match Flow's existing look (flow.css tokens) so GenUI feels native.
-- [ ] Dark / light theme support if Flow already has it; check
+- [ ] Match Xeem's existing look (xeem.css tokens) so GenUI feels native.
+- [ ] Dark / light theme support if Xeem already has it; check
       `theme.tsx`.
 - [ ] Responsive: all components work at phone width (self-service
       portal requirement).
@@ -422,8 +422,8 @@ security findings.
 
 ## Resolved decisions (2026-12-26)
 
-1. UI library: shadcn/ui + Tailwind CSS. Adopt Tailwind now (Flow had
-   none). Cost accepted: styling touches existing pages; keep Flow's
+1. UI library: shadcn/ui + Tailwind CSS. Adopt Tailwind now (Xeem had
+   none). Cost accepted: styling touches existing pages; keep Xeem's
    tokens in `apps/web/app/globals.css`.
 2. Chart library: Recharts.
 3. Table library: TanStack Table.
@@ -441,7 +441,7 @@ security findings.
    from Phase 0 items below.
 
 Standing constraints from the decision:
-- Follow Flow's existing design language.
+- Follow Xeem's existing design language.
 - Avoid duplicate libraries that solve the same problem.
 - Centralized component registry; modules register without editing core.
 - Composable and reusable components.
@@ -466,6 +466,6 @@ Standing constraints from the decision:
 - `docs/research/research-agentic-screens-2026-12-14.md` (approved
   build order and screen plan).
 - `TODO.md` (standing rules, phases A–G, parity plan).
-- `FLOW.md` (product and architecture).
+- `XEEM.md` (product and architecture).
 - Existing chat: `apps/web/app/(app)/chat/page.tsx`,
   `apps/agent/src/server.ts`, `apps/web/lib/api.ts`.

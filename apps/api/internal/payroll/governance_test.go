@@ -47,8 +47,8 @@ func TestApprovalDecisionRules(t *testing.T) {
 }
 
 func TestFieldEncryptionRoundTrip(t *testing.T) {
-	os.Setenv("FLOW_FIELD_KEY", strings.Repeat("ab", 32)) // 64 hex chars = 32 bytes
-	defer os.Unsetenv("FLOW_FIELD_KEY")
+	os.Setenv("XEEM_FIELD_KEY", strings.Repeat("ab", 32)) // 64 hex chars = 32 bytes
+	defer os.Unsetenv("XEEM_FIELD_KEY")
 	sealed, err := sealField("1234567890123456")
 	if err != nil {
 		t.Fatalf("seal: %v", err)

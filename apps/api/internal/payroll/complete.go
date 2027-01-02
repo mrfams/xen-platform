@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Benefit plans and enrollments ----------
@@ -396,7 +396,7 @@ func (s *Service) ListComponents(ctx context.Context, employeeID string) ([]Comp
 // ach when the rule is absent. The file itself is generated
 // deterministically from posted run lines + employee bank/phone +
 // employee number/name. Amounts are integer cents. No real money
-// moves in Flow: the file goes to the bank or provider outside Flow.
+// moves in Xeem: the file goes to the bank or provider outside Xeem.
 // Lines that cannot be paid (no net pay, or no account/phone for the
 // scheme) are returned in Failed and stored in payroll_payment_failures
 // so a person can fix the data and retry (P5.2, scenario 13.21).

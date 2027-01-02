@@ -56,7 +56,7 @@ export default function ContactForm({ initialTopic = "general" }: { initialTopic
         </span>
         <h2>Message sent.</h2>
         <p>
-          Thank you, {name.split(" ")[0] || "there"}. Your message is with the Flow team. We reply
+          Thank you, {name.split(" ")[0] || "there"}. Your message is with the Xeem team. We reply
           on business days to the email address you gave us.
         </p>
         <button
@@ -134,7 +134,7 @@ export default function ContactForm({ initialTopic = "general" }: { initialTopic
           rows={6}
           minLength={10}
           maxLength={5000}
-          placeholder="Tell us about your organisation, the countries you run in, and what you need Flow to do."
+          placeholder="Tell us about your organisation, the countries you run in, and what you need Xeem to do."
         />
         <small className="s-field-hint">
           Do not include passwords, API keys, or full payment details.

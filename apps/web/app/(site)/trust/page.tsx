@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Trust center — Flow",
+  title: "Trust center — Xeem",
   description:
-    "How Flow protects customer data, who processes it, and which security documents and reports are available.",
+    "How Xeem protects customer data, who processes it, and which security documents and reports are available.",
 };
 
 const facts = [
@@ -54,7 +54,7 @@ export default function TrustPage() {
           </span>
           <h1 className="s-legal-title">Trust center</h1>
           <p className="s-lede">
-            What Flow does to keep your data safe, where it runs, and which documents are available.
+            What Xeem does to keep your data safe, where it runs, and which documents are available.
             Ask for the full security package at any time.
           </p>
           <span className="s-legal-date">Last updated: 31 December 2026</span>

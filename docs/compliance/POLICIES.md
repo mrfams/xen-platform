@@ -1,4 +1,4 @@
-# Flow Policy Set
+# Xeem Policy Set
 
 Version: 1.0-draft. Effective date: on owner signature.
 Owner: CTO (policy owner), with the CEO/founder as approver.
@@ -7,7 +7,7 @@ Acceptance record: owner signs the table at the end of this file.
 
 ## 1. Information Security Policy
 
-- Flow protects customer data with a risk-based program covering
+- Xeem protects customer data with a risk-based program covering
   confidentiality, integrity, and availability.
 - Scope: API (`apps/api`), agent (`apps/agent`), web (`apps/web`), admin
   (`apps/admin`, "Xen Admin"), Android (`apps/android`), and cloud
@@ -28,7 +28,7 @@ Acceptance record: owner signs the table at the end of this file.
   session, never from a request header.
 - Application roles use the permission matrix in `apps/api`. Privileged
   roles (owner, admin, payroll_admin, security_admin) require MFA
-  (`FLOW_MFA_REQUIRED_FOR_PRIVILEGED=true` in production).
+  (`XEEM_MFA_REQUIRED_FOR_PRIVILEGED=true` in production).
 - Access reviews run quarterly (item 4.5). Leavers lose access within
   24 hours; joiners get access only after approval.
 - Sessions: httpOnly, Secure, SameSite=Lax cookies; 15-minute access,
@@ -137,4 +137,4 @@ Acceptance record: owner signs the table at the end of this file.
 
 | Document | Owner | Date | Version |
 | --- | --- | --- | --- |
-| Flow Policy Set v1.0-draft | (pending signature) | (pending) | 1.0-draft |
+| Xeem Policy Set v1.0-draft | (pending signature) | (pending) | 1.0-draft |

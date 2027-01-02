@@ -7,7 +7,7 @@ Markets (decision D8): US, UK, EU, Gambia/Africa.
 
 ## EU / EEA (GDPR)
 
-- Flow is processor for workspace data; controller for website/sales data.
+- Xeem is processor for workspace data; controller for website/sales data.
 - Primary data region: EU (Google Cloud europe-west1, Neon EU).
 - Lawful basis: contract for processing; legitimate interest for security
   and product improvement; consent where used.
@@ -36,16 +36,16 @@ Markets (decision D8): US, UK, EU, Gambia/Africa.
 ## United States
 
 - State privacy laws (California CCPA/CPRA, Colorado, Virginia, and
-  others): Flow is a service provider/processor. Contract terms must limit
+  others): Xeem is a service provider/processor. Contract terms must limit
   use, prohibit sale, and require deletion on termination.
 - No sale of personal data; no targeted advertising.
 - Payroll/tax: federal and state tax retention rules (for example FLSA
   payroll records 3 years, IRS employment tax records 4 years). Customer is
-  the employer of record; Flow is the payroll software provider, not an
+  the employer of record; Xeem is the payroll software provider, not an
   employer or tax agent.
 - State data breach laws: notify affected residents and regulator as
   required; timings vary (often 30–60 days).
-- Background checks and E-Verify are customer responsibilities; Flow
+- Background checks and E-Verify are customer responsibilities; Xeem
   stores results only if the customer adds them.
 
 ## Gambia and Africa
@@ -53,7 +53,7 @@ Markets (decision D8): US, UK, EU, Gambia/Africa.
 - Gambia Data Protection Act 2025 (and ECOWAS/regional rules): registration
   with the Commissioner may apply to data controllers. Check as we sell.
 - Local payroll/tax rules: PAYE/NSSF/GRA filings belong to the customer's
-  country pack. Flow stores records for at least 6 years where local law
+  country pack. Xeem stores records for at least 6 years where local law
   requires.
 - Cross-border transfers: rely on consent/contract clauses and keep data in
   the EU where possible.

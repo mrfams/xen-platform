@@ -1,4 +1,4 @@
-# Flow — Production Todo (from repo to real company)
+# Xeem — Production Todo (from repo to real company)
 
 Date: 2026-12-26. Owner: platform / CTO.
 Status: APPROVED 2026-12-26. D3 hosting approved (containers + IaC, EU primary). D5 compliance tool DEFERRED by owner until all builds are complete.
@@ -25,8 +25,8 @@ web + agent, Go vet, migration lint — see item notes below):
 What the owner must add to `.env` / Secret Manager before live proof:
 `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SENTRY_DSN`,
 `SENTRY_DSN_AGENT`, `SENTRY_DSN_WEB`, `LANGFUSE_PUBLIC_KEY`,
-`LANGFUSE_SECRET_KEY`, `FLOW_OIDC_ISSUER`, `FLOW_OIDC_CLIENT_ID`,
-`FLOW_OIDC_CLIENT_SECRET`, `FLOW_OIDC_REDIRECT_URL`, `NEXT_PUBLIC_GOOGLE_LOGIN=1`,
+`LANGFUSE_SECRET_KEY`, `XEEM_OIDC_ISSUER`, `XEEM_OIDC_CLIENT_ID`,
+`XEEM_OIDC_CLIENT_SECRET`, `XEEM_OIDC_REDIRECT_URL`, `NEXT_PUBLIC_GOOGLE_LOGIN=1`,
 plus existing production keys. `ENV=production` now refuses to start without
 the Upstash pair and non-localhost origins.
 
@@ -63,13 +63,13 @@ Completion pass (2026-12-27; local Postgres 19):
 - 1.5 step-up auth: TOTP code in `X-MFA-Code` for export, API keys, tenant delete/suspend, ownership transfer, member removal/suspend, period lock when the prod MFA rule is on; web prompts once and retries; unit + real-DB tests pass.
 - 1.6 pay data permission: pay runs, payslips, tax profiles, role history, and payroll/salary/overtime/allowance/budget reports now require `people.sensitive`; viewer/employee 403, manager 200; real-DB role rows pass.
 - 1.7 cross-tenant probes extended to leave, time entry, invoice, payment attempt, pay run, payslips, and list/export marker checks; pass on real DB.
-- 7.2/7.3: `TestHTTPGoldenFlow` passes with exact cents (gross 600000, federal 64008, FICA 45900, net 490092, invoice 105000 paid, trial balance 859500 ties), journal invariant, and frozen posted payslip; `go test ./...`, `go vet`, `flowtest-e2e` and web `tsc` all pass.
+- 7.2/7.3: `TestHTTPGoldenFlow` passes with exact cents (gross 600000, federal 64008, FICA 45900, net 490092, invoice 105000 paid, trial balance 859500 ties), journal invariant, and frozen posted payslip; `go test ./...`, `go vet`, `xeemtest-e2e` and web `tsc` all pass.
 
-Real-Postgres verification pass (same date; local Postgres 19, `FLOW_TEST_DATABASE_URL`):
+Real-Postgres verification pass (same date; local Postgres 19, `XEEM_TEST_DATABASE_URL`):
 - 1.5: `mfa_gate_test.go`; HTTP+DB test proves owner without TOTP gets 403 on writes and 200 on reads when the rule is on.
 - 1.6: masking now follows the granular `people.sensitive` permission (self access kept, agents blocked) and strips sensitive custom-field keys; `hr/masking_test.go` passes.
 - 1.7: new `httpapi/tenant_matrix_test.go` proves cross-tenant 403/404 and list/export isolation plus viewer/employee/owner role matrix against real Postgres through the real middleware.
-- 7.2/7.3: `go test ./...` with DB passes; `flowtest-e2e` now passes end to end (ALL E2E OK) and is a CI step. New migration `0088_rls_feature_flags_notifications.sql` adds the missing RLS policies the schema test caught.
+- 7.2/7.3: `go test ./...` with DB passes; `xeemtest-e2e` now passes end to end (ALL E2E OK) and is a CI step. New migration `0088_rls_feature_flags_notifications.sql` adds the missing RLS policies the schema test caught.
 - Bugs fixed from the real-DB runs: platform outbox insert with empty tenant UUID (signup/forgot always 500), tenant export crashed on nonexistent `rules.name` (always 500), draft timesheet rebuild ignored a newly set overtime rule, e2e reopen now matches the pay-run-link guard.
 
 Phase 3/4/5/8 continuation (same date):
@@ -105,7 +105,7 @@ Already built and useful (do not rebuild, harden instead):
   migrate, launch audit, web build, agent build + test, screen check, capability gates.
 - Auth: Argon2id, hashed opaque tokens, refresh endpoint, email verify, reset,
   invitations, role/permission matrix, API keys (hashed, scoped).
-- MFA: TOTP enroll/confirm/verify/disable exists, `FLOW_MFA_REQUIRED_FOR_PRIVILEGED`
+- MFA: TOTP enroll/confirm/verify/disable exists, `XEEM_MFA_REQUIRED_FOR_PRIVILEGED`
   config flag exists.
 - Audit log with hash-chain migration (0085). Feature flags (0086). Notifications (0087).
 - HTTP basics in `cmd/api/main.go`: request ID, JSON slog lines, CORS allow-list,
@@ -198,7 +198,7 @@ Each item gets: test name or drill record, and a link in the same commit.
       `GET /v1/auth/oidc/callback`; legacy HS256 exchange rejected in production;
       Google button behind `NEXT_PUBLIC_GOOGLE_LOGIN=1`. Unit tests pass
       (`internal/oidc/oidc_test.go`, `httpapi/oidc_routes_test.go`). OPEN: create
-      Google OAuth client, set `FLOW_OIDC_*` env, prove real Google sign-in on
+      Google OAuth client, set `XEEM_OIDC_*` env, prove real Google sign-in on
       staging.
 - [x] **1.2 Per-tenant SSO.** DONE 2026-12-31: SAML 2.0 added next to OIDC. Migration 0101 adds protocol + IdP entity, sign-on URL and certificate to tenant_sso. New package internal/samlsp builds the AuthnRequest, publishes SP metadata and verifies signed responses with crewjam/saml (signature, issuer, audience, destination, conditions, InRequestTo). Routes: GET /v1/auth/saml/metadata?domain=, POST /v1/auth/sso/saml/acs; /v1/auth/sso/start picks protocol. Settings page has an OIDC/SAML switch. samlsp_test.go runs a real signed login against a test IdP and rejects wrong request id, tampered response and wrong certificate. OPEN: real IdP proof on staging. Original text: PARTIAL 2026-12-27: OIDC (Authorization Code +
       PKCE) per tenant with sealed client secret, unique email-domain routing,
@@ -211,20 +211,20 @@ Each item gets: test name or drill record, and a link in the same commit.
 - [ ] **1.3 SCIM 2.0 provisioning.** PARTIAL 2026-12-27: SCIM 2.0 Users API
       (`/scim/v2/Users` list/filter/create/get/PUT/PATCH/DELETE, plus
       ServiceProviderConfig and ResourceTypes); tenant SCIM bearer tokens
-      (`flow_scim_`, hashed at rest, shown once, list/revoke at `/v1/scim/tokens`,
+      (`xeem_scim_`, hashed at rest, shown once, list/revoke at `/v1/scim/tokens`,
       step-up and `api_keys.manage` required); tokens work only on `/scim/v2` and
-      bypass cookies/MFA prompts; users map to Flow account + membership with
+      bypass cookies/MFA prompts; users map to Xeem account + membership with
       role `admin`/`manager`/`member`/`viewer` (never owner); disable suspends
       membership so the next request is refused; delete is a soft `removed`;
       externalId mapping per tenant; migration 0090 with RLS; real-DB test in
       `tenant_matrix_test.go` proves create/filter/patch/delete/revoke/401 and
       token confinement. Doc `docs/engineering/SCIM.md`. DONE 2026-12-28: SCIM
       Groups CRUD/filter/PATCH (migration 0094, RLS; groups mirror IdP groups
-      and never grant Flow permissions) and audit rows for token
+      and never grant Xeem permissions) and audit rows for token
       create/use/revoke and user/group changes (migration 0093 adds `scim` actor
       type). OPEN: Okta/Entra/Google trial proof.
 - [ ] **1.4 Sessions in httpOnly cookies.** CODE DONE 2026-12-26: API sets
-      httpOnly `flow_token`/`flow_refresh` + readable `flow_csrf` (Secure in prod,
+      httpOnly `xeem_token`/`xeem_refresh` + readable `xeem_csrf` (Secure in prod,
       SameSite=Lax); CSRF double-submit enforced on cookie-authenticated writes;
       refresh falls back to cookie; logout revokes tokens; web uses
       `credentials: include`, no token in localStorage, auto-refresh on 401.
@@ -275,8 +275,8 @@ Each item gets: test name or drill record, and a link in the same commit.
       runbook in `docs/engineering/SECRETS.md`. OPEN: create real secrets, load
       them, record first rotation drill.
 - [x] **1.10 Internal endpoint auth.** `/internal/outbox/process` now requires
-      `X-Flow-Internal-Secret` (constant-time compare, fail closed; 503 when
-      unset, 401 when wrong). `FLOW_INTERNAL_SECRET` (32+ chars) required in
+      `X-Xeem-Internal-Secret` (constant-time compare, fail closed; 503 when
+      unset, 401 when wrong). `XEEM_INTERNAL_SECRET` (32+ chars) required in
       production. Evidence: `apps/api/cmd/api/main_test.go`,
       `internal/config/config_test.go`. Trigger.dev signed callbacks tracked
       in 3.7.
@@ -295,7 +295,7 @@ Each item gets: test name or drill record, and a link in the same commit.
       (`observability.ts` reportError wired in fail/agent errors), web
       (`app/api/client-error` + `lib/report.ts` + global error listener;
       api.ts). Exit proof needs DSN keys: OPEN (Sentry DSNs) and Android/admin.
-- [x] **2.2 Langfuse** DONE 2026-12-31: agent runs send one trace plus a generation event with model, input/output token usage and cost (cost from FLOW_AGENT_COST_IN/OUT_PER_MTOK), and a safety.judge span; judge decisions also post their own judge event. Monthly token use is stored in agent_usage (migration 0106) and checked against FLOW_AGENT_MONTHLY_TOKEN_BUDGET before each turn (403 when spent). Agent observability test covers the batch. Original text: for every agent LLM call: trace per run, prompt/version,
+- [x] **2.2 Langfuse** DONE 2026-12-31: agent runs send one trace plus a generation event with model, input/output token usage and cost (cost from XEEM_AGENT_COST_IN/OUT_PER_MTOK), and a safety.judge span; judge decisions also post their own judge event. Monthly token use is stored in agent_usage (migration 0106) and checked against XEEM_AGENT_MONTHLY_TOKEN_BUDGET before each turn (403 when spent). Agent observability test covers the batch. Original text: for every agent LLM call: trace per run, prompt/version,
       tokens, cost, latency, tool calls, judge decision, eval scores. Per-tenant
       cost view and budget caps. PARTIAL CODE DONE: `apps/agent/src/server.ts`
       sends one trace + span per run (prompt, output, tenant, mode, model, tool
@@ -424,7 +424,7 @@ Each item gets: test name or drill record, and a link in the same commit.
       past p95 400 ms or 1% failed. `tests/load/README.md` describes it. OPEN:
       the purge itself (manual, with approval), and a k6 run on staging with
       real Redis.
-- [x] **3.9 File storage.** DONE 2026-12-31: signed short upload/download URLs for R2 (PUT 300s max 900s, GET 300s; key must match tenant/user/file prefix; bytes re-checked before registering). Virus scanner hook FLOW_AV_SCANNER_URL/TOKEN fails closed. Upload retention sweep deletes agent files older than FLOW_UPLOAD_RETENTION_DAYS (default 365) from R2/local and DB every 6h. Agent build and 27 tests pass. OPEN: live R2 and scanner proof. Original text: PARTIAL CODE DONE 2026-12-26: agent refuses to
+- [x] **3.9 File storage.** DONE 2026-12-31: signed short upload/download URLs for R2 (PUT 300s max 900s, GET 300s; key must match tenant/user/file prefix; bytes re-checked before registering). Virus scanner hook XEEM_AV_SCANNER_URL/TOKEN fails closed. Upload retention sweep deletes agent files older than XEEM_UPLOAD_RETENTION_DAYS (default 365) from R2/local and DB every 6h. Agent build and 27 tests pass. OPEN: live R2 and scanner proof. Original text: PARTIAL CODE DONE 2026-12-26: agent refuses to
       start and refuses writes in production without R2; keys tenant-scoped;
       `uploads.ts` enforces size (1 B–25 MB), MIME allow-list, blocked
       executable/script/HTML/SVG extensions, and rejects the EICAR test string;
@@ -662,7 +662,7 @@ Source: `docs/engineering/CAPABILITY_LIMITS.md`, `docs/research/COMPETITOR-RESEA
       public `https` URL validation + dial-time SSRF guard (private/loopback/
       link-local/CGNAT refused, no DNS rebinding); secret auto-generated (64 hex)
       and returned once, min 16 chars if supplied; timestamped HMAC-SHA256
-      (`X-Flow-Timestamp` + `X-Flow-Signature = sha256=HMAC(secret, ts + "." + body)`);
+      (`X-Xeem-Timestamp` + `X-Xeem-Signature = sha256=HMAC(secret, ts + "." + body)`);
       exponential backoff (1m/5m/30m/2h, failed after 5); replay endpoint
       `POST /v1/webhooks/deliveries/{id}/replay`; `next_attempt_at` migration
       0089; single delivery path shared by the worker and outbox; docs in
@@ -712,7 +712,7 @@ Source: `docs/engineering/CAPABILITY_LIMITS.md`, `docs/research/COMPETITOR-RESEA
       test `arrears_db_test.go` proves the earning row, the audit row, the
       duplicate refusal, the deduction for a cut and the agent refusal. OPEN:
       remaining payroll depth (worker tax profiles, country packs).
-- [x] **6.8 Mobile + agent parity.** DONE 2026-12-31: push notifications: device_tokens table (migration 0103), POST/DELETE /v1/me/device-tokens and test route, FCM HTTP v1 sender (internal/push) wired into HR notifications as best effort; Android adds Firebase messaging service, token registration in FlowApp, notification channel and optional Firebase build values. Offline clock-in queue was already in the app; Android release workflow was already in .github/workflows/android.yml. Agent passes build + tests; Android changes are NOT compiled here (no Android SDK) — CI workflow must build them. Original text: Android release pipeline, push
+- [x] **6.8 Mobile + agent parity.** DONE 2026-12-31: push notifications: device_tokens table (migration 0103), POST/DELETE /v1/me/device-tokens and test route, FCM HTTP v1 sender (internal/push) wired into HR notifications as best effort; Android adds Firebase messaging service, token registration in XeemApp, notification channel and optional Firebase build values. Offline clock-in queue was already in the app; Android release workflow was already in .github/workflows/android.yml. Agent passes build + tests; Android changes are NOT compiled here (no Android SDK) — CI workflow must build them. Original text: Android release pipeline, push
       notifications, offline-safe clock-in, agent capability parity.
 - [ ] **6.9 UX quality.** i18n, accessibility (WCAG 2.2 AA) audit and fixes,
       onboarding polish, performance budgets (LCP/INP), empty/error states.
@@ -757,7 +757,7 @@ Source: `docs/engineering/CAPABILITY_LIMITS.md`, `docs/research/COMPETITOR-RESEA
       lines, full totals, and the reversal mirror cancelling to zero. OPEN:
       guards for the posting side (account normal side, tax mapping).
 - [ ] **7.2 DB integration in CI.** PROVEN 2026-12-27 on real Postgres 19:
-      `go test ./...` with `FLOW_TEST_DATABASE_URL` passes; schema test verifies
+      `go test ./...` with `XEEM_TEST_DATABASE_URL` passes; schema test verifies
       363+ tables have forced RLS; `tenant_matrix_test.go` proves cross-tenant
       and role matrix over HTTP; `golden_flow_test.go` proves the money path and
       adds two invariants: every journal in the tenant has equal debit and credit,
@@ -773,7 +773,7 @@ Source: `docs/engineering/CAPABILITY_LIMITS.md`, `docs/research/COMPETITOR-RESEA
       payslip shows net and tax -> invoice 2 x 50000 + 5000 tax -> payment 105000
       -> paid list -> overpayment refused -> trial balance ties at 859500 cents ->
       every journal balanced -> February salary change leaves January frozen.
-      `flowtest-e2e` also passes and is a CI step. OPEN: confirm both green in
+      `xeemtest-e2e` also passes and is a CI step. OPEN: confirm both green in
       GitHub Actions on the server.
 - [x] **7.4 Contract tests.** DONE 2026-12-31: typed client and route check stay in CI (605 routes). Decision: apps/web keeps its cookie-session fetch wrapper because the typed client uses API keys/Bearer only; the typed client is for server-to-server and MCP/API users. Documented in API-CLIENT.md. Original text: PARTIAL 2026-12-27: `OpenAPI()` now builds from
       `openapi_routes.go` (generated by `tools/gen-openapi-routes.mjs` from the
@@ -805,7 +805,7 @@ Source: `docs/engineering/CAPABILITY_LIMITS.md`, `docs/research/COMPETITOR-RESEA
 - [ ] **7.7 Chaos tests.** Dependency failure injection on staging.
 - [ ] **7.8 No-skip gate.** DONE 2026-12-27: `tools/no-skip-gate.mjs` scans all
       Go tests for `t.Skip`/`t.Skipf` and `tools/no-skip-allowlist.json` approves
-      each exact file + message (all 8 are `FLOW_TEST_DATABASE_URL` guards). New
+      each exact file + message (all 8 are `XEEM_TEST_DATABASE_URL` guards). New
       skips fail; unused allowlist entries fail; CI step added. OPEN: run green
       in GitHub Actions.
 - [ ] **7.9 Capability honesty.** Owner review of the 1,436 auto-generated
@@ -841,7 +841,7 @@ Source: `docs/engineering/CAPABILITY_LIMITS.md`, `docs/research/COMPETITOR-RESEA
 - [x] Runbooks: deploy, rollback, restore, incident, tenant suspension,
       offboarding, key rotation, backup verification. DONE 2026-12-31: RUNBOOK.md has deploy/release, restore and rollback drills, incident steps, company pause/close/restore/purge, tenant offboarding and backup verification; key rotation is in SECRETS.md; offboarding checklist is in ACCESS-REVIEW.md.
 - [x] Docs: API reference from OpenAPI, pack authoring guide, capability guide, DONE 2026-12-31: API-REFERENCE.md generated by tools/gen-api-reference.mjs (605 routes), PACK-GUIDE.md, CONNECTORS.md added; original text:
-      `FLOW.md` current; remove stale plans.
+      `XEEM.md` current; remove stale plans.
 - [ ] Monorepo build caching if CI time grows.
 
 ---

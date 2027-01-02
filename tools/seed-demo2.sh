@@ -5,15 +5,15 @@ set -u
 API=http://127.0.0.1:8080
 jget() { sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" <<< "$1"; }
 
-OWNER=$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"owner@flow.test","password":"FlowDemo!2026"}')
+OWNER=$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"owner@xeem.test","password":"XeemDemo!2026"}')
 OT=$(jget "$OWNER" token)
 OA="Authorization: Bearer $OT"
 
 echo "[seed2] add a manager"
 curl -s -X POST "$API/v1/members" -H "$OA" -H 'Content-Type: application/json' \
-  -d '{"email":"approver@flow.test","name":"Mariama Sanyang","password":"FlowDemo!2026","role":"manager"}' | head -c 120; echo
+  -d '{"email":"approver@xeem.test","name":"Mariama Sanyang","password":"XeemDemo!2026","role":"manager"}' | head -c 120; echo
 
-APP=$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"approver@flow.test","password":"FlowDemo!2026"}')
+APP=$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"approver@xeem.test","password":"XeemDemo!2026"}')
 AT=$(jget "$APP" token)
 if [ -z "$AT" ]; then echo "[seed2] manager login failed: $APP"; exit 1; fi
 AA="Authorization: Bearer $AT"
@@ -37,4 +37,4 @@ if [ -n "$BID" ]; then
     -d "{\"batch_id\":\"$BID\"}" | head -c 300; echo
 fi
 
-echo "[seed2] log in: owner@flow.test or approver@flow.test / FlowDemo!2026"
+echo "[seed2] log in: owner@xeem.test or approver@xeem.test / XeemDemo!2026"

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 const ROOT = process.cwd();
 
-console.log('=== Flow Exhaustive Test Platform ===');
+console.log('=== Xeem Exhaustive Test Platform ===');
 console.log('Running all 8 steps...\n');
 
 const steps = [

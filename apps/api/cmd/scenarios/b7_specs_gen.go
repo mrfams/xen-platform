@@ -96,7 +96,7 @@ var B7Specs = []B7Spec{
 	{"AP-091", "Supplier statement with opening balance", "D. Accounts Payable Posting and Liability Accuracy"},
 	{"AP-092", "Supplier invoice absent from statement", "D. Accounts Payable Posting and Liability Accuracy"},
 	{"AP-093", "Supplier statement contains unknown invoice", "D. Accounts Payable Posting and Liability Accuracy"},
-	{"AP-094", "Supplier statement contains payment absent from Flow", "D. Accounts Payable Posting and Liability Accuracy"},
+	{"AP-094", "Supplier statement contains payment absent from Xeem", "D. Accounts Payable Posting and Liability Accuracy"},
 	{"AP-095", "Supplier account reconciliation", "D. Accounts Payable Posting and Liability Accuracy"},
 	{"AP-096", "Supplier liability ageing", "D. Accounts Payable Posting and Liability Accuracy"},
 	{"AP-097", "Overdue supplier invoice", "D. Accounts Payable Posting and Liability Accuracy"},

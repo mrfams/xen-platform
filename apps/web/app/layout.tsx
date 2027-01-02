@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import "./globals.css";
-import "./flow.css";
+import "./xeem.css";
 import { ThemeProvider } from "../lib/theme";
 import { I18nProvider } from "../lib/i18n";
 import ErrorReporter from "./error-reporter";
@@ -18,12 +18,12 @@ const serif = Instrument_Serif({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
-    default: "Flow — The agentic ERP. Work done by agents. Approved by people.",
-    template: "%s — Flow",
+    default: "Xeem — The agentic ERP. Work done by agents. Approved by people.",
+    template: "%s — Xeem",
   },
   description:
-    "Flow brings people, payroll, and books into one workspace. Agents draft the work. Your team approves it. Nothing is posted or paid without a person.",
-  applicationName: "Flow",
+    "Xeem brings people, payroll, and books into one workspace. Agents draft the work. Your team approves it. Nothing is posted or paid without a person.",
+  applicationName: "Xeem",
   keywords: [
     "agentic ERP",
     "payroll software",
@@ -34,15 +34,15 @@ export const metadata: Metadata = {
     "approvals",
   ],
   openGraph: {
-    title: "Flow — The agentic ERP",
+    title: "Xeem — The agentic ERP",
     description:
       "People, payroll, and books in one workspace. Agents do the work. People make the call.",
-    siteName: "Flow",
+    siteName: "Xeem",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Flow — The agentic ERP",
+    title: "Xeem — The agentic ERP",
     description: "Agents do the work. People make the call.",
   },
   robots: { index: true, follow: true },

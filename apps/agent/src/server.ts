@@ -111,7 +111,7 @@ function bearer(req: express.Request): string {
   const h = String(req.headers.authorization ?? "");
   if (h.startsWith("Bearer ")) return h.slice(7).trim();
   const c = String((req.headers as any).cookie ?? "");
-  const m = c.match(/(?:^|;\s*)flow_token=([^;]+)/);
+  const m = c.match(/(?:^|;\s*)xeem_token=([^;]+)/);
   if (m) return decodeURIComponent(m[1]!);
   return "";
 }
@@ -175,7 +175,7 @@ function chatOut(c: any) {
 }
 
 app.get("/healthz", (_req, res) =>
-  res.json({ ok: true, service: "flow-agent", storage: storageBackend() }),
+  res.json({ ok: true, service: "xeem-agent", storage: storageBackend() }),
 );
 
 app.get("/v1/agent/config", async (_req, res) => {
@@ -298,7 +298,7 @@ app.patch("/v1/agent/chats/:id", async (req, res) => {
     }
     if (req.body?.mode) patch.mode = cleanMode(req.body.mode);
     if (typeof req.body?.plan === "boolean") patch.plan = req.body.plan;
-    // Model is chosen on the server (FLOW_MODEL). Client model values are ignored.
+    // Model is chosen on the server (XEEM_MODEL). Client model values are ignored.
     const row = await updateChat(a.tenantId, a.userId, req.params.id, patch);
     if (!row) return res.status(404).json({ error: "Chat not found." });
     res.json({ chat: chatOut(row) });
@@ -991,8 +991,8 @@ async function streamRun(
   } catch {
     /* usage write failed: budget stays approximate */
   }
-  const costIn = Number(process.env.FLOW_AGENT_COST_IN_PER_MTOK ?? "0") || 0;
-  const costOut = Number(process.env.FLOW_AGENT_COST_OUT_PER_MTOK ?? "0") || 0;
+  const costIn = Number(process.env.XEEM_AGENT_COST_IN_PER_MTOK ?? "0") || 0;
+  const costOut = Number(process.env.XEEM_AGENT_COST_OUT_PER_MTOK ?? "0") || 0;
   const costUsd = (tokensIn * costIn + tokensOut * costOut) / 1_000_000;
   // One Langfuse trace per agent run: model, tools, output, latency, tokens.
   void traceAgentRun({
@@ -1026,7 +1026,7 @@ async function streamRun(
 }
 
 function noKeyReply(_modelSpec: string, hasFilesHint: string): string {
-  return `Flow is not ready to reply yet on this server, so I cannot do that right now. Nothing was changed.\n\nPlease try again later. If this keeps happening, contact your Flow admin.${hasFilesHint}`;
+  return `Xeem is not ready to reply yet on this server, so I cannot do that right now. Nothing was changed.\n\nPlease try again later. If this keeps happening, contact your Xeem admin.${hasFilesHint}`;
 }
 
 app.post("/v1/agent/chats/:id/messages", async (req, res) => {
@@ -1088,7 +1088,7 @@ app.post("/v1/agent/chats/:id/messages", async (req, res) => {
     /* count failed: let the turn run */
   }
   // Monthly token budget: refuse before any model call when the company
-  // already spent its budget (FLOW_AGENT_MONTHLY_TOKEN_BUDGET, 0 = no cap).
+  // already spent its budget (XEEM_AGENT_MONTHLY_TOKEN_BUDGET, 0 = no cap).
   try {
     const tb = await agentTokensThisMonth(a.tenantId);
     if (tb.lim > 0 && tb.used >= tb.lim) {
@@ -1203,7 +1203,7 @@ app.post("/v1/agent/chats/:id/resume", async (req, res) => {
   if (!modelReady(modelSpec)) {
     return res
       .status(503)
-      .json({ error: "Flow is not ready yet. Nothing was changed. Please try again later." });
+      .json({ error: "Xeem is not ready yet. Nothing was changed. Please try again later." });
   }
 
   sseHeaders(res);
@@ -1268,9 +1268,9 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
 
 // Upload retention sweep (item 3.9): delete chat files older than the keep
 // window from R2/local storage and from agent_files. Default is 365 days;
-// FLOW_UPLOAD_RETENTION_DAYS=0 turns the sweep off.
+// XEEM_UPLOAD_RETENTION_DAYS=0 turns the sweep off.
 export async function sweepOldUploads(
-  days = Number(process.env.FLOW_UPLOAD_RETENTION_DAYS ?? "365"),
+  days = Number(process.env.XEEM_UPLOAD_RETENTION_DAYS ?? "365"),
 ): Promise<number> {
   if (!Number.isFinite(days) || days <= 0) return 0;
   const cutoff = new Date(Date.now() - days * 86400_000);
@@ -1285,15 +1285,15 @@ export async function sweepOldUploads(
 }
 
 function startUploadRetention() {
-  const days = Number(process.env.FLOW_UPLOAD_RETENTION_DAYS ?? "365");
+  const days = Number(process.env.XEEM_UPLOAD_RETENTION_DAYS ?? "365");
   if (!Number.isFinite(days) || days <= 0) return;
   const run = () => {
     sweepOldUploads(days)
       .then((n) => {
-        if (n > 0) console.log(`[flow-agent] upload retention removed ${n} old files`);
+        if (n > 0) console.log(`[xeem-agent] upload retention removed ${n} old files`);
       })
       .catch((e: any) =>
-        console.error(`[flow-agent] upload retention: ${String(e?.message ?? e)}`),
+        console.error(`[xeem-agent] upload retention: ${String(e?.message ?? e)}`),
       );
   };
   const timer = setInterval(run, 6 * 3600_000);
@@ -1311,14 +1311,14 @@ if (isMain) {
     try {
       assertStorageReadyForEnv(process.env.ENV ?? "development", r2Configured());
     } catch (e: any) {
-      console.error(`[flow-agent] ${String(e?.message ?? e)}`);
+      console.error(`[xeem-agent] ${String(e?.message ?? e)}`);
       process.exit(1);
     }
     await ready;
     startUploadRetention();
     app.listen(port, () => {
       console.log(
-        `[flow-agent] listening on ${port}, model=${config.model}, judge=${judgeSpec()} ready=${judgeReady()}, storage=${storageBackend()}, api=${config.apiUrl}`,
+        `[xeem-agent] listening on ${port}, model=${config.model}, judge=${judgeSpec()} ready=${judgeReady()}, storage=${storageBackend()}, api=${config.apiUrl}`,
       );
     });
   })();

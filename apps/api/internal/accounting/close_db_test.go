@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
 )
 
 // TestCloseChecklistAndReopenDB proves the close screen against real
@@ -18,9 +18,9 @@ import (
 // adds up, a locked period shows as open-ended, and a reopen needs a reason
 // and writes an audit row. Skipped without a test database.
 func TestCloseChecklistAndReopenDB(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run close checklist DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run close checklist DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

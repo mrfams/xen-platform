@@ -1,7 +1,7 @@
-# Flow web container. Build from the repo root:
+# Xeem web container. Build from the repo root:
 #   docker build -f apps/web/Dockerfile \
 #     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
-#     --build-arg NEXT_PUBLIC_AGENT_URL=https://agent.example.com -t flow-web .
+#     --build-arg NEXT_PUBLIC_AGENT_URL=https://agent.example.com -t xeem-web .
 FROM node:22-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=""

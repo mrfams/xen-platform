@@ -14,8 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/migrations"
 )
 
 // TestSchemaEvidence applies every migration to a real PostgreSQL database
@@ -23,9 +23,9 @@ import (
 // security enabled and at least one policy. The result is written as a
 // machine-readable report for the capability gate.
 func TestSchemaEvidence(t *testing.T) {
-	url := os.Getenv("FLOW_TEST_DATABASE_URL")
+	url := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run the schema evidence test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run the schema evidence test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, url)

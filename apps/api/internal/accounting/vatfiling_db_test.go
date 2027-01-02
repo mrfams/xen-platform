@@ -8,18 +8,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
 )
 
 // TestVATFilingDB proves the filing path on real Postgres: a draft takes the
 // numbers from the range, filing needs a reference, a filed range cannot be
 // drafted again, and the audit trail has both steps.
 func TestVATFilingDB(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run VAT filing DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run VAT filing DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

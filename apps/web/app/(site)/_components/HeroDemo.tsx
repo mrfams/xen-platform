@@ -6,7 +6,7 @@ type Tab = "waiting" | "agents" | "books";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "waiting", label: "Waiting for you" },
-  { id: "agents", label: "Flow agents" },
+  { id: "agents", label: "Xeem agents" },
   { id: "books", label: "Books" },
 ];
 
@@ -41,7 +41,7 @@ export default function HeroDemo() {
             <i />
           </span>
           <span className="s-win-url">
-            app.flow / {tab === "waiting" ? "Home" : tab === "agents" ? "Chat" : "Books"}
+            app.xeem / {tab === "waiting" ? "Home" : tab === "agents" ? "Chat" : "Books"}
           </span>
           <span className="s-win-avatar" aria-hidden>
             AO
@@ -51,7 +51,7 @@ export default function HeroDemo() {
         <div className="s-win-body">
           <aside className="s-win-side" aria-hidden>
             <div className="s-win-brand">
-              <span className="s-win-mark">F</span> Flow
+              <span className="s-win-mark">F</span> Xeem
             </div>
             <div className="s-win-navrow is-on">
               <i className="s-dot" /> Home
@@ -135,9 +135,9 @@ export default function HeroDemo() {
                 </div>
                 <div className="s-art-actions">
                   <span className="s-art-btn is-dark">Approve bill</span>
-                  <span className="s-art-btn">Ask Flow to change</span>
+                  <span className="s-art-btn">Ask Xeem to change</span>
                 </div>
-                <span className="s-art-foot">Drafted by Flow · needs your OK</span>
+                <span className="s-art-foot">Drafted by Xeem · needs your OK</span>
               </div>
             </>
           )}
@@ -152,7 +152,7 @@ export default function HeroDemo() {
                 Prepare December payroll for the team. Check for anything odd before I review it.
               </div>
               <div className="s-chat-bubble is-agent">
-                <span className="s-chat-name">Flow</span>
+                <span className="s-chat-name">Xeem</span>
                 <p>
                   I have calculated the December run for 18 people on the December calendar. Two
                   items need a look before you approve:

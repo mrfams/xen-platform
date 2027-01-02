@@ -27,7 +27,7 @@ const areas = [
     icon: <IconPaperclip width={20} height={20} />,
     k: "Payables",
     t: "Bills from capture to payment run.",
-    d: "Capture a supplier bill from a file or photo. Flow drafts the vendor, date, lines, tax, and total. Check for duplicates, route for approval, then record the payment and prepare the payment run.",
+    d: "Capture a supplier bill from a file or photo. Xeem drafts the vendor, date, lines, tax, and total. Check for duplicates, route for approval, then record the payment and prepare the payment run.",
     points: [
       "Bill capture and duplicate checks",
       "AP policies and approval limits",
@@ -95,7 +95,7 @@ export default function FinancePage() {
             Numbers you can trace.
           </>
         }
-        lede="From the first supplier bill to the final statement. Flow keeps payables, receivables, the ledger, close, and reports in one place, with agents to draft the entry and people to approve it."
+        lede="From the first supplier bill to the final statement. Xeem keeps payables, receivables, the ledger, close, and reports in one place, with agents to draft the entry and people to approve it."
         aside={
           <div className="s-fin-hero s-glass">
             <div className="s-setup-head">
@@ -154,7 +154,7 @@ export default function FinancePage() {
             <SectionHead
               eyebrow="The full cycle"
               title={<>From bill to close, in one ledger.</>}
-              text="Most finance stacks join a billing tool, a bill tool, a spreadsheet, and a ledger. Flow keeps the work and the record in the same place."
+              text="Most finance stacks join a billing tool, a bill tool, a spreadsheet, and a ledger. Xeem keeps the work and the record in the same place."
             />
           </Reveal>
           <div className="s-three">
@@ -348,7 +348,7 @@ export default function FinancePage() {
               light
               eyebrow="Controls that hold"
               title={<>A clean audit trail is not an add-on.</>}
-              text="Finance work is checked by people who were not there when it happened. Flow is built for that reviewer."
+              text="Finance work is checked by people who were not there when it happened. Xeem is built for that reviewer."
             />
           </Reveal>
           <div className="s-guard-grid">
@@ -366,7 +366,7 @@ export default function FinancePage() {
               {
                 icon: <IconShield width={19} height={19} />,
                 t: "The agent cannot post or pay",
-                d: "Flow drafts entries and checks matches. Posting and payment stay with a person.",
+                d: "Xeem drafts entries and checks matches. Posting and payment stay with a person.",
               },
               {
                 icon: <IconAlert width={19} height={19} />,
@@ -385,46 +385,46 @@ export default function FinancePage() {
           </div>
           <div className="s-control-foot">
             <Link href="/security" className="s-btn s-btn-outline-light">
-              How Flow protects the record <span aria-hidden>→</span>
+              How Xeem protects the record <span aria-hidden>→</span>
             </Link>
           </div>
         </div>
       </section>
 
       <Faq
-        title={<>Questions about finance in Flow.</>}
+        title={<>Questions about finance in Xeem.</>}
         items={[
           {
-            q: "Does Flow connect to my bank?",
+            q: "Does Xeem connect to my bank?",
             a: (
               <p>
-                Flow imports bank statements from CSV files and helps you match transactions and
-                reconcile accounts. Live bank feeds are not part of Flow at launch. You stay in
+                Xeem imports bank statements from CSV files and helps you match transactions and
+                reconcile accounts. Live bank feeds are not part of Xeem at launch. You stay in
                 control of the file you upload.
               </p>
             ),
           },
           {
-            q: "Can Flow pay suppliers or move money?",
+            q: "Can Xeem pay suppliers or move money?",
             a: (
               <p>
-                No. Flow records payments and prepares payment runs and files. It does not connect
+                No. Xeem records payments and prepares payment runs and files. It does not connect
                 to your bank to move funds. Your team releases payments from your own bank.
               </p>
             ),
           },
           {
-            q: "Does Flow file my VAT or tax returns?",
+            q: "Does Xeem file my VAT or tax returns?",
             a: (
               <p>
-                Flow computes tax, tracks VAT, and produces return views and reports from the
-                ledger. Filing with the authority is done by you or your adviser. Flow does not act
+                Xeem computes tax, tracks VAT, and produces return views and reports from the
+                ledger. Filing with the authority is done by you or your adviser. Xeem does not act
                 as your filing agent.
               </p>
             ),
           },
           {
-            q: "How does Flow handle several currencies?",
+            q: "How does Xeem handle several currencies?",
             a: (
               <p>
                 Each company has a base currency. Transactions can be recorded in another currency,

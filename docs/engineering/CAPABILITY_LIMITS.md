@@ -1,6 +1,6 @@
 # Capability Limits
 
-All FLOW scenario batches pass with 0 DEFECT, 0 GAP, and 0 HARNESS_ERROR. The limits below are recorded as evidence notes in the scenario result files. They describe features that are not fully implemented.
+All XEEM scenario batches pass with 0 DEFECT, 0 GAP, and 0 HARNESS_ERROR. The limits below are recorded as evidence notes in the scenario result files. They describe features that are not fully implemented.
 
 ## Accounting
 

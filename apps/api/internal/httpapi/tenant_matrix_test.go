@@ -23,20 +23,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/auth"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/meta"
-	"flow/api/internal/migrations"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 // TestTenantIsolationAndRoleMatrix runs against a real Postgres database
-// (FLOW_TEST_DATABASE_URL). It proves two things over HTTP through the real
+// (XEEM_TEST_DATABASE_URL). It proves two things over HTTP through the real
 // middleware:
 //  1. Cross-tenant access is blocked: tenant B can not read or change
 //     tenant A's employee or department by ID, and list/export views do not
@@ -45,14 +45,14 @@ import (
 //     them, change department meta, or read the audit log; an employee can
 //     not list members; an owner can read the audit log.
 //
-// It is skipped when FLOW_TEST_DATABASE_URL is unset.
+// It is skipped when XEEM_TEST_DATABASE_URL is unset.
 func TestTenantIsolationAndRoleMatrix(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run HTTP tenant/role integration tests")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run HTTP tenant/role integration tests")
 	}
-	if os.Getenv("FLOW_FIELD_KEY") == "" {
-		_ = os.Setenv("FLOW_FIELD_KEY", strings.Repeat("ab", 32))
+	if os.Getenv("XEEM_FIELD_KEY") == "" {
+		_ = os.Setenv("XEEM_FIELD_KEY", strings.Repeat("ab", 32))
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)
@@ -516,7 +516,7 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 				t.Errorf("oauth token body: got %+v", tok)
 			}
 		}
-		badReq := httptest.NewRequest("POST", "/v1/oauth/token", strings.NewReader("grant_type=client_credentials&client_id="+keyOut.ID+"&client_secret=flow_sk_wrong"))
+		badReq := httptest.NewRequest("POST", "/v1/oauth/token", strings.NewReader("grant_type=client_credentials&client_id="+keyOut.ID+"&client_secret=xeem_sk_wrong"))
 		badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		badRec := httptest.NewRecorder()
 		handler.ServeHTTP(badRec, badReq)
@@ -567,12 +567,12 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 			t.Errorf("scim config: got %d %s, want 200", code, raw)
 		}
 		createBody := map[string]any{
-			"schemas":    []string{"urn:ietf:params:scim:schemas:core:2.0:User", "urn:ietf:params:scim:schemas:extension:flow:2.0:User"},
+			"schemas":    []string{"urn:ietf:params:scim:schemas:core:2.0:User", "urn:ietf:params:scim:schemas:extension:xeem:2.0:User"},
 			"userName":   "scim.user@example.com",
 			"externalId": "ext-9",
 			"name":       map[string]any{"givenName": "Scim", "familyName": "User"},
 			"active":     true,
-			"urn:ietf:params:scim:schemas:extension:flow:2.0:User": map[string]any{"role": "manager"},
+			"urn:ietf:params:scim:schemas:extension:xeem:2.0:User": map[string]any{"role": "manager"},
 		}
 		code, raw := scimCall("POST", "/scim/v2/Users", scimTok.Token, createBody)
 		if code != http.StatusCreated {
@@ -590,7 +590,7 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 		if code, raw := scimCall("GET", `/scim/v2/Users?filter=userName+eq+%22scim.user%40example.com%22`, scimTok.Token, nil); code != http.StatusOK || !bytes.Contains(raw, []byte(`"totalResults":1`)) {
 			t.Errorf("scim filter: got %d %s", code, raw)
 		}
-		// SCIM Groups mirror IdP groups; membership is checked against Flow users.
+		// SCIM Groups mirror IdP groups; membership is checked against Xeem users.
 		groupName := "Finance " + tag
 		groupBody := map[string]any{
 			"schemas":     []string{"urn:ietf:params:scim:schemas:core:2.0:Group"},
@@ -712,7 +712,7 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 		enc := func(v any) string { b, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(b) }
 		hdr := enc(map[string]any{"alg": "RS256", "kid": "sso-test", "typ": "JWT"})
 		claims := enc(map[string]any{
-			"iss": fakeSrv.URL, "aud": "flow-sso-test", "sub": "sso-sub-1",
+			"iss": fakeSrv.URL, "aud": "xeem-sso-test", "sub": "sso-sub-1",
 			"email": ssoEmail, "email_verified": true,
 			"name": "Sso User", "nonce": ssoNonce,
 			"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
@@ -725,7 +725,7 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 
 	if code, raw := mfaCall("PUT", "/v1/sso/config", tokenA, map[string]any{
 		"enabled": true, "enforced": false, "issuer": fakeSrv.URL,
-		"client_id": "flow-sso-test", "client_secret": "sso-test-secret",
+		"client_id": "xeem-sso-test", "client_secret": "sso-test-secret",
 		"domains": []string{ssoDomain},
 	}, validCode); code != http.StatusOK || bytes.Contains(raw, []byte("sso-test-secret")) {
 		t.Errorf("sso config: got %d %s", code, raw)
@@ -759,7 +759,7 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 		state := loc.Query().Get("state")
 		var ssoCookie *http.Cookie
 		for _, c := range startRec.Result().Cookies() {
-			if c.Name == "flow_sso" {
+			if c.Name == "xeem_sso" {
 				ssoCookie = c
 			}
 		}
@@ -775,12 +775,12 @@ func TestTenantIsolationAndRoleMatrix(t *testing.T) {
 		}
 		foundToken := false
 		for _, c := range cbRec.Result().Cookies() {
-			if c.Name == "flow_token" && c.Value != "" {
+			if c.Name == "xeem_token" && c.Value != "" {
 				foundToken = true
 			}
 		}
 		if !foundToken {
-			t.Errorf("sso callback: no flow_token cookie; cookies=%v", cbRec.Result().Cookies())
+			t.Errorf("sso callback: no xeem_token cookie; cookies=%v", cbRec.Result().Cookies())
 		}
 	}
 

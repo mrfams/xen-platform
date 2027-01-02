@@ -6,7 +6,7 @@ import { CtaBand } from "../_components/ui";
 import { IconSpark, IconShield, IconClock, IconUsers } from "../../../lib/icons";
 
 export const metadata: Metadata = {
-  title: "Contact — Talk to the Flow team",
+  title: "Contact — Talk to the Xeem team",
   description:
     "Ask about pricing, book a walkthrough, start a security review, or get help with your workspace.",
 };
@@ -76,7 +76,7 @@ export default function ContactPage() {
               <span className="s-icon-badge">
                 <IconUsers width={19} height={19} />
               </span>
-              <h3>Already using Flow?</h3>
+              <h3>Already using Xeem?</h3>
               <p>
                 Sign in to your workspace for support, or choose “Support” in the form and include
                 your organisation name.
@@ -108,7 +108,7 @@ export default function ContactPage() {
 
       <CtaBand
         title={<>Prefer to just try it?</>}
-        text="A free workspace is the fastest way to see Flow. Set up your organisation and bring your first task."
+        text="A free workspace is the fastest way to see Xeem. Set up your organisation and bring your first task."
         primaryLabel="Start free"
         secondaryLabel="Read the product overview"
         secondaryHref="/product"

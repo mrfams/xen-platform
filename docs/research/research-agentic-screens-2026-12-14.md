@@ -1,11 +1,11 @@
-# Research: agentic screens for Flow
+# Research: agentic screens for Xeem
 
 Date: 2026-12-14
-Question: Flow is agentic. Most work goes through agent chat.
+Question: Xeem is agentic. Most work goes through agent chat.
 What few screens do we still need?
 This note covers: general agentic work tools, AI accounting tools,
 classic ERP, agentic ERP, and open source code I read directly.
-It ends with a plan for Flow. It is a thinking document, not a build order.
+It ends with a plan for Xeem. It is a thinking document, not a build order.
 
 ## 1. What I checked
 
@@ -35,7 +35,7 @@ It ends with a plan for Flow. It is a thinking document, not a build order.
   your notes and calendar. Lesson: an inbox of "needs attention"
   beats folders.
 
-### 1.2 AI accounting and finance tools (closest to Flow)
+### 1.2 AI accounting and finance tools (closest to Xeem)
 
 - **Digits (Agentic General Ledger).** Five places: Ledger, Checklist,
   Reconciliations, Vault (documents in), Ask Digits (command bar).
@@ -104,7 +104,7 @@ It ends with a plan for Flow. It is a thinking document, not a build order.
   Frontend has chat, classic document forms, reports, and settings.
   The chat creates documents and changes reports; forms remain for
   direct work. Country chart/tax "packs" are data — the same shape
-  as Flow packs. Setup of a new company (chart of accounts) happens
+  as Xeem packs. Setup of a new company (chart of accounts) happens
   **in chat, with approval before anything is created**.
 - **Jarvis for ERPNext** (`aerele/jarvis`). The richest screen set:
   chat; **File Box** (drop bills/statements in, agent prepares
@@ -161,17 +161,17 @@ It ends with a plan for Flow. It is a thinking document, not a build order.
    Standing rules decide the rest: **allow / ask / never** per
    action type (Brex review agent, Digits plain-English checks).
 5. **The plan is visible and editable, and becomes the record.**
-   Devin Progress, Manus steps, Warp plan versions. For Flow:
+   Devin Progress, Manus steps, Warp plan versions. For Xeem:
    numbered steps (check bills → calculate → show anomalies →
    wait for approval), each step expandable to its inputs and result.
 6. **Replay/trace for trust, not raw thinking.**
    Manus replay, Sierra traces, Decagon timelines: step, tool,
-   record touched, time taken, retry. Flow version: run timeline
+   record touched, time taken, retry. Xeem version: run timeline
    linking to the actual records and audit-log rows.
 7. **Background work is normal.** Scheduled tasks (Claude), triggers
    and macros (Jarvis), continuous coding (Digits/Basis). The
    screen for this is a simple list: running, waiting for you,
-   failed (with retry), done. Flow's worker already does parts:
+   failed (with retry), done. Xeem's worker already does parts:
    outbox mail, bill alerts, webhook sending, revenue posting.
 8. **Documents in, drafts out.** File Box (Jarvis), Vault (Digits),
    confirm cards (Frappe IDP): upload a bill or statement → agent
@@ -183,14 +183,14 @@ It ends with a plan for Flow. It is a thinking document, not a build order.
    links into them; it does not replace them.
 10. **Money rule is universal:** agent prepares, person approves,
     posting authority stays with the team (Mercury, Gusto,
-    Truewind, ERPClaw, Flow's current backend rules). Locked
+    Truewind, ERPClaw, Xeem's current backend rules). Locked
     periods turn agent writes into queued proposals (Digits).
 11. **Memory/knowledge is a screen, not a hidden prompt.**
-    Jarvis Wiki + Business Notes + Skills; Claude Projects; Flow
+    Jarvis Wiki + Business Notes + Skills; Claude Projects; Xeem
     already has agent memory/knowledge tables. People must see
     and correct what the agent believes about their company.
 
-## 3. What this means for Flow today
+## 3. What this means for Xeem today
 
 Current web screens (`apps/web/app/(app)`): Today (73 lines),
 Approvals (62), Chat (605), Employees (88), My record (99),
@@ -211,12 +211,12 @@ Problems this research exposes:
   chart/KPI card, document card, file card, or plan card — the
   generative-UI shapes every reviewed product now uses.
 - No global ask bar. Digits/Workday/Gusto all put the agent on
-  every page with page context. Flow's shell has chat starters;
+  every page with page context. Xeem's shell has chat starters;
   the next step is one ask box in the shell header.
 - No "working" surface for background runs (alerts, webhooks,
   posting). Sierra/Manus lesson: show steps, or people re-ask.
 
-## 4. Proposed Flow screens (few, on purpose)
+## 4. Proposed Xeem screens (few, on purpose)
 
 Keep **four** top destinations. Everything else opens from chat
 cards or from Records.
@@ -232,7 +232,7 @@ Inside chat, the agent renders real components:
   journal: Dr wages 5000…, Cr …, total …" — with Approve (named
   verb), Edit, Reject. Money and posting actions are never only
   in chat; the same card also lands in Today queue (Section 4.2).
-  (ERPClaw/frappe_ai pattern; Flow backend already blocks the
+  (ERPClaw/frappe_ai pattern; Xeem backend already blocks the
   agent from approving — the card is a person clicking.)
 - **Table card:** rows from a real query (open bills, unmatched
   bank lines) with "Open in Records" deep link. (Casys viewers.)
@@ -298,7 +298,7 @@ Split today's 530-line Accounting mega page into these routes.
   templates, custom fields/rules library, Wiki-style "what the
   agent knows about us" with correct/delete.
 - Filing: pack status, filing preparations (list, hash, reasons),
-  `FLOW_FILING_ENABLED` state shown as on/off (name only).
+  `XEEM_FILING_ENABLED` state shown as on/off (name only).
 - Launch readiness (admin endpoint already built).
 - Audit log: full trail (who/what/when/before-after), tenant only.
 - Appearance/account/MFA (existing).
@@ -316,8 +316,8 @@ Split today's 530-line Accounting mega page into these routes.
 
 - A dashboard home with charts first (research: queue first).
 - Module nav sprawl (13 items → 4).
-- Model picker (standing rule: server `FLOW_MODEL` only).
-- A fake "agent computer" screen — Flow's agent uses API tools;
+- Model picker (standing rule: server `XEEM_MODEL` only).
+- A fake "agent computer" screen — Xeem's agent uses API tools;
   a step timeline with record links gives the same trust.
 - Separate pages per report; reports are document cards in chat
   plus a saved library inside Records.

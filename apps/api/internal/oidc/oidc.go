@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-// Claims are the verified identity facts Flow uses.
+// Claims are the verified identity facts Xeem uses.
 type Claims struct {
 	Email         string
 	EmailVerified bool

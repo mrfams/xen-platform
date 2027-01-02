@@ -3,7 +3,7 @@ package payroll
 import (
 	"testing"
 
-	"flow/api/internal/rulcalc"
+	"xeem/api/internal/rulcalc"
 )
 
 // P1.2: a brand-new component (location allowance = 10% of base) works

@@ -17,9 +17,9 @@ import {
 } from "../../../../lib/icons";
 
 export const metadata: Metadata = {
-  title: "Flow agents — Work done, then shown to you",
+  title: "Xeem agents — Work done, then shown to you",
   description:
-    "Flow agents read the record, use real tools, draft the work, and bring every change to a person for approval.",
+    "Xeem agents read the record, use real tools, draft the work, and bring every change to a person for approval.",
 };
 
 const steps = [
@@ -30,7 +30,7 @@ const steps = [
   },
   {
     n: "02",
-    t: "Flow plans and reads.",
+    t: "Xeem plans and reads.",
     d: "The agent checks your role, the access level for the chat, and the policy for each tool. It reads the records it needs and shows its steps as it goes.",
   },
   {
@@ -64,12 +64,12 @@ const tasks = [
   {
     icon: <IconSearch width={19} height={19} />,
     t: "Answers with sources",
-    d: "Ask why a cost rose or which invoices are overdue. Flow answers from the real record, not from a guess.",
+    d: "Ask why a cost rose or which invoices are overdue. Xeem answers from the real record, not from a guess.",
   },
   {
     icon: <IconScale width={19} height={19} />,
     t: "Rules and policies",
-    d: "Describe a new overtime rule or approval limit. Flow writes it, tests it, and sends it for approval.",
+    d: "Describe a new overtime rule or approval limit. Xeem writes it, tests it, and sends it for approval.",
   },
   {
     icon: <IconList width={19} height={19} />,
@@ -105,7 +105,7 @@ export default function AgentsPage() {
   return (
     <>
       <PageHero
-        eyebrow="Flow agents"
+        eyebrow="Xeem agents"
         title={
           <>
             An agent that does the work,
@@ -113,7 +113,7 @@ export default function AgentsPage() {
             then shows you how.
           </>
         }
-        lede="Flow agents are not a chat box beside your data. They use the same tools, rules, and permissions as your team. They draft the result, show their steps, and wait for your decision."
+        lede="Xeem agents are not a chat box beside your data. They use the same tools, rules, and permissions as your team. They draft the result, show their steps, and wait for your decision."
         aside={
           <div className="s-agent-hero s-glass">
             <div className="s-setup-head">
@@ -124,7 +124,7 @@ export default function AgentsPage() {
               Post the bill from Meridian Print if it matches the purchase order.
             </div>
             <div className="s-chat-bubble is-agent">
-              <span className="s-chat-name">Flow</span>
+              <span className="s-chat-name">Xeem</span>
               <div className="s-chat-steps">
                 <div>
                   <i>✓</i> Read bill INV-2041 and PO-0084
@@ -151,12 +151,12 @@ export default function AgentsPage() {
                 <span className="s-art-btn is-dark">Review and approve</span>
               </div>
             </div>
-            <span className="s-chat-note">Drafted by Flow · waiting for a person</span>
+            <span className="s-chat-note">Drafted by Xeem · waiting for a person</span>
           </div>
         }
       >
         <Link href="/signup" className="s-btn s-btn-ink s-btn-lg">
-          Try Flow free <span aria-hidden>→</span>
+          Try Xeem free <span aria-hidden>→</span>
         </Link>
         <Link href="/security" className="s-btn s-btn-ghost s-btn-lg">
           See the guardrails
@@ -204,7 +204,7 @@ export default function AgentsPage() {
                 </div>
                 <h3>Stop before every change.</h3>
                 <p>
-                  Flow can read and prepare whatever your role allows. Before any write, a pending
+                  Xeem can read and prepare whatever your role allows. Before any write, a pending
                   action appears. Nothing changes until you approve it.
                 </p>
                 <ul className="s-check-list">
@@ -235,7 +235,7 @@ export default function AgentsPage() {
             </Reveal>
           </div>
           <p className="s-fine">
-            If no judge model is configured, Flow takes the safe path: it asks before every write.
+            If no judge model is configured, Xeem takes the safe path: it asks before every write.
             It never skips the check.
           </p>
         </div>
@@ -247,14 +247,14 @@ export default function AgentsPage() {
             <SectionHead
               eyebrow="A workspace made for review"
               title={<>The detail opens beside the decision.</>}
-              text="A one-line approval is not enough for a real bill or a pay run. Flow keeps the brief in the centre and opens the full item in a panel on the right."
+              text="A one-line approval is not enough for a real bill or a pay run. Xeem keeps the brief in the centre and opens the full item in a panel on the right."
             />
             <ul className="s-check-list">
               <Check>
                 <b>Close it.</b> Keep the brief and chat; close the panel when you are done.
               </Check>
               <Check>
-                <b>Resize it.</b> Drag the edge to fit the document. Flow remembers your width for
+                <b>Resize it.</b> Drag the edge to fit the document. Xeem remembers your width for
                 that kind of item.
               </Check>
               <Check>
@@ -306,7 +306,7 @@ export default function AgentsPage() {
                 </div>
                 <div className="s-art-actions">
                   <span className="s-art-btn is-dark">Approve bill</span>
-                  <span className="s-art-btn">Ask Flow to change</span>
+                  <span className="s-art-btn">Ask Xeem to change</span>
                 </div>
                 <span className="s-art-foot">
                   <IconPanel width={13} height={13} /> Drag edge to resize · Expand for full view
@@ -322,8 +322,8 @@ export default function AgentsPage() {
           <Reveal>
             <SectionHead
               eyebrow="Real work, not demos"
-              title={<>What teams ask Flow to do.</>}
-              text="Every action in the catalog maps to a real service in Flow, with the same permissions and checks as the screen."
+              title={<>What teams ask Xeem to do.</>}
+              text="Every action in the catalog maps to a real service in Xeem, with the same permissions and checks as the screen."
             />
           </Reveal>
           <div className="s-task-grid">
@@ -344,7 +344,7 @@ export default function AgentsPage() {
               <IconPaperclip width={19} height={19} />
             </span>
             <p>
-              <b>Files welcome.</b> Upload a bill, statement, contract, or spreadsheet in chat. Flow
+              <b>Files welcome.</b> Upload a bill, statement, contract, or spreadsheet in chat. Xeem
               reads it, keeps it with the record, and tells you what it did.
             </p>
             <Link href="/product/finance" className="s-btn s-btn-ghost">
@@ -361,7 +361,7 @@ export default function AgentsPage() {
             <SectionHead
               light
               eyebrow="The lines that do not move"
-              title={<>What Flow will never let the agent do.</>}
+              title={<>What Xeem will never let the agent do.</>}
               text="These are not settings a user can switch on. They are the shape of the system."
             />
           </Reveal>
@@ -385,13 +385,13 @@ export default function AgentsPage() {
       </section>
 
       <Faq
-        title={<>Questions about Flow agents.</>}
+        title={<>Questions about Xeem agents.</>}
         items={[
           {
-            q: "Is Flow agents just a chatbot on top of an ERP?",
+            q: "Is Xeem agents just a chatbot on top of an ERP?",
             a: (
               <p>
-                No. A chatbot answers questions. Flow agents run tasks inside the same service layer
+                No. A chatbot answers questions. Xeem agents run tasks inside the same service layer
                 as your team: they call typed tools, read the records they are allowed to read, get
                 numbers from the rules engine, and create pending actions that a person must
                 approve. The agent has no private path to the data.
@@ -413,15 +413,15 @@ export default function AgentsPage() {
             a: (
               <p>
                 The pending action is rejected and recorded. Nothing is written to the business
-                data. You can tell Flow what to change and it will prepare a new draft.
+                data. You can tell Xeem what to change and it will prepare a new draft.
               </p>
             ),
           },
           {
-            q: "Which AI model does Flow use?",
+            q: "Which AI model does Xeem use?",
             a: (
               <p>
-                The model is set by the server, not by each user. Flow supports several providers.
+                The model is set by the server, not by each user. Xeem supports several providers.
                 The model handles language and planning; all money math, rules, and permissions run
                 in tested code.
               </p>
@@ -431,13 +431,13 @@ export default function AgentsPage() {
             q: "Can the agent remember how we work?",
             a: (
               <p>
-                Flow keeps workspace memory and chat history so it can follow your conventions.
+                Xeem keeps workspace memory and chat history so it can follow your conventions.
                 Memory is visible in settings, and you stay in control of what is kept.
               </p>
             ),
           },
           {
-            q: "Can I use Flow without the agent?",
+            q: "Can I use Xeem without the agent?",
             a: (
               <p>
                 Yes. Every module works through normal screens. The agent is an extra worker in the
@@ -449,7 +449,7 @@ export default function AgentsPage() {
       />
       <CtaBand
         title={<>Give your team an agent with real limits.</>}
-        text="Start a workspace. Ask for something small. See how Flow drafts it, shows its work, and waits for you."
+        text="Start a workspace. Ask for something small. See how Xeem drafts it, shows its work, and waits for you."
       />
     </>
   );

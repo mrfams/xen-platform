@@ -1,4 +1,4 @@
-# Flow infrastructure (Terraform)
+# Xeem infrastructure (Terraform)
 
 Target: Google Cloud Run in the EU (europe-west1) for API, agent, web and
 admin web. Neon Postgres, Upstash Redis, Cloudflare R2 and Resend stay as

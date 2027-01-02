@@ -1,4 +1,4 @@
-# Flow Threat Model (STRIDE)
+# Xeem Threat Model (STRIDE)
 
 Status: v1.0 draft, 2026-12-26. Review each quarter or after architecture
 change. Method: STRIDE over the trust boundaries below.
@@ -31,7 +31,7 @@ change. Method: STRIDE over the trust boundaries below.
   Control: Argon2id, generic error messages, Redis fixed-window rate limit
   on `/v1/auth/*`, MFA required for privileged roles in production.
 - Risk: forged internal worker call.
-  Control: `X-Flow-Internal-Secret` constant-time check; empty secret fails
+  Control: `X-Xeem-Internal-Secret` constant-time check; empty secret fails
   closed; production requires a 32+ char secret.
 - Risk: forged OIDC token (current stub uses shared secret).
   OPEN: replace with real OIDC code+PKCE, JWKS RS256 verification, and

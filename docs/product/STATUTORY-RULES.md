@@ -1,4 +1,4 @@
-# Statutory rules: how Flow works out tax
+# Statutory rules: how Xeem works out tax
 
 Status: **agreed design, not built yet.** Next step is Gambia (see `docs/PRODUCTION-TODO.md` / `docs/plans/MOBILE-RELEASE-PLAN.md` Phase 7).
 
@@ -10,7 +10,7 @@ This file is for a future agent. Read it before you touch payroll.
 
 ## 1. The idea in one line
 
-One engine. Country rules are data in a table. Flow picks the rules by country and pay date. No country name in the maths.
+One engine. Country rules are data in a table. Xeem picks the rules by country and pay date. No country name in the maths.
 
 ---
 

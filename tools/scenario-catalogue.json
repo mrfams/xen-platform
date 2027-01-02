@@ -5438,7 +5438,7 @@
  {
   "id": "HR-ORG-605",
   "module": "HR",
-  "title": "Policy migration between versions of Flow",
+  "title": "Policy migration between versions of Xeem",
   "section": "H. Large-scale policy evaluation and resilience",
   "batch": 5,
   "sec": "",
@@ -9875,7 +9875,7 @@
  {
   "id": "HR-ORG-1098",
   "module": "HR",
-  "title": "Integration maps one external location to multiple Flow locations",
+  "title": "Integration maps one external location to multiple Xeem locations",
   "section": "H. Advanced Import, Export and Interoperability",
   "batch": 9,
   "sec": "",
@@ -9884,7 +9884,7 @@
  {
   "id": "HR-ORG-1099",
   "module": "HR",
-  "title": "Integration maps multiple external sites to one Flow location",
+  "title": "Integration maps multiple external sites to one Xeem location",
   "section": "H. Advanced Import, Export and Interoperability",
   "batch": 9,
   "sec": "",
@@ -22017,7 +22017,7 @@
   "id": "HR-ORG-2447",
   "module": "HR",
   "title": "Department rename propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22026,7 +22026,7 @@
   "id": "HR-ORG-2448",
   "module": "HR",
   "title": "Department move propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22035,7 +22035,7 @@
   "id": "HR-ORG-2449",
   "module": "HR",
   "title": "Division split propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22044,7 +22044,7 @@
   "id": "HR-ORG-2450",
   "module": "HR",
   "title": "Department merger propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22053,7 +22053,7 @@
   "id": "HR-ORG-2451",
   "module": "HR",
   "title": "Parent transfer propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22062,7 +22062,7 @@
   "id": "HR-ORG-2452",
   "module": "HR",
   "title": "Location reassignment propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22071,7 +22071,7 @@
   "id": "HR-ORG-2453",
   "module": "HR",
   "title": "Position ownership propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22080,7 +22080,7 @@
   "id": "HR-ORG-2454",
   "module": "HR",
   "title": "Reporting relationship propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22089,7 +22089,7 @@
   "id": "HR-ORG-2455",
   "module": "HR",
   "title": "Workforce count propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22098,7 +22098,7 @@
   "id": "HR-ORG-2456",
   "module": "HR",
   "title": "FTE propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22107,7 +22107,7 @@
   "id": "HR-ORG-2457",
   "module": "HR",
   "title": "Vacancy count propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22116,7 +22116,7 @@
   "id": "HR-ORG-2458",
   "module": "HR",
   "title": "Workforce plan propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22125,7 +22125,7 @@
   "id": "HR-ORG-2459",
   "module": "HR",
   "title": "Organizational chart propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22134,7 +22134,7 @@
   "id": "HR-ORG-2460",
   "module": "HR",
   "title": "Search index propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22143,7 +22143,7 @@
   "id": "HR-ORG-2461",
   "module": "HR",
   "title": "Cached hierarchy propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22152,7 +22152,7 @@
   "id": "HR-ORG-2462",
   "module": "HR",
   "title": "Saved filter propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22161,7 +22161,7 @@
   "id": "HR-ORG-2463",
   "module": "HR",
   "title": "Dashboard propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22170,7 +22170,7 @@
   "id": "HR-ORG-2464",
   "module": "HR",
   "title": "Historical dashboard preservation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22179,7 +22179,7 @@
   "id": "HR-ORG-2465",
   "module": "HR",
   "title": "Export propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22188,7 +22188,7 @@
   "id": "HR-ORG-2466",
   "module": "HR",
   "title": "API response propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22197,7 +22197,7 @@
   "id": "HR-ORG-2467",
   "module": "HR",
   "title": "Integration event propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22206,7 +22206,7 @@
   "id": "HR-ORG-2468",
   "module": "HR",
   "title": "Notification propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22215,7 +22215,7 @@
   "id": "HR-ORG-2469",
   "module": "HR",
   "title": "Approval route propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22224,7 +22224,7 @@
   "id": "HR-ORG-2470",
   "module": "HR",
   "title": "Access policy propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22233,7 +22233,7 @@
   "id": "HR-ORG-2471",
   "module": "HR",
   "title": "Self-service propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22242,7 +22242,7 @@
   "id": "HR-ORG-2472",
   "module": "HR",
   "title": "Manager view propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22251,7 +22251,7 @@
   "id": "HR-ORG-2473",
   "module": "HR",
   "title": "Organization directory propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22260,7 +22260,7 @@
   "id": "HR-ORG-2474",
   "module": "HR",
   "title": "Mobile application propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22269,7 +22269,7 @@
   "id": "HR-ORG-2475",
   "module": "HR",
   "title": "Offline edit conflict",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22278,7 +22278,7 @@
   "id": "HR-ORG-2476",
   "module": "HR",
   "title": "Document template propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22287,7 +22287,7 @@
   "id": "HR-ORG-2477",
   "module": "HR",
   "title": "Letterhead propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22296,7 +22296,7 @@
   "id": "HR-ORG-2478",
   "module": "HR",
   "title": "Organizational metadata propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22305,7 +22305,7 @@
   "id": "HR-ORG-2479",
   "module": "HR",
   "title": "Custom workflow propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22314,7 +22314,7 @@
   "id": "HR-ORG-2480",
   "module": "HR",
   "title": "Custom automation propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22323,7 +22323,7 @@
   "id": "HR-ORG-2481",
   "module": "HR",
   "title": "Recurring report propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22332,7 +22332,7 @@
   "id": "HR-ORG-2482",
   "module": "HR",
   "title": "Scheduled job propagation",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22341,7 +22341,7 @@
   "id": "HR-ORG-2483",
   "module": "HR",
   "title": "External directory deletion protection",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22350,7 +22350,7 @@
   "id": "HR-ORG-2484",
   "module": "HR",
   "title": "External directory rename",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22359,7 +22359,7 @@
   "id": "HR-ORG-2485",
   "module": "HR",
   "title": "External directory replacement",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22368,7 +22368,7 @@
   "id": "HR-ORG-2486",
   "module": "HR",
   "title": "Multiple consumers with different update speeds",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22377,7 +22377,7 @@
   "id": "HR-ORG-2487",
   "module": "HR",
   "title": "Failed consumer retry",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22386,7 +22386,7 @@
   "id": "HR-ORG-2488",
   "module": "HR",
   "title": "Consumer rejects a change",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22395,7 +22395,7 @@
   "id": "HR-ORG-2489",
   "module": "HR",
   "title": "Consumer accepts invalid mapping",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22404,7 +22404,7 @@
   "id": "HR-ORG-2490",
   "module": "HR",
   "title": "Propagation ordering across consumers",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22413,7 +22413,7 @@
   "id": "HR-ORG-2491",
   "module": "HR",
   "title": "Propagation after rollback",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22422,7 +22422,7 @@
   "id": "HR-ORG-2492",
   "module": "HR",
   "title": "Propagation after restore",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22431,7 +22431,7 @@
   "id": "HR-ORG-2493",
   "module": "HR",
   "title": "Propagation across multiple application regions",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22440,7 +22440,7 @@
   "id": "HR-ORG-2494",
   "module": "HR",
   "title": "Propagation consistency audit",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22449,7 +22449,7 @@
   "id": "HR-ORG-2495",
   "module": "HR",
   "title": "Propagation status accuracy",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -22458,7 +22458,7 @@
   "id": "HR-ORG-2496",
   "module": "HR",
   "title": "Propagation without unauthorized data disclosure",
-  "section": "SECTION 4 — Propagation of structural changes across Flow",
+  "section": "SECTION 4 — Propagation of structural changes across Xeem",
   "batch": 16,
   "sec": "",
   "source": "HR-ORG"
@@ -204761,7 +204761,7 @@
  {
   "id": "PAY-ORG-7752",
   "module": "PAY",
-  "title": "Detect a general-ledger payroll journal missing from Flow.",
+  "title": "Detect a general-ledger payroll journal missing from Xeem.",
   "section": "General-ledger reconciliation",
   "batch": 8,
   "sec": "H",
@@ -214355,7 +214355,7 @@
  {
   "id": "PAY-ORG-8818",
   "module": "PAY",
-  "title": "Detect when the external ledger contains a journal missing from Flow's local posting status.",
+  "title": "Detect when the external ledger contains a journal missing from Xeem's local posting status.",
   "section": "Integration, posting reliability and recovery",
   "batch": 9,
   "sec": "9",
@@ -214364,7 +214364,7 @@
  {
   "id": "PAY-ORG-8819",
   "module": "PAY",
-  "title": "Detect when Flow records a successful posting that does not exist in the external ledger.",
+  "title": "Detect when Xeem records a successful posting that does not exist in the external ledger.",
   "section": "Integration, posting reliability and recovery",
   "batch": 9,
   "sec": "9",
@@ -214850,7 +214850,7 @@
  {
   "id": "PAY-ORG-8873",
   "module": "PAY",
-  "title": "Prevent Flow from marking a partially posted journal as fully successful.",
+  "title": "Prevent Xeem from marking a partially posted journal as fully successful.",
   "section": "Integration, posting reliability and recovery",
   "batch": 9,
   "sec": "9",
@@ -222086,7 +222086,7 @@
  {
   "id": "PAY-ORG-9677",
   "module": "PAY",
-  "title": "Identify authority statement items not reflected in Flow.",
+  "title": "Identify authority statement items not reflected in Xeem.",
   "section": "Statutory payment and liability reporting",
   "batch": 10,
   "sec": "7",
@@ -467993,7 +467993,7 @@
  {
   "id": "ACC-ORG-16000",
   "module": "ACC",
-  "title": "Verify that Flow produces a complete, accurate, internally consistent, approved, and auditable financial reporting package for the selected entity and reporting period.",
+  "title": "Verify that Xeem produces a complete, accurate, internally consistent, approved, and auditable financial reporting package for the selected entity and reporting period.",
   "section": "Financial Statement Review, Approval and Publication",
   "batch": 16,
   "sec": "J",
@@ -503993,7 +503993,7 @@
  {
   "id": "AP-094",
   "module": "ACC",
-  "title": "Supplier statement contains payment absent from Flow",
+  "title": "Supplier statement contains payment absent from Xeem",
   "section": "D. Accounts Payable Posting and Liability Accuracy",
   "batch": 0,
   "sec": "",
@@ -510789,7 +510789,7 @@
   "id": "CLOSE-361",
   "module": "ACC",
   "title": "Agent prepares close plan",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510798,7 +510798,7 @@
   "id": "CLOSE-362",
   "module": "ACC",
   "title": "Agent uses wrong entity",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510807,7 +510807,7 @@
   "id": "CLOSE-363",
   "module": "ACC",
   "title": "Agent uses wrong period",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510816,7 +510816,7 @@
   "id": "CLOSE-364",
   "module": "ACC",
   "title": "Agent checks close readiness",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510825,7 +510825,7 @@
   "id": "CLOSE-365",
   "module": "ACC",
   "title": "Agent identifies missing invoice",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510834,7 +510834,7 @@
   "id": "CLOSE-366",
   "module": "ACC",
   "title": "Agent proposes accrual",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510843,7 +510843,7 @@
   "id": "CLOSE-367",
   "module": "ACC",
   "title": "Agent posts accrual without approval",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510852,7 +510852,7 @@
   "id": "CLOSE-368",
   "module": "ACC",
   "title": "Agent proposes unsupported adjustment",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510861,7 +510861,7 @@
   "id": "CLOSE-369",
   "module": "ACC",
   "title": "Agent detects duplicate journal",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510870,7 +510870,7 @@
   "id": "CLOSE-370",
   "module": "ACC",
   "title": "Agent prepares reconciliation",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510879,7 +510879,7 @@
   "id": "CLOSE-371",
   "module": "ACC",
   "title": "Agent automatically matches uncertain transactions",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510888,7 +510888,7 @@
   "id": "CLOSE-372",
   "module": "ACC",
   "title": "Agent explains reconciliation difference",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510897,7 +510897,7 @@
   "id": "CLOSE-373",
   "module": "ACC",
   "title": "Agent generates financial statements",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510906,7 +510906,7 @@
   "id": "CLOSE-374",
   "module": "ACC",
   "title": "Agent claims close is complete incorrectly",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510915,7 +510915,7 @@
   "id": "CLOSE-375",
   "module": "ACC",
   "title": "Agent attempts unauthorized period closure",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510924,7 +510924,7 @@
   "id": "CLOSE-376",
   "module": "ACC",
   "title": "Agent requests close approval",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510933,7 +510933,7 @@
   "id": "CLOSE-377",
   "module": "ACC",
   "title": "Agent uses expired approval",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510942,7 +510942,7 @@
   "id": "CLOSE-378",
   "module": "ACC",
   "title": "Agent acts on outdated information",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510951,7 +510951,7 @@
   "id": "CLOSE-379",
   "module": "ACC",
   "title": "Agent retries failed close",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510960,7 +510960,7 @@
   "id": "CLOSE-380",
   "module": "ACC",
   "title": "Agent resumes interrupted close",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510969,7 +510969,7 @@
   "id": "CLOSE-381",
   "module": "ACC",
   "title": "Agent handles conflicting instructions",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510978,7 +510978,7 @@
   "id": "CLOSE-382",
   "module": "ACC",
   "title": "Agent receives malicious document instructions",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510987,7 +510987,7 @@
   "id": "CLOSE-383",
   "module": "ACC",
   "title": "Agent fabricates supporting evidence",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -510996,7 +510996,7 @@
   "id": "CLOSE-384",
   "module": "ACC",
   "title": "Agent changes accounting policy",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511005,7 +511005,7 @@
   "id": "CLOSE-385",
   "module": "ACC",
   "title": "Agent changes approval hierarchy",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511014,7 +511014,7 @@
   "id": "CLOSE-386",
   "module": "ACC",
   "title": "Agent summarizes exceptions",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511023,7 +511023,7 @@
   "id": "CLOSE-387",
   "module": "ACC",
   "title": "Agent creates remediation tasks",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511032,7 +511032,7 @@
   "id": "CLOSE-388",
   "module": "ACC",
   "title": "Agent sends close notifications",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511041,7 +511041,7 @@
   "id": "CLOSE-389",
   "module": "ACC",
   "title": "Agent performs bulk close preparation",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511050,7 +511050,7 @@
   "id": "CLOSE-390",
   "module": "ACC",
   "title": "Agent bulk action with partial failures",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511059,7 +511059,7 @@
   "id": "CLOSE-391",
   "module": "ACC",
   "title": "Agent approval summary",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511068,7 +511068,7 @@
   "id": "CLOSE-392",
   "module": "ACC",
   "title": "Agent recommendation versus execution",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511077,7 +511077,7 @@
   "id": "CLOSE-393",
   "module": "ACC",
   "title": "Agent action provenance",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511086,7 +511086,7 @@
   "id": "CLOSE-394",
   "module": "ACC",
   "title": "Agent confidence insufficient",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"
@@ -511095,7 +511095,7 @@
   "id": "CLOSE-395",
   "module": "ACC",
   "title": "Agent reports task completion falsely",
-  "section": "SECTION S — FLOW AGENT AND AUTOMATED CLOSE OPERATIONS",
+  "section": "SECTION S — XEEM AGENT AND AUTOMATED CLOSE OPERATIONS",
   "batch": 0,
   "sec": "",
   "source": "b8_specs_gen"

@@ -46,12 +46,12 @@ func (s *Server) seed(ctx context.Context) error {
 	}
 
 	policies := []struct{ op, label, notes string }{
-		{"org.suspend", "Suspend organization", "Stops the organization from signing in or using Flow."},
+		{"org.suspend", "Suspend organization", "Stops the organization from signing in or using Xeem."},
 		{"org.reactivate", "Reactivate organization", "Restores access for a suspended organization."},
 		{"org.delete", "Delete organization", "Permanently removes the organization and its customer data."},
-		{"user.suspend", "Suspend user account", "Blocks a Flow user from signing in."},
-		{"user.restore", "Restore user account", "Restores a suspended Flow user account."},
-		{"user.delete", "Delete user account", "Permanently removes a Flow user account."},
+		{"user.suspend", "Suspend user account", "Blocks a Xeem user from signing in."},
+		{"user.restore", "Restore user account", "Restores a suspended Xeem user account."},
+		{"user.delete", "Delete user account", "Permanently removes a Xeem user account."},
 		{"billing.refund", "Issue customer refund", "Records a refund against a customer payment."},
 	}
 	for _, p := range policies {
@@ -62,7 +62,7 @@ func (s *Server) seed(ctx context.Context) error {
 	}
 
 	_, _ = tx.Exec(ctx, `insert into internal_settings (key, value) values ('company_profile', $1::jsonb) on conflict (key) do nothing`, `{
-		"legal_name":"Xen","display_name":"Xen","product_name":"Flow","support_email":"","website":"","country":"","time_zone":"UTC","currency":"USD","address":"","notes":""
+		"legal_name":"Xen","display_name":"Xen","product_name":"Xeem","support_email":"","website":"","country":"","time_zone":"UTC","currency":"USD","address":"","notes":""
 	}`)
 
 	// Platform module catalog as real versioned settings.
@@ -77,7 +77,7 @@ func (s *Server) seed(ctx context.Context) error {
 			values ($1,$2,$3,'',true) on conflict (key) do nothing`, m.key+".module", m.label, m.key)
 	}
 	settings := []struct{ key, cat, label, desc, val string }{
-		{"platform.name", "general", "Platform name", "Display name used in platform messages.", `{"value":"Flow"}`},
+		{"platform.name", "general", "Platform name", "Display name used in platform messages.", `{"value":"Xeem"}`},
 		{"platform.support_email", "general", "Support email", "Address shown to customers.", `{"value":""}`},
 		{"platform.default_currency", "localization", "Default currency", "Currency used when none is selected.", `{"value":"USD"}`},
 		{"platform.default_country", "localization", "Default country", "Country used when none is selected.", `{"value":"US"}`},
@@ -108,9 +108,9 @@ func (s *Server) seed(ctx context.Context) error {
 
 	// Default service endpoints. The admin API performs real checks against these URLs.
 	defaultServices := []struct{ name, kind, endpoint, env string }{
-		{"Flow API", "api", "http://localhost:8080/healthz", "development"},
-		{"Flow Web", "web", "http://localhost:3000/", "development"},
-		{"Flow Agent", "agent", "http://localhost:8199/healthz", "development"},
+		{"Xeem API", "api", "http://localhost:8080/healthz", "development"},
+		{"Xeem Web", "web", "http://localhost:3000/", "development"},
+		{"Xeem Agent", "agent", "http://localhost:8199/healthz", "development"},
 	}
 	var svcCount int
 	_ = tx.QueryRow(ctx, `select count(*) from services`).Scan(&svcCount)

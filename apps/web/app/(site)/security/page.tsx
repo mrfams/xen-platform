@@ -18,7 +18,7 @@ import {
 export const metadata: Metadata = {
   title: "Security & trust — Control you can inspect",
   description:
-    "How Flow protects data and keeps agents in bounds: tenant isolation with row-level security, service-layer permissions, MFA and SSO, audit trail, and human approval.",
+    "How Xeem protects data and keeps agents in bounds: tenant isolation with row-level security, service-layer permissions, MFA and SSO, audit trail, and human approval.",
 };
 
 const layers = [
@@ -109,8 +109,8 @@ const matrix = [
   ],
   [
     "Pay money or move funds",
-    "Not allowed, and Flow does not move funds",
-    "A person records and settles outside Flow",
+    "Not allowed, and Xeem does not move funds",
+    "A person records and settles outside Xeem",
   ],
   [
     "Read sensitive HR",
@@ -126,7 +126,7 @@ export default function SecurityPage() {
       <PageHero
         eyebrow="Security & trust"
         title={<>Control you can inspect.</>}
-        lede="Flow holds payroll, people records, and the books. Trust is not a badge on a page. It is built into the database, the service layer, the agent's limits, and the trail every action leaves."
+        lede="Xeem holds payroll, people records, and the books. Trust is not a badge on a page. It is built into the database, the service layer, the agent's limits, and the trail every action leaves."
         aside={
           <div className="s-sec-hero s-glass">
             <div className="s-setup-head">
@@ -231,7 +231,7 @@ export default function SecurityPage() {
             </table>
           </div>
           <p className="s-fine s-fine-light">
-            Flow computes pay, tax, and invoices and records the result. It does not connect to your
+            Xeem computes pay, tax, and invoices and records the result. It does not connect to your
             bank to move funds or submit statutory filings on your behalf.
           </p>
         </div>
@@ -249,11 +249,11 @@ export default function SecurityPage() {
                   We treat it that way.
                 </>
               }
-              text="Flow processes your data to run the service you asked for. We do not sell it, use it for advertising, or train public models on your private records."
+              text="Xeem processes your data to run the service you asked for. We do not sell it, use it for advertising, or train public models on your private records."
             />
             <ul className="s-check-list">
               <Check>
-                <b>Encryption in transit.</b> Traffic between your browser and Flow uses HTTPS/TLS.
+                <b>Encryption in transit.</b> Traffic between your browser and Xeem uses HTTPS/TLS.
                 Traffic between services stays on private network paths you configure.
               </Check>
               <Check>
@@ -279,7 +279,7 @@ export default function SecurityPage() {
               <span className="s-rule-tag">Trust status · December 2026</span>
               <h3>Honest about certification.</h3>
               <p>
-                Flow does not display a SOC 2, ISO 27001, or other audit badge that it has not
+                Xeem does not display a SOC 2, ISO 27001, or other audit badge that it has not
                 earned. We are building the controls and evidence that those audits require. When an
                 independent audit is complete, we will say exactly what was examined and make the
                 report available under NDA.
@@ -312,7 +312,7 @@ export default function SecurityPage() {
             <SectionHead
               eyebrow="Security reviews"
               title={<>Bring your questions. We will bring the details.</>}
-              text="If you are evaluating Flow for an organisation with a security review, we can work through your questionnaire, sign an NDA, and walk your team through the architecture."
+              text="If you are evaluating Xeem for an organisation with a security review, we can work through your questionnaire, sign an NDA, and walk your team through the architecture."
             />
           </Reveal>
           <div className="s-three">
@@ -400,7 +400,7 @@ export default function SecurityPage() {
             <SectionHead
               eyebrow="Built for accountability"
               title={<>Every yes has a name on it.</>}
-              text="When a board, a funder, or an auditor asks who approved a payment or changed a salary, you should not need to guess. Flow keeps the actor, the time, the old value, and the new one."
+              text="When a board, a funder, or an auditor asks who approved a payment or changed a salary, you should not need to guess. Xeem keeps the actor, the time, the old value, and the new one."
             />
             <ul className="s-check-list">
               <Check>
@@ -431,11 +431,11 @@ export default function SecurityPage() {
         title={<>Security questions.</>}
         items={[
           {
-            q: "Is Flow SOC 2 or ISO 27001 certified?",
+            q: "Is Xeem SOC 2 or ISO 27001 certified?",
             a: (
               <p>
                 Not yet. We do not display a certification badge before an independent audit is
-                complete. Flow is designed with the controls those audits look for — access control,
+                complete. Xeem is designed with the controls those audits look for — access control,
                 audit logging, tenant isolation, change management, and backup planning — and we
                 will publish the scope and report when an audit is earned.
               </p>
@@ -445,14 +445,14 @@ export default function SecurityPage() {
             q: "How is one customer's data separated from another's?",
             a: (
               <p>
-                Flow uses one shared schema with tenant ID on every table, and Postgres row-level
+                Xeem uses one shared schema with tenant ID on every table, and Postgres row-level
                 security enforces the boundary in the database. The request context sets the tenant,
                 and the service layer also scopes every query.
               </p>
             ),
           },
           {
-            q: "Can Flow staff see my data?",
+            q: "Can Xeem staff see my data?",
             a: (
               <p>
                 Access to production is limited to the people who need it to run and support the
@@ -472,7 +472,7 @@ export default function SecurityPage() {
             ),
           },
           {
-            q: "What happens if I leave Flow?",
+            q: "What happens if I leave Xeem?",
             a: (
               <p>
                 Your data belongs to you. Export the records you need, including audit reports.

@@ -93,7 +93,7 @@ export default function LifecyclePage() {
         label: s.label,
         due_date: s.due_date ?? "",
         status,
-        note: status === "skipped" ? "Skipped in Flow" : "",
+        note: status === "skipped" ? "Skipped in Xeem" : "",
       });
       setMsg(status === "done" ? "Step marked done." : "Step skipped.");
       await load();
@@ -132,7 +132,7 @@ export default function LifecyclePage() {
     setError("");
     setMsg("");
     try {
-      if (done) await hrApi.taskDone(task.id, "Done in Flow");
+      if (done) await hrApi.taskDone(task.id, "Done in Xeem");
       else {
         const reason = await askReason({
           title: "Waive this task?",
@@ -157,7 +157,7 @@ export default function LifecyclePage() {
   async function completeCase(c: any) {
     const ok = await askConfirm({
       title: `Complete the exit for ${c.employee_name}?`,
-      text: "This ends their active contracts and sets their end date. History stays in Flow.",
+      text: "This ends their active contracts and sets their end date. History stays in Xeem.",
       confirmLabel: "Complete exit",
       danger: true,
     });
@@ -395,7 +395,7 @@ export default function LifecyclePage() {
                 </div>
               </div>
               <p className="muted">
-                Flow creates a default checklist: handover, assets, access, final pay, leave payout,
+                Xeem creates a default checklist: handover, assets, access, final pay, leave payout,
                 certificate and more.
               </p>
               <button

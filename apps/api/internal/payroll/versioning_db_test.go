@@ -9,24 +9,24 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
-	"flow/api/internal/pack"
-	"flow/api/internal/rulcalc"
-	"flow/api/internal/rules"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/pack"
+	"xeem/api/internal/rulcalc"
+	"xeem/api/internal/rules"
 )
 
 // TestPayrollUsesRuleVersionForPeriodDate needs a real PostgreSQL database
-// (FLOW_TEST_DATABASE_URL). It proves that after a new pack version is
+// (XEEM_TEST_DATABASE_URL). It proves that after a new pack version is
 // installed with a later effective date:
 //   - a pay run for the old period loads the old statutory rules (v1);
 //   - a pay run for the new period loads the new statutory rules (v2);
 //   - each statutory line carries its rule version and pack version label.
 func TestPayrollUsesRuleVersionForPeriodDate(t *testing.T) {
-	url := os.Getenv("FLOW_TEST_DATABASE_URL")
+	url := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run payroll rule version DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run payroll rule version DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, url)

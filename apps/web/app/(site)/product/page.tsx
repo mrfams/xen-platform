@@ -23,13 +23,13 @@ import {
 export const metadata: Metadata = {
   title: "Product overview — One workspace for people, pay, and books",
   description:
-    "See how Flow brings agents, accounting, payroll, and people into one system with one record and real controls.",
+    "See how Xeem brings agents, accounting, payroll, and people into one system with one record and real controls.",
 };
 
 const pillars = [
   {
     href: "/product/agents",
-    kicker: "Flow agents",
+    kicker: "Xeem agents",
     title: "Work arrives ready to decide.",
     text: "Agents read the record, use the same tools as your team, and draft the result. You review it in a clear brief and a full side panel. Approve, reject, or ask for a change.",
     icon: <IconBot width={21} height={21} />,
@@ -153,7 +153,7 @@ const platform = [
   {
     icon: <IconSearch width={18} height={18} />,
     t: "API keys and webhooks",
-    d: "Scoped machine keys and webhook deliveries let other systems work with Flow without a hidden back door.",
+    d: "Scoped machine keys and webhook deliveries let other systems work with Xeem without a hidden back door.",
   },
 ];
 
@@ -187,7 +187,7 @@ export default function ProductOverviewPage() {
             Every part of the work.
           </>
         }
-        lede="Flow is an agentic ERP for people, payroll, and accounting. One company tree. One person record. One ledger. One audit trail. Agents do the practical work; your team makes the decisions."
+        lede="Xeem is an agentic ERP for people, payroll, and accounting. One company tree. One person record. One ledger. One audit trail. Agents do the practical work; your team makes the decisions."
       >
         <Link href="/signup" className="s-btn s-btn-ink s-btn-lg">
           Start free <span aria-hidden>→</span>
@@ -251,7 +251,7 @@ export default function ProductOverviewPage() {
             <SectionHead
               eyebrow="The shared core"
               title={<>Every module stands on the same ground.</>}
-              text="Most systems join modules with exports and hope. Flow gives every module the same core objects and rules."
+              text="Most systems join modules with exports and hope. Xeem gives every module the same core objects and rules."
             />
           </Reveal>
           <div className="s-core-grid">
@@ -274,7 +274,7 @@ export default function ProductOverviewPage() {
             <SectionHead
               eyebrow="The platform"
               title={<>Built for flexibility without losing control.</>}
-              text="Flow separates what is the same for every organisation from what is different. People, money, time, documents, permissions, and events are fixed and strong. Fields, rules, workflows, templates, accounts, and limits are data."
+              text="Xeem separates what is the same for every organisation from what is different. People, money, time, documents, permissions, and events are fixed and strong. Fields, rules, workflows, templates, accounts, and limits are data."
             />
             <ul className="s-check-list">
               <Check>
@@ -325,7 +325,7 @@ export default function ProductOverviewPage() {
             <SectionHead
               eyebrow="The platform surface"
               title={<>Everything around the work.</>}
-              text="The features that make Flow a system of record your team and your auditors can rely on."
+              text="The features that make Xeem a system of record your team and your auditors can rely on."
             />
           </Reveal>
           <div className="s-platform-grid">
@@ -353,7 +353,7 @@ export default function ProductOverviewPage() {
                 <>
                   No two organisations run the same way.
                   <br />
-                  Flow does not ask them to.
+                  Xeem does not ask them to.
                 </>
               }
               text="A need should never require a change to the core. There are three ways to meet it, in order."
@@ -399,7 +399,7 @@ export default function ProductOverviewPage() {
             ),
           },
           {
-            q: "Can Flow serve a group with several companies?",
+            q: "Can Xeem serve a group with several companies?",
             a: (
               <p>
                 Yes. The organisation tree supports a group with multiple legal entities, each with
@@ -409,11 +409,11 @@ export default function ProductOverviewPage() {
             ),
           },
           {
-            q: "Does Flow replace my bank or my payroll provider?",
+            q: "Does Xeem replace my bank or my payroll provider?",
             a: (
               <p>
-                Flow is the system where the work is prepared, checked, approved, and recorded. It
-                does not move money from your bank. Payroll is calculated and recorded in Flow;
+                Xeem is the system where the work is prepared, checked, approved, and recorded. It
+                does not move money from your bank. Payroll is calculated and recorded in Xeem;
                 payment files and remittance reports help you pay from your own bank.
               </p>
             ),
@@ -429,10 +429,10 @@ export default function ProductOverviewPage() {
             ),
           },
           {
-            q: "Is Flow a good fit for an NGO or a school?",
+            q: "Is Xeem a good fit for an NGO or a school?",
             a: (
               <p>
-                Yes. Flow is built for any organisation, not only companies: NGOs, schools,
+                Yes. Xeem is built for any organisation, not only companies: NGOs, schools,
                 charities, partnerships, and groups. You choose your entities, accounts, approval
                 limits, and rules.
               </p>

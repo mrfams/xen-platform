@@ -52,10 +52,10 @@ func TestSafeNext(t *testing.T) {
 // TestOIDCLoginNotConfiguredRedirects proves the login route redirects to a
 // plain error when OIDC settings are missing and sets no state cookie.
 func TestOIDCLoginNotConfiguredRedirects(t *testing.T) {
-	t.Setenv("FLOW_OIDC_ISSUER", "")
-	t.Setenv("FLOW_OIDC_CLIENT_ID", "")
-	t.Setenv("FLOW_OIDC_CLIENT_SECRET", "")
-	t.Setenv("FLOW_OIDC_REDIRECT_URL", "")
+	t.Setenv("XEEM_OIDC_ISSUER", "")
+	t.Setenv("XEEM_OIDC_CLIENT_ID", "")
+	t.Setenv("XEEM_OIDC_CLIENT_SECRET", "")
+	t.Setenv("XEEM_OIDC_REDIRECT_URL", "")
 	t.Setenv("APP_URL", "https://app.example")
 	s := &Server{}
 	mux := http.NewServeMux()

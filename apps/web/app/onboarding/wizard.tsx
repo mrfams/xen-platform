@@ -6,10 +6,10 @@ import { agentApi } from "../../lib/api";
 import { loadReference, useReference } from "../../lib/reference";
 import { IconCheck, IconSend } from "../../lib/icons";
 
-// The start is a conversation, not a form. Flow writes one short question,
+// The start is a conversation, not a form. Xeem writes one short question,
 // a small card under it holds the choices, and every card has a free-text
 // line so the options never trap you. Answers fold into one quiet line and
-// Flow asks the next thing. Only the parts the user asked for get asked.
+// Xeem asks the next thing. Only the parts the user asked for get asked.
 
 type Opt = { v: string; label: string; note?: string };
 type Q =
@@ -62,7 +62,7 @@ function questions(a: Record<string, string>): Q[] {
   const qs: Q[] = [];
   qs.push({
     id: "needs",
-    ask: "What do you need Flow for?",
+    ask: "What do you need Xeem for?",
     kind: "multi",
     opts: NEEDS,
     other: "Something else",
@@ -265,7 +265,7 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
       setTyped("");
       setSearch("");
       setReask("");
-      window.dispatchEvent(new CustomEvent("flow-onboarding-changed"));
+      window.dispatchEvent(new CustomEvent("xeem-onboarding-changed"));
     } catch (e: any) {
       setError(plainError(e));
     } finally {
@@ -287,7 +287,7 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
       }
       const saved = await agentApi.onboardingFinish();
       setData(saved);
-      window.dispatchEvent(new CustomEvent("flow-onboarding-changed"));
+      window.dispatchEvent(new CustomEvent("xeem-onboarding-changed"));
     } catch (e: any) {
       setError(plainError(e));
     } finally {
@@ -336,9 +336,9 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
     otherFor(q);
   }
 
-  const flowSay = done
+  const xeemSay = done
     ? "Your start is saved. I can keep going whenever you like."
-    : "Hello. I will set up Flow with you. A few short questions. You can skip any of them.";
+    : "Hello. I will set up Xeem with you. A few short questions. You can skip any of them.";
 
   return (
     <div className="co-wrap">
@@ -347,9 +347,9 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
           <span className="co-ava" aria-hidden>
             F
           </span>
-          <span>Flow</span>
+          <span>Xeem</span>
         </div>
-        <p className="co-text">{flowSay}</p>
+        <p className="co-text">{xeemSay}</p>
       </div>
 
       {error && <div className="error">{error}</div>}
@@ -404,7 +404,7 @@ export default function StartWizard({ onAsk }: { onAsk: (text: string) => void }
                             <div className="co-note">
                               {String(item.detail ?? "").replace(
                                 "I can walk you through this in chat when you are ready.",
-                                "Add them on Access or ask Flow in chat when you are ready.",
+                                "Add them on Access or ask Xeem in chat when you are ready.",
                               )}
                             </div>
                           </div>

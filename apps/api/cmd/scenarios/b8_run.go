@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"flow/api/internal/accounting"
+	"xeem/api/internal/accounting"
 )
 
 func b8Scenarios() []scenario {

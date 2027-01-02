@@ -9,23 +9,23 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
-	"flow/api/internal/rulcalc"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/rulcalc"
 )
 
 // TestPackVersioningDB needs a real PostgreSQL database
-// (FLOW_TEST_DATABASE_URL). It proves:
+// (XEEM_TEST_DATABASE_URL). It proves:
 //  1. installing a pack writes a row in the platform catalog (pack_versions)
 //     and records which version the company installed (pack_installs);
 //  2. installing the same pack again is idempotent (no new versions);
 //  3. installing changed pack data adds a new pack version and new rule
 //     versions, and leaves the old rule version in place with an end date.
 func TestPackVersioningDB(t *testing.T) {
-	url := os.Getenv("FLOW_TEST_DATABASE_URL")
+	url := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run pack versioning DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run pack versioning DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, url)

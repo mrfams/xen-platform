@@ -1,9 +1,9 @@
-# Flow HR — Gap Matrix (Phase 0)
+# Xeem HR — Gap Matrix (Phase 0)
 
 Status key: **have** = table, service, route and screen work.
 **partial** = some layers exist. **missing** = nothing usable.
 
-Measured on 2026-12-15 against `docs/FLOW — HUMAN RESOURCES (HR) IMPLEMENTATION.md`.
+Measured on 2026-12-15 against `docs/XEEM — HUMAN RESOURCES (HR) IMPLEMENTATION.md`.
 
 | Spec | Topic | Tables | Service | Route | Screen | Status |
 |---|---|---|---|---|---|---|

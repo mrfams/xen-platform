@@ -1,4 +1,4 @@
-# Flow Customer Trust Package (item 4.10)
+# Xeem Customer Trust Package (item 4.10)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO.
 

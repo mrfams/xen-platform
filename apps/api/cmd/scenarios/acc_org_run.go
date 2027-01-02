@@ -108,7 +108,7 @@ func accOrgRun(h *H, sp accOrgSpec) Res {
 }
 
 // accLegacyProbeBatch picks the accounting batch whose probe matches the
-// legacy FLOW scenario domain.
+// legacy XEEM scenario domain.
 func accLegacyProbeBatch(title, section string) int {
 	t := strings.ToLower(title + " " + section)
 	has := func(words ...string) bool {
@@ -143,7 +143,7 @@ func accLegacyProbeBatch(title, section string) int {
 	}
 }
 
-// accLegacyApply adds real accounting probe evidence to a legacy FLOW
+// accLegacyApply adds real accounting probe evidence to a legacy XEEM
 // accounting fallback branch that previously only recorded a gap note.
 func accLegacyApply(h *H, r *Res, id, title, section string) {
 	b := accLegacyProbeBatch(title, section)

@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/meta"
-	"flow/api/internal/migrations"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 // TestHTTPFoundationFlow proves Phase 1 over HTTP with the real middleware
@@ -31,14 +31,14 @@ import (
 //	suspend, restore -> second organization + switch -> member removal ->
 //	custom role lifecycle.
 //
-// It is skipped when FLOW_TEST_DATABASE_URL is unset.
+// It is skipped when XEEM_TEST_DATABASE_URL is unset.
 func TestHTTPFoundationFlow(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run HTTP foundation flow test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run HTTP foundation flow test")
 	}
-	if os.Getenv("FLOW_FIELD_KEY") == "" {
-		_ = os.Setenv("FLOW_FIELD_KEY", strings.Repeat("ab", 32))
+	if os.Getenv("XEEM_FIELD_KEY") == "" {
+		_ = os.Setenv("XEEM_FIELD_KEY", strings.Repeat("ab", 32))
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

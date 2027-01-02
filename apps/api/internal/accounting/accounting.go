@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/rules"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/rules"
 )
 
 // Service operates on accounting tables.

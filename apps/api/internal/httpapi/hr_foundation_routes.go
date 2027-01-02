@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
 )
 
 // hrFoundation registers the HR foundation routes: contracts, working

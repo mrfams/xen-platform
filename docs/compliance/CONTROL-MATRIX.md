@@ -1,4 +1,4 @@
-# Flow Control Matrix (SOC 2 TSC mapping)
+# Xeem Control Matrix (SOC 2 TSC mapping)
 
 Version: 1.0-draft. Owner: CTO.
 Legend: DONE = implemented and unit/CI tested; PARTIAL = code done, live

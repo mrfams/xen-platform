@@ -34,14 +34,14 @@ for (const r of routes) {
 }
 
 const lines = [];
-lines.push("# Flow API reference");
+lines.push("# Xeem API reference");
 lines.push("");
 lines.push(`Generated from the Go router (${routes.length} routes). Do not edit by hand: run`);
 lines.push("`node tools/gen-api-reference.mjs` after `node tools/gen-openapi-routes.mjs`.");
 lines.push("");
 lines.push("The live OpenAPI document is at `GET /openapi.json`. Auth, scopes, errors and the");
 lines.push("typed TypeScript client are described in `docs/engineering/API-CLIENT.md`.");
-lines.push("All routes under `/v1` need a session cookie or `Authorization: Bearer flow_sk_...`");
+lines.push("All routes under `/v1` need a session cookie or `Authorization: Bearer xeem_sk_...`");
 lines.push("unless the group says Public. Agent API keys cannot post, approve or pay money.");
 lines.push("");
 lines.push("## Route index");

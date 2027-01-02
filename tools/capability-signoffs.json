@@ -13960,7 +13960,7 @@
   "note": "Auto-signoff from passing evidence gate; requires human review for final launch."
  },
  {
-  "capabilityId": "config:FLOW_OIDC_SECRET",
+  "capabilityId": "config:XEEM_OIDC_SECRET",
   "evidence": [
    "structure:config",
    "config-gate"
@@ -13970,7 +13970,7 @@
   "note": "Auto-signoff from passing evidence gate; requires human review for final launch."
  },
  {
-  "capabilityId": "config:FLOW_FILING_ENABLED",
+  "capabilityId": "config:XEEM_FILING_ENABLED",
   "evidence": [
    "structure:config",
    "config-gate"

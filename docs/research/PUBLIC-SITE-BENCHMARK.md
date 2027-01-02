@@ -1,7 +1,7 @@
 # Public site benchmark
 
 Date: 16 December 2026.
-Scope: Flow public pages at launch compared with the platforms the owner named.
+Scope: Xeem public pages at launch compared with the platforms the owner named.
 
 ## Pages we studied (visited, not only searched)
 
@@ -16,11 +16,11 @@ Scope: Flow public pages at launch compared with the platforms the owner named.
 | OpenAI | `/about/` | Clean corporate About page: mission, structure, links to more. We used a short, clear About structure with values and scope. |
 | Apple | `/business/` | Generous whitespace, very large type, product-led story, facts with footnotes, FAQ accordion, small local nav. We used the big typography, wide breathing room, and honest fact labels. |
 
-## Flow public site: what shipped
+## Xeem public site: what shipped
 
 | Page | Purpose | Main sections |
 |---|---|---|
-| `/` | Landing page | Hero with live tab preview (Waiting, Agents, Books), sectors strip, old-way/new-way values, four modules, how it works, control dark section, rules-as-data, a day with Flow, comparison, roles, FAQ, CTA |
+| `/` | Landing page | Hero with live tab preview (Waiting, Agents, Books), sectors strip, old-way/new-way values, four modules, how it works, control dark section, rules-as-data, a day with Xeem, comparison, roles, FAQ, CTA |
 | `/product` | Product overview | Four pillars, shared core, platform layers, platform surface (8 items), configure/compose/extend, FAQ |
 | `/product/agents` | Agents and controls | How a task runs (4 steps), Ask vs Auto, review panel, task grid, "never" dark section, FAQ |
 | `/product/finance` | Accounting and finance | Payables, receivables, ledger; capture-to-report flow; 8 reports; multi-entity/currency; buying and stock; controls; FAQ |
@@ -29,7 +29,7 @@ Scope: Flow public pages at launch compared with the platforms the owner named.
 | `/solutions` | Who it is for | Six organisation types, group structure, six roles, country rules, FAQ |
 | `/pricing` | Pricing | Three plans, four pricing factors, full comparison table, FAQ. Quote-only, no invented prices |
 | `/security` | Security and trust | Six control layers, agent capability matrix, data protection, honest certification status, reviewers, FAQ |
-| `/about` | Company | Why Flow exists, eight beliefs, how we build, what we do not do, links |
+| `/about` | Company | Why Xeem exists, eight beliefs, how we build, what we do not do, links |
 | `/contact` | Contact | Real form saved by the Go API (topic routing, validation, honeypot, rate limit), side cards, next steps |
 | `/terms`, `/privacy` | Legal | 15-section terms and 15-section privacy policy with table of contents |
 | `/login`, `/signup` | Auth | Moved off `/` to their own routes. Landing is now `/`. Deep links return after sign-in. |
@@ -39,7 +39,7 @@ Also shipped: `robots.txt`, `sitemap.xml`, per-page titles and descriptions, Ope
 
 ## Benchmark after build
 
-| Check | Peers | Flow | Result |
+| Check | Peers | Xeem | Result |
 |---|---|---|---|
 | Clear hero promise + preview | All peers | "Work done by agents. Approved by people." with tabbed product preview | Meets |
 | Navigation depth | Rillet, Campfire, Ramp | Glass nav with product mega menu + grouped mobile drawer | Meets |
@@ -57,7 +57,7 @@ Also shipped: `robots.txt`, `sitemap.xml`, per-page titles and descriptions, Ope
 1. No real customer logos, quotes, case studies, or numbers. We left them out rather than invent them.
 2. No blog, changelog, help center, or docs section yet. These need real content and ownership.
 3. No analytics or consent banner. The site has no ad trackers or non-essential cookies; add analytics only with a real need and a consent decision.
-4. Legal pages are a solid baseline, not legal advice. A qualified adviser should review them with the real Flow entity, address, and governing law.
+4. Legal pages are a solid baseline, not legal advice. A qualified adviser should review them with the real Xeem entity, address, and governing law.
 5. Security page states no independent audit is complete. Add the report and badge only after it is earned.
 6. Pricing is quote-only pending the owner's price list. The page is ready to take numbers when set.
 7. Set `NEXT_PUBLIC_SITE_URL` in production so metadata, `robots.txt`, and `sitemap.xml` use the real domain.

@@ -30,12 +30,19 @@ function loadDotEnv(): void {
 }
 loadDotEnv();
 
+// Legacy compatibility: read old FLOW_* names when XEEM_* is not set yet.
+for (const k of Object.keys(process.env)) {
+  if (k.startsWith("FLOW_") && process.env["XEEM_" + k.slice(5)] === undefined) {
+    process.env["XEEM_" + k.slice(5)] = process.env[k];
+  }
+}
+
 export const config = {
   port: Number(process.env.AGENT_PORT ?? 8199),
-  apiUrl: (process.env.FLOW_API_URL ?? "http://localhost:8080").replace(/\/$/, ""),
+  apiUrl: (process.env.XEEM_API_URL ?? "http://localhost:8080").replace(/\/$/, ""),
   databaseUrl: process.env.DATABASE_URL ?? "",
-  model: process.env.FLOW_MODEL ?? "anthropic:claude-sonnet-4-6",
-  judgeModel: process.env.FLOW_JUDGE_MODEL ?? "",
+  model: process.env.XEEM_MODEL ?? "anthropic:claude-sonnet-4-6",
+  judgeModel: process.env.XEEM_JUDGE_MODEL ?? "",
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
   agentUrl: process.env.NEXT_PUBLIC_AGENT_URL ?? "",
   r2: {

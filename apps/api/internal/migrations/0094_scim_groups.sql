@@ -1,6 +1,6 @@
 -- 0094: SCIM 2.0 Groups. Groups are mirrored from the identity provider
--- with their member user IDs. They do not grant Flow permissions; user
--- roles stay controlled by User.role / the Flow role extension.
+-- with their member user IDs. They do not grant Xeem permissions; user
+-- roles stay controlled by User.role / the Xeem role extension.
 
 create table if not exists scim_groups (
   id           uuid primary key default gen_random_uuid(),

@@ -138,7 +138,7 @@ function OverviewPageInner({ ctx }: { ctx: AppCtx }) {
                 label="Failed background jobs"
                 value={ov.failed_jobs}
                 tone={ov.failed_jobs > 0 ? "bad" : "ok"}
-                sub="Flow outbox"
+                sub="Xeem outbox"
               />
             )}
           </div>
@@ -2415,13 +2415,13 @@ function OrgDetailModal({
           {err && <div className="form-error">{err}</div>}
           {statusAction === "delete" && (
             <div className="notice bad" style={{ marginBottom: 10 }}>
-              Deleting an organization permanently removes all of its Flow data after approval. This
+              Deleting an organization permanently removes all of its Xeem data after approval. This
               cannot be undone.
             </div>
           )}
           {statusAction === "suspend" && (
             <div className="notice warn" style={{ marginBottom: 10 }}>
-              A suspended organization cannot sign in or use Flow. Its data stays intact.
+              A suspended organization cannot sign in or use Xeem. Its data stays intact.
             </div>
           )}
           <div className="field">
@@ -2468,7 +2468,7 @@ export function CustomersPage({ ctx }: { ctx: AppCtx }) {
   if (!ctx.meta.permissions["customers.read"] && active === "organizations")
     return (
       <>
-        <PageHeader title="Customers" subtitle="Organizations using Flow." />
+        <PageHeader title="Customers" subtitle="Organizations using Xeem." />
         <Locked perm="customers.read" />
       </>
     );
@@ -2949,7 +2949,7 @@ export function UsersPage({ ctx }: { ctx: AppCtx }) {
   if (!ctx.meta.permissions["users.read"])
     return (
       <>
-        <PageHeader title="Users" subtitle="Individual Flow user accounts." />
+        <PageHeader title="Users" subtitle="Individual Xeem user accounts." />
         <Locked perm="users.read" />
       </>
     );
@@ -2970,7 +2970,7 @@ function UsersPageInner({ ctx }: { ctx: AppCtx }) {
     <>
       <PageHeader
         title="Customer users"
-        subtitle="Manage individual Flow accounts separately from the organizations they belong to."
+        subtitle="Manage individual Xeem accounts separately from the organizations they belong to."
       />
       <div className="card">
         <div className="toolbar">

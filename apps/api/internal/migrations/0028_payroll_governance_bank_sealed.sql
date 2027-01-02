@@ -12,7 +12,7 @@ alter table pay_runs add column if not exists second_approved_at timestamptz;
 alter table pay_runs add column if not exists approved_at timestamptz;
 
 -- Sealed bank details: full account/routing numbers encrypted
--- server-side with AES-GCM (FLOW_FIELD_KEY). Last-4 columns stay
+-- server-side with AES-GCM (XEEM_FIELD_KEY). Last-4 columns stay
 -- for display; sealed columns are only read by the payment file
 -- builder on the server, never returned to screens.
 alter table employee_bank add column if not exists sealed_account text not null default '';

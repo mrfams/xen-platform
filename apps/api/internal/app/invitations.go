@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/auth"
-	"flow/api/internal/httpx"
-	"flow/api/internal/outbox"
-	"flow/api/internal/quota"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/outbox"
+	"xeem/api/internal/quota"
 )
 
 type InvitationView struct {
@@ -76,8 +76,8 @@ func (s *Service) enqueueInviteMail(ctx context.Context, tx pgx.Tx, tenantID, to
 	}
 	return outbox.Enqueue(ctx, tx, tenantID, "email", map[string]any{
 		"to":      to,
-		"subject": inviterName + " invited you to " + orgName + " on Flow",
-		"body": fmt.Sprintf("%s invited you to join %s on Flow as %s.\n\nAccept or decline here: %s\n\nThis link expires in 7 days. If you were not invited, ignore this message.",
+		"subject": inviterName + " invited you to " + orgName + " on Xeem",
+		"body": fmt.Sprintf("%s invited you to join %s on Xeem as %s.\n\nAccept or decline here: %s\n\nThis link expires in 7 days. If you were not invited, ignore this message.",
 			inviterName, orgName, roleLabel, link),
 	}, "")
 }
@@ -411,7 +411,7 @@ func (s *Service) DeclineInvitation(ctx context.Context, token string) error {
 // the public invitation acceptance endpoint.
 func (s *Service) SessionUserFromBearer(ctx context.Context, raw string) (userID, email, name string, ok bool) {
 	raw = strings.TrimSpace(raw)
-	if raw == "" || strings.HasPrefix(raw, "flow_sk_") {
+	if raw == "" || strings.HasPrefix(raw, "xeem_sk_") || strings.HasPrefix(raw, "flow_sk_") {
 		return "", "", "", false
 	}
 	hash := auth.HashToken(raw)
@@ -429,7 +429,7 @@ func (s *Service) SessionUserFromBearer(ctx context.Context, raw string) (userID
 }
 
 // AcceptInvitation adds the account to the organization, creating the
-// account only when the email has no existing Flow user. It never creates a
+// account only when the email has no existing Xeem user. It never creates a
 // duplicate account.
 func (s *Service) AcceptInvitation(ctx context.Context, token, bearerToken, name, signupEmail, password string) (InviteAcceptResult, error) {
 	if strings.TrimSpace(token) == "" {
@@ -471,7 +471,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, token, bearerToken, name
 			var existingID string
 			existingErr := tx.QueryRow(ctx, `select id::text from users where lower(email)=$1`, targetEmail).Scan(&existingID)
 			if existingErr == nil && existingID != "" {
-				return httpx.Conflict("you already have a Flow account. Sign in to accept this invitation.")
+				return httpx.Conflict("you already have a Xeem account. Sign in to accept this invitation.")
 			}
 			if len(password) < 10 {
 				return httpx.BadRequest("password must be at least 10 characters")

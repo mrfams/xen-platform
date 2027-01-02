@@ -1,4 +1,4 @@
-# Flow Alerts and On-Call (item 2.5)
+# Xeem Alerts and On-Call (item 2.5)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO.
 
@@ -6,10 +6,10 @@ Version: 1.0-draft, 2026-12-26. Owner: CTO.
 
 | Alert | Condition | Severity | Runbook link |
 | --- | --- | --- | --- |
-| API 5xx rate | Cloud Run flow-api 5xx / total > 2% for 5 min | SEV1 page | `RUNBOOK.md` > Incident quick steps |
+| API 5xx rate | Cloud Run xeem-api 5xx / total > 2% for 5 min | SEV1 page | `RUNBOOK.md` > Incident quick steps |
 | API p95 latency | p95 > 1s for 10 min | SEV2 page | `RUNBOOK.md` > Scaling and DB |
 | Uptime check | `/healthz` fails from 2 regions | SEV1 page | `RUNBOOK.md` > Incident quick steps |
-| DB pool saturation | `flow_db_pool_acquired_conns` / total > 0.9 for 10 min | SEV2 page | `RUNBOOK.md` > Restore drill |
+| DB pool saturation | `xeem_db_pool_acquired_conns` / total > 0.9 for 10 min | SEV2 page | `RUNBOOK.md` > Restore drill |
 | Outbox backlog | no `outbox processed` log for 30 min AND old pending rows | SEV2 ticket | `RUNBOOK.md` > Background jobs |
 | Job dead letters (Trigger.dev) | any job fails after retries | SEV2 ticket | Trigger.dev dashboard |
 | Auth failure spike | login 401 rate > 20% for 10 min | SEV2 ticket | `RUNBOOK.md` > Incident quick steps |

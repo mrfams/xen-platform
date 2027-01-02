@@ -11,10 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/auth"
-	"flow/api/internal/httpx"
-	"flow/api/internal/outbox"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/outbox"
 )
 
 // RoleView is one role with its permission bundle.
@@ -644,7 +644,7 @@ func (s *Service) CreateOwnershipTransfer(ctx context.Context, toUserID string) 
 		if toEmail != "" {
 			link := strings.TrimRight(s.Cfg.AppURL, "/") + "/access"
 			_ = outbox.Enqueue(ctx, tx, tid, "email", map[string]any{
-				"to": toEmail, "subject": "Ownership transfer for " + orgName + " on Flow",
+				"to": toEmail, "subject": "Ownership transfer for " + orgName + " on Xeem",
 				"body": fmt.Sprintf("%s wants to transfer ownership of %s to you. Sign in and open Access to accept or decline: %s", fromName, orgName, link),
 			}, "ownership:"+id)
 		}

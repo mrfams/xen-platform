@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // TestSensitiveAllowed proves the masking rule for every caller class:

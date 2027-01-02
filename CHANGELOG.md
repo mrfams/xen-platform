@@ -256,7 +256,7 @@
 
 - Home and chat starters now change for a new company: help with setup and
   first records, not payroll runs or reports.
-- Chat welcome says there is no history yet, so Flow will not ask about
+- Chat welcome says there is no history yet, so Xeem will not ask about
   changes from last month.
 - Agent prompt: never ask why a number changed when no older one exists;
   always give the next small step.
@@ -317,7 +317,7 @@
 
 - Added SCIM 2.0 Groups (`/scim/v2/Groups` CRUD, filters, PATCH) with
   migrations 0093/0094 and RLS. Groups mirror IdP groups and do not grant
-  Flow permissions.
+  Xeem permissions.
 - Added audit rows for SCIM token create/use/revoke and SCIM user/group
   changes; `audit_log.actor_type` now allows `scim`.
 - Docs updated in `docs/engineering/SCIM.md`.
@@ -325,7 +325,7 @@
 ## 2026-12-27 - Per-tenant OIDC SSO
 
 - Added per-tenant OIDC SSO (migration 0092): `tenant_sso` and `sso_domains`
-  with RLS; client secrets sealed with `FLOW_FIELD_KEY`.
+  with RLS; client secrets sealed with `XEEM_FIELD_KEY`.
 - Added admin API `GET/PUT /v1/sso/config` (admin, step-up) and public
   `/v1/auth/sso/resolve`, `/v1/auth/sso/start`, `/v1/auth/sso/callback`.
 - Callback verifies state, nonce, PKCE, RS256 ID token, and active membership
@@ -336,7 +336,7 @@
 
 # Changelog
 
-All notable changes to Flow. Format based on Keep a Changelog.
+All notable changes to Xeem. Format based on Keep a Changelog.
 Versions follow semantic versioning. The first production release is pending.
 
 ## [Unreleased]
@@ -346,8 +346,8 @@ Versions follow semantic versioning. The first production release is pending.
 - Real OIDC sign-in (Authorization Code + PKCE, discovery, JWKS, RS256,
   `iss`/`aud`/`nonce`/`exp`/`email_verified` checks) with `/v1/auth/oidc/login`
   and `/v1/auth/oidc/callback`, and a "Continue with Google" button flag.
-- httpOnly session cookies (`flow_token`, `flow_refresh`) with readable
-  `flow_csrf` cookie and CSRF double-submit check on writes. Web no longer
+- httpOnly session cookies (`xeem_token`, `xeem_refresh`) with readable
+  `xeem_csrf` cookie and CSRF double-submit check on writes. Web no longer
   stores tokens in localStorage and refreshes sessions automatically.
 - Distributed rate limits backed by Upstash Redis (required in production),
   strict production CORS, web CSP, path-only request logs.
@@ -365,10 +365,10 @@ Versions follow semantic versioning. The first production release is pending.
 - Outbox exponential backoff and dead-letter replay endpoint
   (`POST /internal/outbox/replay`, internal secret).
 - Real-Postgres HTTP integration test for tenant isolation, role matrix, and
-  MFA write gate (`tenant_matrix_test.go`); `flowtest-e2e` now runs in CI.
+  MFA write gate (`tenant_matrix_test.go`); `xeemtest-e2e` now runs in CI.
 - Step-up re-verification (`X-MFA-Code` TOTP) for tenant export, API key
   changes, tenant delete/suspend, ownership transfer, member removal/suspend,
-  and period lock when `FLOW_MFA_REQUIRED_FOR_PRIVILEGED` is on. The web client
+  and period lock when `XEEM_MFA_REQUIRED_FOR_PRIVILEGED` is on. The web client
   asks for the code once and retries.
 - HTTP golden-flow test with exact cents: payroll run, two-person approval,
   posting, payslip, invoice, payment, trial balance tie, journal balance
@@ -439,5 +439,5 @@ Versions follow semantic versioning. The first production release is pending.
 
 - Production config fails closed on weak or missing secrets, missing Upstash
   credentials, and wildcard/localhost origins.
-- Internal worker endpoint requires `X-Flow-Internal-Secret` (constant-time
+- Internal worker endpoint requires `X-Xeem-Internal-Secret` (constant-time
   compare, 503 when unset, 401 when wrong).

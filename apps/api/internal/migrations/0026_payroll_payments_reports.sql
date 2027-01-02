@@ -114,7 +114,7 @@ create policy compensation_structure_targets_tenant on compensation_structure_ta
   using (tenant_id = app.current_tenant()) with check (tenant_id = app.current_tenant());
 
 -- Field encryption keys (section 21): key material lives in the
--- environment (FLOW_FIELD_KEY). This table records which key version
+-- environment (XEEM_FIELD_KEY). This table records which key version
 -- protects which stored field, per tenant, so rotation and audit are
 -- traceable. Key bytes themselves are never stored here.
 create table payroll_field_keys (

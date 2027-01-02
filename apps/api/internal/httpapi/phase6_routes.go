@@ -9,10 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/pack"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/pack"
 )
 
 // phase6 registers platform routes: import wizard, webhooks, ops alerts,

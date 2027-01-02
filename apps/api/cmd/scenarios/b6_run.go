@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"flow/api/internal/accounting"
+	"xeem/api/internal/accounting"
 )
 
 func accScenarios() []scenario {

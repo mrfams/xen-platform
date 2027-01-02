@@ -57,7 +57,7 @@ func (e *env) auditAdminCore() error {
 		}
 	}
 
-	// Invitation accept flow: create -> list -> preview -> accept -> member.
+	// Invitation accept xeem: create -> list -> preview -> accept -> member.
 	emailA := fmt.Sprintf("audit-invite-a-%s@example.test", uniq)
 	code, raw := call("invite create", token, "POST", "/v1/invitations",
 		fmt.Sprintf(`{"email":%q,"role":"employee"}`, emailA), http.StatusCreated)

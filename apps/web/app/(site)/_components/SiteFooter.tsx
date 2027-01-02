@@ -6,7 +6,7 @@ export default function SiteFooter() {
       <div className="s-wrap">
         <div className="s-footer-top">
           <div className="s-footer-brand">
-            <Link href="/" className="s-logo s-logo-light" aria-label="Flow home">
+            <Link href="/" className="s-logo s-logo-light" aria-label="Xeem home">
               <span className="s-logo-mark" aria-hidden>
                 <svg viewBox="0 0 32 32" width="28" height="28">
                   <rect width="32" height="32" rx="9" fill="currentColor" />
@@ -18,7 +18,7 @@ export default function SiteFooter() {
                   />
                 </svg>
               </span>
-              <span className="s-logo-word">Flow</span>
+              <span className="s-logo-word">Xeem</span>
             </Link>
             <p>
               People, payroll, and books in one workspace. Work done by agents. Approved by people.
@@ -36,7 +36,7 @@ export default function SiteFooter() {
             <div>
               <span className="s-footer-h">Product</span>
               <Link href="/product">Overview</Link>
-              <Link href="/product/agents">Flow agents</Link>
+              <Link href="/product/agents">Xeem agents</Link>
               <Link href="/product/finance">Accounting &amp; finance</Link>
               <Link href="/product/payroll">Payroll</Link>
               <Link href="/product/people">People &amp; HR</Link>
@@ -61,15 +61,15 @@ export default function SiteFooter() {
               <span className="s-footer-h">Get started</span>
               <Link href="/signup">Create a workspace</Link>
               <Link href="/login">Sign in</Link>
-              <Link href="/onboarding">Set up Flow</Link>
+              <Link href="/onboarding">Set up Xeem</Link>
             </div>
           </div>
         </div>
         <div className="s-footer-word" aria-hidden>
-          Flow
+          Xeem
         </div>
         <div className="s-footer-bottom">
-          <span>© 2026 Flow. All rights reserved.</span>
+          <span>© 2026 Xeem. All rights reserved.</span>
           <span className="s-footer-note">Built for any organisation, any size, any country.</span>
         </div>
       </div>

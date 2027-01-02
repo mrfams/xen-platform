@@ -1,4 +1,4 @@
-# Flow Load and Capacity Tests (item 3.4)
+# Xeem Load and Capacity Tests (item 3.4)
 
 Tool: k6 (`https://k6.io`). Scripts live in `tests/load/k6/`.
 
@@ -9,7 +9,7 @@ Tool: k6 (`https://k6.io`). Scripts live in `tests/load/k6/`.
 | Small org | 10 tenants, 10–100 users, p95 < 300ms, 0 errors | `k6 run -e VUS=20 -e DURATION=5m tests/load/k6/api.js` against staging |
 | Mid | 10,000 tenants simulated (signup, login, list, payroll calc, chat) | `-e VUS=200 -e DURATION=15m`; seeded data via `apps/api/cmd/seed` |
 | Scale | 100,000+ tenants data shape | Query plans on seeded data; index review; partition audit (`EXPLAIN ANALYZE` on top queries) |
-| Soak | 6–24h for leaks and pool exhaustion | `-e VUS=30 -e DURATION=6h`; watch `flow_db_pool_*` and RSS |
+| Soak | 6–24h for leaks and pool exhaustion | `-e VUS=30 -e DURATION=6h`; watch `xeem_db_pool_*` and RSS |
 
 ## Run and record
 

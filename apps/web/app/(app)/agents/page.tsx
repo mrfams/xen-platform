@@ -1,6 +1,6 @@
 "use client";
 
-// Agent automation: recurring jobs that ask Flow to prepare work on a
+// Agent automation: recurring jobs that ask Xeem to prepare work on a
 // schedule. The agent never approves, posts, or pays; a person still does.
 
 import { useCallback, useEffect, useState } from "react";
@@ -102,7 +102,7 @@ export default function AgentsPage() {
         <div>
           <span className="eyebrow">Automation</span>
           <h1 style={{ marginTop: 0 }}>Agent jobs</h1>
-          <p>Recurring jobs ask Flow to prepare work. People approve every money action.</p>
+          <p>Recurring jobs ask Xeem to prepare work. People approve every money action.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <Link className="ghost btn-sm" href="/chat">

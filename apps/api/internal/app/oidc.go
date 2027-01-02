@@ -12,16 +12,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/auth"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Phase 8: single sign-on (OIDC ID token) ----------
 // The company identity provider (for example Google Workspace or
 // Microsoft Entra) issues an ID token (JWT, HS256) signed with the
-// shared secret in env FLOW_OIDC_SECRET. Flow verifies the
-// signature, issuer (env FLOW_OIDC_ISSUER, optional), expiry, and
+// shared secret in env XEEM_OIDC_SECRET. Xeem verifies the
+// signature, issuer (env XEEM_OIDC_ISSUER, optional), expiry, and
 // email claim, then issues its normal session. A first sign-in for
 // an unknown email creates a locked-password user and is refused
 // until an admin links it: SSO never grants access by itself.
@@ -45,12 +45,12 @@ func b64urlDecode(s string) ([]byte, error) {
 }
 
 // verifyOIDCToken is pure apart from env reads: signature, expiry,
-// issuer (when FLOW_OIDC_ISSUER is set), and email presence.
+// issuer (when XEEM_OIDC_ISSUER is set), and email presence.
 // Unit-tested without a database by setting the env in the test.
 func verifyOIDCToken(token string) (oidcClaims, error) {
-	secret := strings.TrimSpace(os.Getenv("FLOW_OIDC_SECRET"))
+	secret := strings.TrimSpace(os.Getenv("XEEM_OIDC_SECRET"))
 	if secret == "" {
-		return oidcClaims{}, httpx.Conflict("single sign-on is not switched on (FLOW_OIDC_SECRET is not set)")
+		return oidcClaims{}, httpx.Conflict("single sign-on is not switched on (XEEM_OIDC_SECRET is not set)")
 	}
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
@@ -87,7 +87,7 @@ func verifyOIDCToken(token string) (oidcClaims, error) {
 	if claims.Exp > 0 && time.Now().Unix() > claims.Exp {
 		return oidcClaims{}, httpx.Unauthorized("id token has expired")
 	}
-	if iss := strings.TrimSpace(os.Getenv("FLOW_OIDC_ISSUER")); iss != "" && claims.Iss != iss {
+	if iss := strings.TrimSpace(os.Getenv("XEEM_OIDC_ISSUER")); iss != "" && claims.Iss != iss {
 		return oidcClaims{}, httpx.Unauthorized("id token issuer is not trusted")
 	}
 	claims.Email = strings.ToLower(strings.TrimSpace(claims.Email))
@@ -97,7 +97,7 @@ func verifyOIDCToken(token string) (oidcClaims, error) {
 	return claims, nil
 }
 
-// LoginWithOIDC exchanges a legacy shared-secret ID token for a Flow
+// LoginWithOIDC exchanges a legacy shared-secret ID token for a Xeem
 // session (development only; production uses the real OIDC flow).
 // The user must already exist (created by an admin). Unknown
 // emails are refused with a plain message; SSO creates nothing.
@@ -164,7 +164,7 @@ func (s *Service) loginOIDCCredentials(ctx context.Context, email, sub string) (
 		var userID, name string
 		qerr := tx.QueryRow(ctx, `select id, name from users where lower(email)=$1`, email).Scan(&userID, &name)
 		if qerr != nil {
-			return httpx.Unauthorized("no Flow user for this email yet. Ask your company admin to add you, then sign in again.")
+			return httpx.Unauthorized("no Xeem user for this email yet. Ask your company admin to add you, then sign in again.")
 		}
 		tenantID, role, merr := activeMembership(ctx, tx, userID, "")
 		if merr != nil {

@@ -13,8 +13,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Approval limits and separation of duties (14) ----------
@@ -120,13 +120,13 @@ func (s *Service) SetApprovalLimits(ctx context.Context, in ApprovalLimitsInput)
 
 // ---------- Field encryption for bank details (21) ----------
 // Bank account/routing details are sealed with AES-GCM using the
-// FLOW_FIELD_KEY environment variable (32 bytes hex or 44 chars
+// XEEM_FIELD_KEY environment variable (32 bytes hex or 44 chars
 // base64). When the key is absent, values stay masked-only: the
 // service still refuses to show full details. Key versions are
 // recorded in payroll_field_keys; key bytes never touch the database.
 
 func fieldKey() ([]byte, int, error) {
-	raw := strings.TrimSpace(os.Getenv("FLOW_FIELD_KEY"))
+	raw := strings.TrimSpace(os.Getenv("XEEM_FIELD_KEY"))
 	if raw == "" {
 		return nil, 0, fmt.Errorf("not configured")
 	}
@@ -141,7 +141,7 @@ func fieldKey() ([]byte, int, error) {
 	if len(raw) == 32 {
 		return []byte(raw), 1, nil
 	}
-	return nil, 0, fmt.Errorf("FLOW_FIELD_KEY must be 32 bytes (64 hex chars, 44 base64 chars, or 32 chars)")
+	return nil, 0, fmt.Errorf("XEEM_FIELD_KEY must be 32 bytes (64 hex chars, 44 base64 chars, or 32 chars)")
 }
 
 // sealField encrypts one sensitive value. Returns version-prefixed

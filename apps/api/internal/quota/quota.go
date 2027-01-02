@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // Limits is the cap set for one company.

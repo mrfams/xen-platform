@@ -18,7 +18,7 @@ import {
 export const metadata: Metadata = {
   title: "People & HR — One record for every person",
   description:
-    "Hiring, records, onboarding, time, leave, performance, and documents share one person record across Flow.",
+    "Hiring, records, onboarding, time, leave, performance, and documents share one person record across Xeem.",
 };
 
 const stages = [
@@ -26,7 +26,7 @@ const stages = [
     k: "Hire",
     icon: <IconSearch width={20} height={20} />,
     t: "From pipeline to a signed offer.",
-    d: "Jobs, candidates, interviews, scorecards, offers, talent pools, and referrals. An offer needs a different approver from the person who created it. Accept it, and Flow creates the person, employment, contract, and salary term in one transaction.",
+    d: "Jobs, candidates, interviews, scorecards, offers, talent pools, and referrals. An offer needs a different approver from the person who created it. Accept it, and Xeem creates the person, employment, contract, and salary term in one transaction.",
     link: null,
   },
   {
@@ -55,7 +55,7 @@ const stages = [
 const record = [
   {
     t: "Dated from day one",
-    d: "Employments, pay terms, roles, and changes carry effective dates. Flow shows the state on a date, not just the latest overwrite.",
+    d: "Employments, pay terms, roles, and changes carry effective dates. Xeem shows the state on a date, not just the latest overwrite.",
   },
   {
     t: "One truth across modules",
@@ -148,7 +148,7 @@ export default function PeoplePage() {
             <SectionHead
               eyebrow="The employee life cycle"
               title={<>Every stage. One person record.</>}
-              text="People work does not stop at one module. Flow keeps the thread from the first interview to the next pay rise."
+              text="People work does not stop at one module. Xeem keeps the thread from the first interview to the next pay rise."
             />
           </Reveal>
           <div className="s-stage-grid">
@@ -180,7 +180,7 @@ export default function PeoplePage() {
             <SectionHead
               eyebrow="Core HR"
               title={<>A record that behaves like history.</>}
-              text="People change roles, pay, teams, and names. Flow keeps the timeline instead of flattening it into one row that gets overwritten."
+              text="People change roles, pay, teams, and names. Xeem keeps the timeline instead of flattening it into one row that gets overwritten."
             />
             <ul className="s-check-list">
               <Check>
@@ -245,7 +245,7 @@ export default function PeoplePage() {
                   Treat it that way.
                 </>
               }
-              text="Not everyone needs to see every field. Flow masks what a role should not see, logs reads of sensitive fields, and keeps HR cases in a separate, narrower place."
+              text="Not everyone needs to see every field. Xeem masks what a role should not see, logs reads of sensitive fields, and keeps HR cases in a separate, narrower place."
             />
           </Reveal>
           <div className="s-core-grid">
@@ -365,7 +365,7 @@ export default function PeoplePage() {
                 lapsed skill is visible.
               </Check>
               <Check>
-                <b>An honest limit.</b> At launch Flow is a training register, not a course player.
+                <b>An honest limit.</b> At launch Xeem is a training register, not a course player.
                 It does not play SCORM or xAPI packages or score lessons.
               </Check>
               <Check>
@@ -384,7 +384,7 @@ export default function PeoplePage() {
         title={<>Questions about people and HR.</>}
         items={[
           {
-            q: "Does Flow support hiring from job to offer?",
+            q: "Does Xeem support hiring from job to offer?",
             a: (
               <p>
                 Yes. Jobs, candidates, interviews, scorecards, talent pools, and referrals are in
@@ -415,7 +415,7 @@ export default function PeoplePage() {
             ),
           },
           {
-            q: "Does Flow support shift workers?",
+            q: "Does Xeem support shift workers?",
             a: (
               <p>
                 Yes. Shifts and templates, swap/pickup/drop requests decided by another person,
@@ -428,7 +428,7 @@ export default function PeoplePage() {
             q: "Is there a native mobile app?",
             a: (
               <p>
-                Flow runs in the browser and is designed to work on phones and tablets. Native iOS
+                Xeem runs in the browser and is designed to work on phones and tablets. Native iOS
                 and Android apps are not part of launch. The employee view and approvals work in a
                 mobile browser.
               </p>
@@ -438,7 +438,7 @@ export default function PeoplePage() {
             q: "Are there survey benchmarks from other companies?",
             a: (
               <p>
-                Not at launch. Flow scores your own engagement surveys and computes eNPS, hiding
+                Not at launch. Xeem scores your own engagement surveys and computes eNPS, hiding
                 small groups so people cannot be identified. External benchmark data is a later
                 addition.
               </p>

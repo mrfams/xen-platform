@@ -8,10 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/app"
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/app"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 // ---------------------------------------------------------------------------

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"math"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 func payScenariosB() []scenario {
@@ -700,7 +700,7 @@ func pay113(h *H) Res {
 	var adj int64
 	h.queryRowAs(tid, uid, `select count(*) from pay_adjustments where tenant_id=$1 and employee_id=$2`, []any{tid, e.ID}, &adj)
 	r.note("No annual true-up calculation or difference adjustment exists; year-end form merely sums posted lines (adjustments rows=%d)", adj)
-	r.note("Annual tax reconciliation is not implemented: Flow only sums monthly withholding into a year-end export; there is no cumulative annual recomputation, difference calculation or adjustment entry")
+	r.note("Annual tax reconciliation is not implemented: Xeem only sums monthly withholding into a year-end export; there is no cumulative annual recomputation, difference calculation or adjustment entry")
 	return r
 }
 

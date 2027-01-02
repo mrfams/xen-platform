@@ -118,7 +118,7 @@ export function TableCard({ title, rows }: { title: string; rows: Row[] }) {
       </div>
       {rows.length > shown.length && (
         <p className="muted chat-card-foot">
-          Showing first {shown.length} of {rows.length}. Ask Flow for the full list in Books.
+          Showing first {shown.length} of {rows.length}. Ask Xeem for the full list in Books.
         </p>
       )}
     </div>
@@ -169,7 +169,7 @@ export function PlanCard({ steps }: { steps: string[] }) {
           <li key={i}>{s}</li>
         ))}
       </ol>
-      <p className="muted chat-card-foot">Tell Flow to go ahead, or change the plan in words.</p>
+      <p className="muted chat-card-foot">Tell Xeem to go ahead, or change the plan in words.</p>
     </div>
   );
 }

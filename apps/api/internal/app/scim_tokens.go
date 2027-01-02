@@ -6,9 +6,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/auth"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/httpx"
 )
 
 // CreateSCIMToken mints a tenant SCIM bearer token. The raw value is shown

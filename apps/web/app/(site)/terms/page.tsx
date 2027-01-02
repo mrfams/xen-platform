@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Terms of service",
   description:
-    "The terms that govern use of Flow: accounts, acceptable use, customer data, AI agents, fees, and liability.",
+    "The terms that govern use of Xeem: accounts, acceptable use, customer data, AI agents, fees, and liability.",
 };
 
 const sections = [
@@ -36,7 +36,7 @@ export default function TermsPage() {
           </span>
           <h1 className="s-legal-title">Terms of service</h1>
           <p className="s-lede">
-            These terms govern your use of Flow. If your organisation has signed an order form or
+            These terms govern your use of Xeem. If your organisation has signed an order form or
             master agreement with us, that agreement controls where it differs from these terms.
           </p>
           <span className="s-legal-date">Last updated: 16 December 2026</span>
@@ -54,21 +54,21 @@ export default function TermsPage() {
             <section id="agreement">
               <h2>1. Agreement</h2>
               <p>
-                Flow is a software service for people, payroll, and accounting, operated by the Flow
-                team (“Flow”, “we”, “us”). By creating a workspace, signing in, or using the
+                Xeem is a software service for people, payroll, and accounting, operated by the Xeem
+                team (“Xeem”, “we”, “us”). By creating a workspace, signing in, or using the
                 service, you agree to these terms on behalf of yourself and the organisation you
-                represent. If you do not have authority to bind that organisation, do not use Flow.
+                represent. If you do not have authority to bind that organisation, do not use Xeem.
               </p>
               <p>
                 We may update these terms when the service or the law changes. If a change is
                 material, we will give notice in the product or by email before it takes effect.
-                Continuing to use Flow after the effective date means you accept the updated terms.
+                Continuing to use Xeem after the effective date means you accept the updated terms.
               </p>
             </section>
             <section id="accounts">
               <h2>2. Accounts and access</h2>
               <p>
-                You need an account to use Flow. Give accurate information when you create a
+                You need an account to use Xeem. Give accurate information when you create a
                 workspace, keep your sign-in details secure, and use multi-factor authentication
                 where it is available. You are responsible for activity under your account and for
                 the roles and permissions you give to other users.
@@ -82,12 +82,12 @@ export default function TermsPage() {
             <section id="use">
               <h2>3. Acceptable use</h2>
               <p>
-                You may use Flow to run your organisation’s people, payroll, and accounting work.
+                You may use Xeem to run your organisation’s people, payroll, and accounting work.
                 You must not:
               </p>
               <ul>
                 <li>
-                  use Flow to break the law, infringe the rights of others, or process data you are
+                  use Xeem to break the law, infringe the rights of others, or process data you are
                   not allowed to process;
                 </li>
                 <li>try to gain access to another tenant, user, or system without permission;</li>
@@ -111,7 +111,7 @@ export default function TermsPage() {
             <section id="data">
               <h2>4. Your data</h2>
               <p>
-                You keep ownership of the data you put into Flow and the records the service creates
+                You keep ownership of the data you put into Xeem and the records the service creates
                 for your organisation. You give us permission to host, process, and display that
                 data only as needed to provide, secure, and support the service, and as described in
                 our <Link href="/privacy">privacy policy</Link>.
@@ -130,12 +130,12 @@ export default function TermsPage() {
             <section id="agents">
               <h2>5. AI agents and human approval</h2>
               <p>
-                Flow includes AI agents that can read records, plan steps, and draft changes. AI
+                Xeem includes AI agents that can read records, plan steps, and draft changes. AI
                 outputs can be incomplete or wrong. You must review an agent’s proposal before you
                 approve it.
               </p>
               <p>
-                We design Flow so the agent cannot approve, post, or pay money, and so that money
+                We design Xeem so the agent cannot approve, post, or pay money, and so that money
                 math runs in deterministic rules rather than the language model. These limits are
                 enforced in the service layer. They are not a guarantee that every calculation or
                 rule you configure is correct for your circumstances. You remain responsible for
@@ -143,7 +143,7 @@ export default function TermsPage() {
                 review them.
               </p>
               <p>
-                Flow does not provide legal, tax, or accounting advice. Country packs and rule
+                Xeem does not provide legal, tax, or accounting advice. Country packs and rule
                 templates are tools that you or your adviser must check and adopt.
               </p>
             </section>
@@ -165,7 +165,7 @@ export default function TermsPage() {
             <section id="third-party">
               <h2>7. Third-party services</h2>
               <p>
-                Flow relies on service providers for hosting, database, email, file storage, and AI
+                Xeem relies on service providers for hosting, database, email, file storage, and AI
                 model processing. Our <Link href="/privacy">privacy policy</Link> describes these
                 categories. If you connect a third-party service or choose a configuration that
                 sends data to it, that service’s terms and privacy policy apply to its processing.
@@ -178,9 +178,9 @@ export default function TermsPage() {
             <section id="ip">
               <h2>8. Intellectual property</h2>
               <p>
-                Flow, its software, design, documentation, and templates are owned by us or our
+                Xeem, its software, design, documentation, and templates are owned by us or our
                 licensors. We give you a limited, non-exclusive, non-transferable right to use the
-                service during your agreement. You do not acquire ownership of Flow by using it.
+                service during your agreement. You do not acquire ownership of Xeem by using it.
               </p>
               <p>
                 You may use the reports, documents, and records generated for your organisation as
@@ -201,7 +201,7 @@ export default function TermsPage() {
             <section id="availability">
               <h2>10. Availability and changes</h2>
               <p>
-                We work to keep Flow available and secure, but we do not promise uninterrupted
+                We work to keep Xeem available and secure, but we do not promise uninterrupted
                 service. Maintenance, upgrades, and events outside our control can cause downtime.
                 Any availability commitment applies only if it is stated in a signed agreement.
               </p>
@@ -214,8 +214,8 @@ export default function TermsPage() {
             <section id="termination">
               <h2>11. Suspension and termination</h2>
               <p>
-                You may stop using Flow at any time. We may suspend or terminate access if you
-                materially breach these terms, fail to pay fees due, or use Flow in a way that
+                You may stop using Xeem at any time. We may suspend or terminate access if you
+                materially breach these terms, fail to pay fees due, or use Xeem in a way that
                 creates risk for us or other customers. Where the issue can be fixed, we will try to
                 give notice and a chance to fix it first.
               </p>
@@ -227,7 +227,7 @@ export default function TermsPage() {
             <section id="disclaimers">
               <h2>12. Disclaimers</h2>
               <p>
-                Except as expressly stated in a signed agreement, Flow is provided “as is” and “as
+                Except as expressly stated in a signed agreement, Xeem is provided “as is” and “as
                 available”. We disclaim implied warranties, including merchantability, fitness for a
                 particular purpose, and non-infringement, to the extent the law allows. We do not
                 warrant that the service will be error-free or that every rule, pack, or calculation
@@ -255,7 +255,7 @@ export default function TermsPage() {
             <section id="general">
               <h2>14. General</h2>
               <p>
-                These terms are governed by the laws of the jurisdiction where the Flow entity that
+                These terms are governed by the laws of the jurisdiction where the Xeem entity that
                 contracts with you is established, unless a signed agreement says otherwise. If any
                 part of these terms is found unenforceable, the rest remains in effect. A failure to
                 enforce a term is not a waiver.

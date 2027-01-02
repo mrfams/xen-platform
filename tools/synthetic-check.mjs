@@ -8,7 +8,7 @@
 // Usage:
 //   SYNTHETIC_BASE_URL=https://api.staging.example node tools/synthetic-check.mjs
 // Exit 0 = pass, 1 = fail. Prints one JSON line per step.
-const BASE = (process.env.SYNTHETIC_BASE_URL || process.env.FLOW_API_URL || "http://localhost:8080").replace(/\/$/, "");
+const BASE = (process.env.SYNTHETIC_BASE_URL || process.env.XEEM_API_URL || "http://localhost:8080").replace(/\/$/, "");
 const stamp = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const email = `synthetic+${stamp}@example.test`;
 const password = `Syn-${Math.random().toString(36).slice(2)}-${Date.now()}!`;

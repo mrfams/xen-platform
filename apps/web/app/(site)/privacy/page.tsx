@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Privacy policy",
   description:
-    "How Flow collects, uses, shares, and protects personal data, and the choices and rights you have.",
+    "How Xeem collects, uses, shares, and protects personal data, and the choices and rights you have.",
 };
 
 const sections = [
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
           </span>
           <h1 className="s-legal-title">Privacy policy</h1>
           <p className="s-lede">
-            This policy explains how Flow handles personal data when you visit our public pages,
+            This policy explains how Xeem handles personal data when you visit our public pages,
             create a workspace, or use the service. It is written to be read, not hidden.
           </p>
           <span className="s-legal-date">Last updated: 16 December 2026</span>
@@ -54,13 +54,13 @@ export default function PrivacyPage() {
             <section id="scope">
               <h2>1. Scope</h2>
               <p>
-                This policy covers the Flow website, the Flow web application, and the services
-                behind them (together, “Flow”). It does not cover third-party sites or services that
+                This policy covers the Xeem website, the Xeem web application, and the services
+                behind them (together, “Xeem”). It does not cover third-party sites or services that
                 we do not control.
               </p>
               <p>
-                Where your organisation uses Flow to manage its staff and records, your organisation
-                decides what data goes into its workspace and how it is used. Flow processes that
+                Where your organisation uses Xeem to manage its staff and records, your organisation
+                decides what data goes into its workspace and how it is used. Xeem processes that
                 data on the organisation’s instructions.
               </p>
             </section>
@@ -68,12 +68,12 @@ export default function PrivacyPage() {
               <h2>2. Who is responsible</h2>
               <p>
                 For data collected through our public pages, sign-up, sales conversations, and
-                support, Flow is the controller. For workspace data entered by an organisation and
-                its users, Flow is a processor acting on that organisation’s instructions, unless a
+                support, Xeem is the controller. For workspace data entered by an organisation and
+                its users, Xeem is a processor acting on that organisation’s instructions, unless a
                 signed agreement says otherwise.
               </p>
               <p>
-                If you are an employee or candidate of an organisation that uses Flow, please
+                If you are an employee or candidate of an organisation that uses Xeem, please
                 contact that organisation first about your data. We will help them respond.
               </p>
             </section>
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
                   multi-factor authentication.
                 </li>
                 <li>
-                  <b>Workspace data:</b> records your organisation puts into Flow about people,
+                  <b>Workspace data:</b> records your organisation puts into Xeem about people,
                   employment, pay, time, leave, invoices, bills, journals, documents, and settings.
                 </li>
                 <li>
@@ -133,19 +133,19 @@ export default function PrivacyPage() {
               <h2>5. Legal bases</h2>
               <p>
                 Where the law requires a legal basis, we rely on: performance of a contract
-                (providing Flow to you or your organisation); legitimate interests (securing the
+                (providing Xeem to you or your organisation); legitimate interests (securing the
                 service, preventing abuse, improving the product, and responding to business
                 enquiries); consent (where we ask for it, for example optional communications); and
                 legal obligation (tax, accounting, and lawful requests).
               </p>
               <p>
                 If you are a workspace user, your organisation is responsible for the legal basis on
-                which it processes your data through Flow.
+                which it processes your data through Xeem.
               </p>
             </section>
             <section id="sharing">
               <h2>6. How we share it</h2>
-              <p>We share data only as needed to run Flow:</p>
+              <p>We share data only as needed to run Xeem:</p>
               <ul>
                 <li>
                   <b>Infrastructure providers:</b> cloud hosting, database, file storage, and
@@ -180,7 +180,7 @@ export default function PrivacyPage() {
             <section id="ai">
               <h2>7. AI processing</h2>
               <p>
-                When you use Flow agents, the text you send, the files you attach, and the records
+                When you use Xeem agents, the text you send, the files you attach, and the records
                 the agent reads under your permissions may be sent to the AI model provider
                 configured for the service. The model helps understand your request and plan steps.
                 Money math and rule checks run in our own deterministic code, not in the model.
@@ -270,7 +270,7 @@ export default function PrivacyPage() {
             <section id="children">
               <h2>13. Children</h2>
               <p>
-                Flow is a business service. It is not directed to children under 16, and we do not
+                Xeem is a business service. It is not directed to children under 16, and we do not
                 knowingly create accounts for them. If you believe a child has sent personal data to
                 us, contact us and we will delete it.
               </p>

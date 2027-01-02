@@ -7,7 +7,7 @@ export async function initCheckpointer(): Promise<void> {
   if (!config.databaseUrl) {
     setSharedCheckpointer(new MemorySaver());
     console.warn(
-      "[flow-agent] DATABASE_URL not set; using in-memory checkpointer (state lost on restart)",
+      "[xeem-agent] DATABASE_URL not set; using in-memory checkpointer (state lost on restart)",
     );
     return;
   }
@@ -15,10 +15,10 @@ export async function initCheckpointer(): Promise<void> {
     const cp = PostgresSaver.fromConnString(config.databaseUrl);
     await cp.setup();
     setSharedCheckpointer(cp);
-    console.log("[flow-agent] Postgres checkpointer ready");
+    console.log("[xeem-agent] Postgres checkpointer ready");
   } catch (e: any) {
     console.warn(
-      `[flow-agent] Postgres checkpointer failed (${String(e?.message ?? e).slice(0, 160)}); using in-memory fallback`,
+      `[xeem-agent] Postgres checkpointer failed (${String(e?.message ?? e).slice(0, 160)}); using in-memory fallback`,
     );
     setSharedCheckpointer(new MemorySaver());
   }

@@ -54,7 +54,7 @@ func testFCMKey(t *testing.T) string {
 	}
 	pemStr := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
 	raw, _ := json.Marshal(map[string]string{
-		"type": "service_account", "project_id": "flow-test", "client_email": "push@flow-test.iam.gserviceaccount.com",
+		"type": "service_account", "project_id": "xeem-test", "client_email": "push@xeem-test.iam.gserviceaccount.com",
 		"private_key": pemStr, "token_uri": "https://oauth2.googleapis.com/token",
 	})
 	return string(raw)
@@ -64,7 +64,7 @@ func testFCMKey(t *testing.T) string {
 // Google token endpoint and fake FCM endpoint, without real network.
 func TestSendWithFakeTransport(t *testing.T) {
 	sa := testFCMKey(t)
-	t.Setenv("FLOW_FCM_SERVICE_ACCOUNT", sa)
+	t.Setenv("XEEM_FCM_SERVICE_ACCOUNT", sa)
 	sent := 0
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		rec := httptest.NewRecorder()
@@ -78,7 +78,7 @@ func TestSendWithFakeTransport(t *testing.T) {
 			}
 			sent++
 			rec.WriteHeader(200)
-			_, _ = rec.WriteString(`{"name":"projects/flow-test/messages/1"}`)
+			_, _ = rec.WriteString(`{"name":"projects/xeem-test/messages/1"}`)
 		default:
 			t.Errorf("unexpected request %s", r.URL.String())
 			rec.WriteHeader(404)
@@ -106,7 +106,7 @@ func TestSendWithFakeTransport(t *testing.T) {
 	if err := bad.Send(context.Background(), "tok", "t", "b", nil); err == nil {
 		t.Fatal("HTTP 500 from FCM must fail")
 	}
-	t.Setenv("FLOW_FCM_SERVICE_ACCOUNT", "")
+	t.Setenv("XEEM_FCM_SERVICE_ACCOUNT", "")
 	if err := svc.Send(context.Background(), "tok", "t", "b", nil); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("want ErrNotConfigured, got %v", err)
 	}

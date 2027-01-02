@@ -1,4 +1,4 @@
-# Flow Data Governance (item 4.8)
+# Xeem Data Governance (item 4.8)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO.
 
@@ -42,5 +42,5 @@ Version: 1.0-draft, 2026-12-26. Owner: CTO.
 
 ## Data subject requests
 
-How Flow answers access, correction, export and deletion requests is in
+How Xeem answers access, correction, export and deletion requests is in
 `docs/legal/DSR-PROCEDURE.md`. The public trust page is at `/trust`.

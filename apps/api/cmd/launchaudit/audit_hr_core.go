@@ -6,7 +6,7 @@ import (
 )
 
 // auditHRCore covers the HR reads and small writes that sit beside the main
-// employee flows: locations, departments, positions, cost centers, projects,
+// employee xeems: locations, departments, positions, cost centers, projects,
 // jobs, salary bands, headcount plans, contracts, employments, permits, time
 // entries, shifts, shift requests, templates and rotations.
 

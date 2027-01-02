@@ -23,9 +23,9 @@ const modules = [
   {
     href: "/product/agents",
     icon: <IconBot width={20} height={20} />,
-    kicker: "Flow agents",
+    kicker: "Xeem agents",
     title: "Agents that do the work. Not just talk about it.",
-    text: "Ask in plain words. Flow reads the record, runs the real engine, drafts the result, and brings it to you for a decision.",
+    text: "Ask in plain words. Xeem reads the record, runs the real engine, drafts the result, and brings it to you for a decision.",
     points: ["Ask or Auto mode", "Review panel with the full detail", "Every action traced"],
     tone: "indigo",
   },
@@ -120,17 +120,17 @@ const day = [
   {
     time: "08:40",
     title: "A bill arrives.",
-    text: "Flow captures the supplier bill and drafts the entry with the vendor, date, lines, tax, and total. It waits in your inbox, not in someone's memory.",
+    text: "Xeem captures the supplier bill and drafts the entry with the vendor, date, lines, tax, and total. It waits in your inbox, not in someone's memory.",
   },
   {
     time: "09:15",
     title: "You ask a question.",
-    text: "“Why did payroll cost rise this month?” Flow answers from the real ledger and pay runs. No spreadsheet hunt.",
+    text: "“Why did payroll cost rise this month?” Xeem answers from the real ledger and pay runs. No spreadsheet hunt.",
   },
   {
     time: "11:20",
     title: "A rule needs to change.",
-    text: "You describe it in words. Flow writes the rule, runs the test cases, and sends the change for approval. The old version stays in the record.",
+    text: "You describe it in words. Xeem writes the rule, runs the test cases, and sends the change for approval. The old version stays in the record.",
   },
   {
     time: "16:30",
@@ -143,7 +143,7 @@ const compare = [
   [
     "Where work starts",
     "You open a form and remember what to do.",
-    "Flow watches the record and brings the task to you.",
+    "Xeem watches the record and brings the task to you.",
   ],
   [
     "How work is done",
@@ -177,7 +177,7 @@ export default function HomePage() {
               Approved by <em>people.</em>
             </h1>
             <p className="s-lede">
-              Flow brings people, payroll, and books into one workspace. Agents watch the work,
+              Xeem brings people, payroll, and books into one workspace. Agents watch the work,
               draft the result, and bring it to you. Nothing is approved, posted, or paid without a
               person.
             </p>
@@ -207,7 +207,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="s-sector-strip" aria-label="Who Flow is for">
+      <section className="s-sector-strip" aria-label="Who Xeem is for">
         <div className="s-wrap s-sector-inner">
           <span className="s-sector-label">Built for the work that runs your organisation</span>
           <div className="s-sector-list">
@@ -239,7 +239,7 @@ export default function HomePage() {
                     Not the other way around.
                   </>
                 }
-                text="Most systems wait for a person to open a form and type. Flow starts the work, does the steps it is allowed to do, and brings the decision to you."
+                text="Most systems wait for a person to open a form and type. Xeem starts the work, does the steps it is allowed to do, and brings the decision to you."
               />
             </Reveal>
             <Reveal delay={80} className="s-problem-side">
@@ -384,7 +384,7 @@ export default function HomePage() {
                   Not a consulting project.
                 </>
               }
-              text="Tell Flow about your organisation, where you operate, how you pay people, and who approves what. It turns your answers into a workspace with the right companies, currency, chart of accounts, and rules."
+              text="Tell Xeem about your organisation, where you operate, how you pay people, and who approves what. It turns your answers into a workspace with the right companies, currency, chart of accounts, and rules."
             />
             <ol className="s-steps">
               <li>
@@ -400,7 +400,7 @@ export default function HomePage() {
               <li>
                 <span className="s-step-n">02</span>
                 <div>
-                  <b>Flow drafts the work.</b>
+                  <b>Xeem drafts the work.</b>
                   <p>
                     Agents use the same tools and rules as your team. They read the record,
                     calculate, and prepare a result you can inspect.
@@ -425,18 +425,18 @@ export default function HomePage() {
           <Reveal delay={100} className="s-split-art">
             <div className="s-setup-glass s-glass">
               <div className="s-setup-head">
-                <span className="s-setup-dot" /> Set up Flow
+                <span className="s-setup-dot" /> Set up Xeem
                 <span className="s-setup-org">Halcyon Studio</span>
               </div>
               <div className="s-chat-bubble is-agent">
-                <span className="s-chat-name">Flow</span>
+                <span className="s-chat-name">Xeem</span>
                 <p>Welcome. Let us get your workspace ready. Where does the company operate?</p>
               </div>
               <div className="s-chat-bubble is-user">
                 In Kenya. We pay 18 people each month, and one director in the UK.
               </div>
               <div className="s-chat-bubble is-agent">
-                <span className="s-chat-name">Flow</span>
+                <span className="s-chat-name">Xeem</span>
                 <p>
                   Good. I can set up the Kenya company with the 2026 payroll pack, then add the UK
                   company as a second entity in the same group.
@@ -495,7 +495,7 @@ export default function HomePage() {
                     Built into the product.
                   </>
                 }
-                text="An agent is only useful when you can trust it with real work. So Flow gives it real limits, checks every permission on the server, and writes down everything it does."
+                text="An agent is only useful when you can trust it with real work. So Xeem gives it real limits, checks every permission on the server, and writes down everything it does."
               />
             </Reveal>
             <Reveal delay={90}>
@@ -504,7 +504,7 @@ export default function HomePage() {
                   “
                 </span>
                 <p>
-                  Flow never approves its own work. Money and changes wait for a person to sign off.
+                  Xeem never approves its own work. Money and changes wait for a person to sign off.
                 </p>
                 <span className="s-quote-by">The first rule of the product</span>
               </div>
@@ -523,7 +523,7 @@ export default function HomePage() {
           </div>
           <div className="s-control-foot">
             <Link href="/security" className="s-btn s-btn-outline-light">
-              How Flow keeps control <span aria-hidden>→</span>
+              How Xeem keeps control <span aria-hidden>→</span>
             </Link>
           </div>
         </div>
@@ -570,7 +570,7 @@ export default function HomePage() {
                   Not code.
                 </>
               }
-              text="Tax bands, levies, allowances, and approval limits change by country, by year, and by company. In Flow they are versioned, dated, scoped records with test cases. Not lines buried in a release."
+              text="Tax bands, levies, allowances, and approval limits change by country, by year, and by company. In Xeem they are versioned, dated, scoped records with test cases. Not lines buried in a release."
             />
             <ul className="s-check-list">
               <Check>
@@ -591,7 +591,7 @@ export default function HomePage() {
               </Check>
             </ul>
             <Link href="/solutions" className="s-text-link">
-              See how Flow fits your organisation <span aria-hidden>→</span>
+              See how Xeem fits your organisation <span aria-hidden>→</span>
             </Link>
           </Reveal>
         </div>
@@ -601,7 +601,7 @@ export default function HomePage() {
         <div className="s-wrap">
           <Reveal>
             <SectionHead
-              eyebrow="A day with Flow"
+              eyebrow="A day with Xeem"
               title={<>Less chasing. More decisions.</>}
               text="This is what changes when the work comes to you with the detail already attached."
             />
@@ -634,7 +634,7 @@ export default function HomePage() {
             <div className="s-compare-head">
               <span />
               <span>The old way</span>
-              <span className="is-flow">With Flow</span>
+              <span className="is-flow">With Xeem</span>
             </div>
             {compare.map((row, i) => (
               <Reveal key={row[0]} delay={i * 45}>
@@ -710,10 +710,10 @@ export default function HomePage() {
         }
         items={[
           {
-            q: "What is Flow?",
+            q: "What is Xeem?",
             a: (
               <p>
-                Flow is an AI-native, agentic ERP. It runs people, payroll, and accounting in one
+                Xeem is an AI-native, agentic ERP. It runs people, payroll, and accounting in one
                 workspace. Agents do the practical work — reading records, drafting entries, running
                 calculations — and people review and approve. It is built for any organisation, any
                 size, any country.
@@ -724,7 +724,7 @@ export default function HomePage() {
             q: "What can the agent do on its own?",
             a: (
               <p>
-                You choose the access level per chat. In <b>Ask</b> mode, Flow stops and shows an
+                You choose the access level per chat. In <b>Ask</b> mode, Xeem stops and shows an
                 approval card before any write. In <b>Auto</b> mode, a safety judge checks the
                 request against your policy and risk level; clear requests can run, guessed ones
                 still stop for you. The agent can never approve, post, or pay money.
@@ -732,7 +732,7 @@ export default function HomePage() {
             ),
           },
           {
-            q: "Does Flow make up numbers?",
+            q: "Does Xeem make up numbers?",
             a: (
               <p>
                 No. The agent proposes, but the engine calculates. Payroll math, tax, journals, and
@@ -742,7 +742,7 @@ export default function HomePage() {
             ),
           },
           {
-            q: "Can Flow run payroll in my country?",
+            q: "Can Xeem run payroll in my country?",
             a: (
               <p>
                 Country packs are live for the United States, United Kingdom, The Gambia, Kenya,
@@ -753,10 +753,10 @@ export default function HomePage() {
             ),
           },
           {
-            q: "Does Flow move money or file taxes for me?",
+            q: "Does Xeem move money or file taxes for me?",
             a: (
               <p>
-                Flow calculates pay, tax, and invoices, records payments, prepares payment runs, and
+                Xeem calculates pay, tax, and invoices, records payments, prepares payment runs, and
                 produces returns and remittance reports. It does not move funds from your bank, and
                 it does not act as your filing agent. You stay in control of money and filings.
               </p>
@@ -778,14 +778,14 @@ export default function HomePage() {
             a: (
               <p>
                 You create your workspace, name your organisation, and choose your country and
-                currency. Flow opens a short setup conversation to shape companies, teams, accounts,
+                currency. Xeem opens a short setup conversation to shape companies, teams, accounts,
                 and approvals. You can invite people and start with a country pack whenever you are
                 ready.
               </p>
             ),
           },
           {
-            q: "How much does Flow cost?",
+            q: "How much does Xeem cost?",
             a: (
               <p>
                 You can create a workspace now at no charge. Paid plans are scoped to your

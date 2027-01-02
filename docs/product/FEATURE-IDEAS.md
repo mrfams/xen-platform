@@ -1,10 +1,10 @@
-# Feature Ideas for an Organisation on Flow
+# Feature Ideas for an Organisation on Xeem
 
-Flow is an agentic ERP. An organisation can run HR, payroll, and accounting on it.
+Xeem is an agentic ERP. An organisation can run HR, payroll, and accounting on it.
 The agent does work on its own inside policy limits. A person sees and can
 undo every action.
 
-This file lists feature ideas an organisation can use on Flow. Each idea is
+This file lists feature ideas an organisation can use on Xeem. Each idea is
 tagged with a status. One feature is fully built for review: **tenant data
 export** (`GET /v1/tenant/export`).
 

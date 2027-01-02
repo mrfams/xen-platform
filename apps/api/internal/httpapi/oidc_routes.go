@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/oidc"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/oidc"
 )
 
 // Real OIDC sign-in (Authorization Code + PKCE).
@@ -24,9 +24,9 @@ import (
 // GET /v1/auth/oidc/callback?code=...&state=...
 //   Checks the signed cookie, exchanges the code with the verifier, verifies
 //   the RS256 ID token (iss, aud, nonce, exp, email_verified), then issues a
-//   normal Flow session cookie and redirects back to the web app.
+//   normal Xeem session cookie and redirects back to the web app.
 
-const oidcCookieName = "flow_oidc"
+const oidcCookieName = "xeem_oidc"
 
 type oidcState struct {
 	State     string `json:"s"`
@@ -39,10 +39,10 @@ type oidcState struct {
 }
 
 func (s *Server) oidcProvider() *oidc.Provider {
-	issuer := strings.TrimRight(strings.TrimSpace(os.Getenv("FLOW_OIDC_ISSUER")), "/")
-	clientID := strings.TrimSpace(os.Getenv("FLOW_OIDC_CLIENT_ID"))
-	secret := strings.TrimSpace(os.Getenv("FLOW_OIDC_CLIENT_SECRET"))
-	redirect := strings.TrimSpace(os.Getenv("FLOW_OIDC_REDIRECT_URL"))
+	issuer := strings.TrimRight(strings.TrimSpace(os.Getenv("XEEM_OIDC_ISSUER")), "/")
+	clientID := strings.TrimSpace(os.Getenv("XEEM_OIDC_CLIENT_ID"))
+	secret := strings.TrimSpace(os.Getenv("XEEM_OIDC_CLIENT_SECRET"))
+	redirect := strings.TrimSpace(os.Getenv("XEEM_OIDC_REDIRECT_URL"))
 	if s.App != nil {
 		cfg := s.App.Cfg
 		if cfg.OIDCIssuer != "" {
@@ -63,7 +63,7 @@ func (s *Server) oidcProvider() *oidc.Provider {
 
 func (s *Server) oidcStateKey() []byte {
 	for _, k := range []string{
-		strings.TrimSpace(os.Getenv("FLOW_OIDC_STATE_SECRET")),
+		strings.TrimSpace(os.Getenv("XEEM_OIDC_STATE_SECRET")),
 		func() string {
 			if s.App != nil {
 				return s.App.Cfg.JWTSecret
@@ -76,7 +76,7 @@ func (s *Server) oidcStateKey() []byte {
 			return []byte(k)
 		}
 	}
-	return []byte("flow-dev-oidc-state-key")
+	return []byte("xeem-dev-oidc-state-key")
 }
 
 func (s *Server) appURL() string {

@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/payroll"
-	"flow/api/internal/samlsp"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/samlsp"
 )
 
 // SSOConfig is the admin view of a tenant's SSO settings. The OIDC client
@@ -156,7 +156,7 @@ func (s *Service) SaveSSOConfig(ctx context.Context, in SSOConfigInput) (SSOConf
 		var err error
 		sealed, err = payroll.SealFieldValue(secret)
 		if err != nil {
-			return SSOConfig{}, httpx.BadRequest("client secret could not be stored securely (FLOW_FIELD_KEY is not configured)")
+			return SSOConfig{}, httpx.BadRequest("client secret could not be stored securely (XEEM_FIELD_KEY is not configured)")
 		}
 	}
 	err := s.Store.WithTenant(ctx, httpx.TenantID(ctx), httpx.UserID(ctx), func(tx pgx.Tx) error {

@@ -7,9 +7,9 @@ import (
 	"math"
 	"strings"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/payroll"
 )
 
 // ---------- Batch 2 shared helpers ----------

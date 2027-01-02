@@ -61,7 +61,7 @@ export default function PaymentsPage() {
           <span className="eyebrow">Finance</span>
           <h1>Payment runs</h1>
           <p>
-            Group the bills you want to pay, download the bank file, then record the payment. Flow
+            Group the bills you want to pay, download the bank file, then record the payment. Xeem
             never sends money by itself.
           </p>
         </div>

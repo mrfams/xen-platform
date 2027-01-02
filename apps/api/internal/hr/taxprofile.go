@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
 )
 
 // TaxProfileView is the per-person tax exemption profile API shape.

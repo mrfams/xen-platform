@@ -1,4 +1,4 @@
-# Flow Runbook
+# Xeem Runbook
 
 ## Local (no keys)
 
@@ -19,24 +19,24 @@ Health checks: Go `GET /healthz` on port 8080. Agent
    `DATABASE_URL_UNPOOLED` (direct) in the host env. Never in git.
 2. Verify Resend domain (SPF/DKIM). Set `RESEND_API_KEY`, `EMAIL_FROM`.
 3. Create Trigger.dev project. Set `TRIGGER_SECRET_KEY`. Set
-   `FLOW_INTERNAL_SECRET` (32+ chars, required in production). Point its jobs
+   `XEEM_INTERNAL_SECRET` (32+ chars, required in production). Point its jobs
    at `POST /internal/outbox/process` with header
-   `X-Flow-Internal-Secret: <FLOW_INTERNAL_SECRET>`. The endpoint returns 503
+   `X-Xeem-Internal-Secret: <XEEM_INTERNAL_SECRET>`. The endpoint returns 503
    when the secret is not set, and 401 when the header is wrong.
    Production secrets live in Secret Manager; see `docs/engineering/SECRETS.md`.
 4. Build containers from the repo root (GitHub Actions or local):
-   `docker build -f apps/api/Dockerfile -t flow-api .`
-   `docker build -f apps/agent/Dockerfile -t flow-agent .`
-   `docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=... -t flow-web .`
-   `docker build -f apps/admin/Dockerfile --build-arg NEXT_PUBLIC_ADMIN_API_URL=... -t flow-admin .`
+   `docker build -f apps/api/Dockerfile -t xeem-api .`
+   `docker build -f apps/agent/Dockerfile -t xeem-agent .`
+   `docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=... -t xeem-web .`
+   `docker build -f apps/admin/Dockerfile --build-arg NEXT_PUBLIC_ADMIN_API_URL=... -t xeem-admin .`
 5. Deploy with Terraform in `infra/envs/prod` (Cloud Run, EU region) after
    pushing images to Artifact Registry. See `infra/README.md`.
    Set in Secret Manager before the first deploy: `DATABASE_URL`, `JWT_SECRET`,
-   `FLOW_INTERNAL_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`,
+   `XEEM_INTERNAL_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`,
    `RESEND_API_KEY`, `TRIGGER_SECRET_KEY`, `SENTRY_DSN`, AI provider keys,
    R2 keys, `SENTRY_DSN_AGENT`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`.
-   For Google sign-in also set `FLOW_OIDC_ISSUER`, `FLOW_OIDC_CLIENT_ID`,
-   `FLOW_OIDC_CLIENT_SECRET`, `FLOW_OIDC_REDIRECT_URL` and set
+   For Google sign-in also set `XEEM_OIDC_ISSUER`, `XEEM_OIDC_CLIENT_ID`,
+   `XEEM_OIDC_CLIENT_SECRET`, `XEEM_OIDC_REDIRECT_URL` and set
    `NEXT_PUBLIC_GOOGLE_LOGIN=1` at web build time.
 6. Run `npm run migrate` against Neon once (separate job, direct URL).
 7. Launch checklist: signup → install pack → employee → term → pay run →
@@ -48,15 +48,15 @@ Health checks: Go `GET /healthz` on port 8080. Agent
 
 ### Production config rules (fail closed)
 
-`ENV=production` refuses to start when `JWT_SECRET` or `FLOW_INTERNAL_SECRET`
+`ENV=production` refuses to start when `JWT_SECRET` or `XEEM_INTERNAL_SECRET`
 is shorter than 32 chars, when `UPSTASH_REDIS_REST_URL` /
 `UPSTASH_REDIS_REST_TOKEN` are missing, or when `APP_URL` /
 `CORS_ALLOWED_ORIGINS` contain `*`, `localhost`, or `127.0.0.1`.
 
 ### Sessions and cookies
 
-The API sets httpOnly `flow_token` (15 min) and `flow_refresh` (7 days, path
-`/v1/auth`) cookies plus a readable `flow_csrf` cookie. Browser writes carry
+The API sets httpOnly `xeem_token` (15 min) and `xeem_refresh` (7 days, path
+`/v1/auth`) cookies plus a readable `xeem_csrf` cookie. Browser writes carry
 `X-CSRF-Token`. Bearer-token clients (mobile, scripts) are unchanged. Web and
 API must share the same site (e.g. `app.example.com` and `api.example.com`).
 
@@ -129,8 +129,8 @@ DBA adds them one at a time, outside a transaction:
 
 ### Key rotation
 
-See `docs/engineering/SECRETS.md`. Rotate `JWT_SECRET`, `FLOW_FIELD_KEY`,
-`FLOW_INTERNAL_SECRET`, database passwords, API provider keys, R2 keys and
+See `docs/engineering/SECRETS.md`. Rotate `JWT_SECRET`, `XEEM_FIELD_KEY`,
+`XEEM_INTERNAL_SECRET`, database passwords, API provider keys, R2 keys and
 signing secrets on the schedule in that file. Record each drill in the file.
 
 ### Incident quick steps (item 2.8)

@@ -1,6 +1,6 @@
 # Organization Model — Core System Instructions
 
-You must understand and support organizations as a fundamental part of Flow's architecture.
+You must understand and support organizations as a fundamental part of Xeem's architecture.
 
 ## 1. Universal organization model
 
@@ -22,7 +22,7 @@ Never assume an organization must fit into a predefined category. Support custom
 
 ## 3. User accounts and memberships
 
-A person has one Flow account and can belong to multiple organizations.
+A person has one Xeem account and can belong to multiple organizations.
 
 Each organization is an independent environment with its own data, members, configuration, permissions, and operations.
 
@@ -35,7 +35,7 @@ Keep personal account identity separate from organizational membership.
 Organizations can invite people through email invitations or invitation links.
 
 Support:
-- New and existing Flow users.
+- New and existing Xeem users.
 - Invitation acceptance and rejection.
 - Resending and cancelling invitations.
 - Invitation expiration.
@@ -98,7 +98,7 @@ Collect essential information during organization creation, such as its name, ty
 
 Do not require every configuration detail upfront.
 
-Allow the organization and its configuration to develop progressively as Flow learns how it operates.
+Allow the organization and its configuration to develop progressively as Xeem learns how it operates.
 
 Support custom organizational information and configurations.
 
@@ -106,7 +106,7 @@ Support custom organizational information and configurations.
 
 You must understand the difference between:
 - A person: the human being.
-- An account: their identity within Flow.
+- An account: their identity within Xeem.
 - An organization: an independent operating environment.
 - A membership: the relationship connecting a person to an organization.
 - A role: a collection of default responsibilities and permissions.

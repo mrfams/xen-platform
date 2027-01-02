@@ -1,6 +1,6 @@
 "use client";
 
-// Create a new independent organization under the same Flow account.
+// Create a new independent organization under the same Xeem account.
 // The account stays the same. The new organization starts empty, with its
 // own owner membership, roles, and first legal entity.
 
@@ -109,8 +109,8 @@ export default function NewOrganizationPage() {
         tax_id: form.tax_id.trim(),
         address: form.address.trim(),
       });
-      localStorage.setItem("flow_tenant", org.id);
-      localStorage.removeItem("flow_active_chat");
+      localStorage.setItem("xeem_tenant", org.id);
+      localStorage.removeItem("xeem_active_chat");
       // Go straight to setup. Pass the company details so the wizard does not
       // ask for the same name, country, and money again.
       const q = new URLSearchParams();
@@ -142,7 +142,7 @@ export default function NewOrganizationPage() {
           <h1>{activeOrgs > 0 ? "Create another organization" : "Create your organization"}</h1>
           <p>
             Each organization has its own members, roles, legal entities, and records. Data never
-            crosses between them. Your Flow account stays the same
+            crosses between them. Your Xeem account stays the same
             {activeOrgs > 0
               ? `, and you keep access to your ${activeOrgs === 1 ? "current organization" : activeOrgs + " organizations"}`
               : ""}
@@ -320,7 +320,7 @@ export default function NewOrganizationPage() {
         </details>
 
         <p className="org-form-note">
-          Flow will create the first legal entity for you. You can add more legal entities, teams,
+          Xeem will create the first legal entity for you. You can add more legal entities, teams,
           and locations in Organization settings.
         </p>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>

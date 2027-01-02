@@ -7,18 +7,18 @@ import (
 	"strings"
 	"time"
 
-	"flow/api/internal/app"
-	"flow/api/internal/httpx"
-	"flow/api/internal/oidc"
+	"xeem/api/internal/app"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/oidc"
 )
 
 // Per-tenant OIDC single sign-on. Login starts from an email address:
 // /v1/auth/sso/resolve says whether the email domain belongs to a tenant with
 // SSO, /v1/auth/sso/start sends the browser to that tenant's IdP, and
 // /v1/auth/sso/callback proves the ID token, checks active membership in that
-// tenant, and issues the normal Flow cookies.
+// tenant, and issues the normal Xeem cookies.
 
-const ssoCookieName = "flow_sso"
+const ssoCookieName = "xeem_sso"
 
 type ssoState struct {
 	State     string `json:"s"`

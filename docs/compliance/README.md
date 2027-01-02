@@ -1,4 +1,4 @@
-# Flow compliance pack (Phase 4, in-repo)
+# Xeem compliance pack (Phase 4, in-repo)
 
 Status: DRAFTS for owner review and signature. Do not treat as audited.
 Compliance tooling (Vanta/Drata) and the external auditor are deferred by

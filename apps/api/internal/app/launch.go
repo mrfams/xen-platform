@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Phase 11: launch readiness ----------
@@ -42,21 +42,21 @@ func (s *Service) LaunchReadiness(ctx context.Context) (LaunchReadiness, error) 
 	add("jwt_secret", jwtOK, "JWT_SECRET present and long enough (production)")
 	// Field encryption key configured (bank numbers stay sealed).
 	_, fieldKeyErr := fieldKeyPresent()
-	add("field_key", fieldKeyErr == nil, "FLOW_FIELD_KEY set; bank numbers are stored sealed")
+	add("field_key", fieldKeyErr == nil, "XEEM_FIELD_KEY set; bank numbers are stored sealed")
 	// Email sending key (absence is safe: mail queues in outbox).
 	mailOK := strings.TrimSpace(os.Getenv("RESEND_API_KEY")) != ""
 	add("email_key", mailOK, "RESEND_API_KEY set; without it, mail only queues in the outbox")
 	// Filings stay local-only unless explicitly switched on.
-	filingOn := strings.EqualFold(strings.TrimSpace(os.Getenv("FLOW_FILING_ENABLED")), "true")
+	filingOn := strings.EqualFold(strings.TrimSpace(os.Getenv("XEEM_FILING_ENABLED")), "true")
 	add("filing_switch", true, map[bool]string{
-		true:  "FLOW_FILING_ENABLED is on: local submission records allowed (no live send in this build)",
-		false: "FLOW_FILING_ENABLED is off: filings prepare locally only",
+		true:  "XEEM_FILING_ENABLED is on: local submission records allowed (no live send in this build)",
+		false: "XEEM_FILING_ENABLED is off: filings prepare locally only",
 	}[filingOn])
 	// SSO secret (optional feature).
-	ssoOn := strings.TrimSpace(os.Getenv("FLOW_OIDC_SECRET")) != ""
+	ssoOn := strings.TrimSpace(os.Getenv("XEEM_OIDC_SECRET")) != ""
 	add("sso_secret", true, map[bool]string{
-		true:  "FLOW_OIDC_SECRET set: single sign-on on",
-		false: "FLOW_OIDC_SECRET not set: single sign-on off (password login works)",
+		true:  "XEEM_OIDC_SECRET set: single sign-on on",
+		false: "XEEM_OIDC_SECRET not set: single sign-on off (password login works)",
 	}[ssoOn])
 	// Migrations: count tables a fresh install must have.
 	migOK, migDetail := s.migrationSanity(ctx)
@@ -83,14 +83,14 @@ func (s *Service) LaunchReadiness(ctx context.Context) (LaunchReadiness, error) 
 }
 
 func fieldKeyPresent() (bool, error) {
-	v := strings.TrimSpace(os.Getenv("FLOW_FIELD_KEY"))
+	v := strings.TrimSpace(os.Getenv("XEEM_FIELD_KEY"))
 	if v == "" {
 		return false, errNoFieldKey
 	}
 	return true, nil
 }
 
-var errNoFieldKey = &simpleError{msg: "FLOW_FIELD_KEY not set"}
+var errNoFieldKey = &simpleError{msg: "XEEM_FIELD_KEY not set"}
 
 type simpleError struct{ msg string }
 

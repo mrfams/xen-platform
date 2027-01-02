@@ -2,8 +2,8 @@
 
 Version: 1.0, 2026-12-27.
 
-Flow supports SCIM 2.0 Users for Okta, Microsoft Entra ID, Google Workspace,
-and other identity providers. SCIM creates Flow accounts (user + active
+Xeem supports SCIM 2.0 Users for Okta, Microsoft Entra ID, Google Workspace,
+and other identity providers. SCIM creates Xeem accounts (user + active
 membership). It does not create HR employee records.
 
 ## Create a SCIM token
@@ -18,7 +18,7 @@ curl -X POST https://api.example.com/v1/scim/tokens \
   -d '{"name":"Okta"}'
 ```
 
-Response: `{ "id": "...", "token": "flow_scim_..." }`. The raw token is shown
+Response: `{ "id": "...", "token": "xeem_scim_..." }`. The raw token is shown
 once. Store it as the SCIM bearer token in the IdP. List tokens with
 `GET /v1/scim/tokens` (no secrets). Revoke with
 `POST /v1/scim/tokens/{id}/revoke`; old tokens stop at once.
@@ -41,14 +41,14 @@ Group push is not supported yet.
 
 ## Mapping
 
-| SCIM | Flow |
+| SCIM | Xeem |
 | --- | --- |
 | `userName` | account email (unique) |
 | `name.givenName`, `name.familyName` | account name |
 | `externalId` | stored per tenant for stable matching |
 | `active: true` | membership status `active` (can sign in) |
 | `active: false` | membership status `suspended` (blocked at next request) |
-| `urn:ietf:params:scim:schemas:extension:flow:2.0:User.role` | `admin`, `manager`, `member`, or `viewer` (default `member`) |
+| `urn:ietf:params:scim:schemas:extension:xeem:2.0:User.role` | `admin`, `manager`, `member`, or `viewer` (default `member`) |
 
 `owner` cannot be granted by SCIM. A missing `role` defaults to `member`.
 New accounts have no password. The person must sign in with SSO or use
@@ -70,11 +70,11 @@ Errors use `application/scim+json` with `schemas`, `status`, `scimType`, and
 
 ## Groups
 
-SCIM Groups mirror identity-provider groups into Flow (migration 0094).
-A group has `displayName`, optional `externalId`, and `members` (Flow user
+SCIM Groups mirror identity-provider groups into Xeem (migration 0094).
+A group has `displayName`, optional `externalId`, and `members` (Xeem user
 IDs). Every member must be a user in the organization. Groups **do not**
-grant Flow permissions: user roles stay on the User resource (`role` or the
-Flow extension), so an IdP group push cannot raise access.
+grant Xeem permissions: user roles stay on the User resource (`role` or the
+Xeem extension), so an IdP group push cannot raise access.
 
 - `GET /scim/v2/Groups` (`startIndex`, `count`; filters `displayName eq`, `externalId eq`)
 - `POST /scim/v2/Groups`
@@ -110,5 +110,5 @@ checks the audit rows and actor types.
 
 - No bulk operations.
 - SCIM groups are a mirror only; they do not grant permissions.
-- SCIM cannot change an owner; assign custom roles in the Flow admin UI.
+- SCIM cannot change an owner; assign custom roles in the Xeem admin UI.
 - Real IdP proof (Okta / Entra / Google Workspace trial) is still open.

@@ -167,13 +167,13 @@ Gaps: 1038 (blocker 17, major 137, minor 884).
 ## MINOR (884)
 
 - [ ] CORS_ALLOWED_ORIGINS — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_INTERNAL_SECRET — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_MFA_REQUIRED_FOR_PRIVILEGED — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_OIDC_CLIENT_ID — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_OIDC_CLIENT_SECRET — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_OIDC_ISSUER — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_OIDC_REDIRECT_URL — config — owner: platform — target: v1.1 — effort: S
-- [ ] FLOW_WEBHOOK_ALLOW_PRIVATE — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_INTERNAL_SECRET — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_MFA_REQUIRED_FOR_PRIVILEGED — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_OIDC_CLIENT_ID — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_OIDC_CLIENT_SECRET — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_OIDC_ISSUER — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_OIDC_REDIRECT_URL — config — owner: platform — target: v1.1 — effort: S
+- [ ] XEEM_WEBHOOK_ALLOW_PRIVATE — config — owner: platform — target: v1.1 — effort: S
 - [ ] SENTRY_DSN — config — owner: platform — target: v1.1 — effort: S
 - [ ] SENTRY_RELEASE — config — owner: platform — target: v1.1 — effort: S
 - [ ] UPSTASH_REDIS_REST_TOKEN — config — owner: platform — target: v1.1 — effort: S

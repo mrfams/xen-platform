@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 func TestParseTraceparent(t *testing.T) {
@@ -54,7 +54,7 @@ func TestTracerMiddleware(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	tr := NewTracer(srv.URL, "flow-api", "flow-api@test", "test")
+	tr := NewTracer(srv.URL, "xeem-api", "xeem-api@test", "test")
 	var seen Trace
 	h := tr.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = TraceFrom(r.Context())
@@ -84,7 +84,7 @@ func TestTracerMiddleware(t *testing.T) {
 	raw, _ := json.Marshal(got)
 	mu.Unlock()
 	s := string(raw)
-	for _, want := range []string{"resourceSpans", "flow-api@test", "flow-api", "GET /v1/employees", "upstream", "req-1"} {
+	for _, want := range []string{"resourceSpans", "xeem-api@test", "xeem-api", "GET /v1/employees", "upstream", "req-1"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("span missing %q: %s", want, s)
 		}
@@ -95,7 +95,7 @@ func TestTracerMiddleware(t *testing.T) {
 }
 
 func TestTracerRootSpan(t *testing.T) {
-	tr := NewTracer("", "flow-api", "rel", "env")
+	tr := NewTracer("", "xeem-api", "rel", "env")
 	rec := &statusRecorder{ResponseWriter: httptest.NewRecorder(), status: 503}
 	_ = rec
 	body := tr.BuildOTLPSpan(spanInfo{TraceID: "t", SpanID: "s", Name: "GET /x", Method: "GET", Path: "/x", Status: 503, Start: time.Now(), End: time.Now()})
@@ -104,7 +104,7 @@ func TestTracerRootSpan(t *testing.T) {
 	if !strings.Contains(s, `"code":2`) {
 		t.Errorf("5xx should be error status: %s", s)
 	}
-	if !strings.Contains(s, `"flow.trace.origin"`) || !strings.Contains(s, `"root"`) {
+	if !strings.Contains(s, `"xeem.trace.origin"`) || !strings.Contains(s, `"root"`) {
 		t.Errorf("root span should mark origin=root: %s", s)
 	}
 }
@@ -141,12 +141,12 @@ func TestMetricsMiddlewareAndPrometheus(t *testing.T) {
 	m.WritePrometheus(&buf)
 	out := buf.String()
 	for _, want := range []string{
-		`flow_http_requests_total{method="GET",route="/v1/employees",status="200"} 1`,
-		`flow_http_requests_total{method="GET",route="/v1/employees/{id}",status="200"} 1`,
-		`flow_http_requests_total{method="GET",route="/v1/fail",status="500"} 1`,
-		`flow_http_request_duration_seconds_bucket{method="GET",route="/v1/fail",le="+Inf"} 1`,
-		`flow_business_events_total{event="pay_run.posted"} 1`,
-		`flow_metrics_uptime_seconds`,
+		`xeem_http_requests_total{method="GET",route="/v1/employees",status="200"} 1`,
+		`xeem_http_requests_total{method="GET",route="/v1/employees/{id}",status="200"} 1`,
+		`xeem_http_requests_total{method="GET",route="/v1/fail",status="500"} 1`,
+		`xeem_http_request_duration_seconds_bucket{method="GET",route="/v1/fail",le="+Inf"} 1`,
+		`xeem_business_events_total{event="pay_run.posted"} 1`,
+		`xeem_metrics_uptime_seconds`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("metrics missing %q\n%s", want, out)
@@ -155,9 +155,9 @@ func TestMetricsMiddlewareAndPrometheus(t *testing.T) {
 }
 
 func TestRedact(t *testing.T) {
-	in := "user jane.doe@example.com sent Bearer abc.def-123 and key flow_sk_abc123 to /path"
+	in := "user jane.doe@example.com sent Bearer abc.def-123 and key xeem_sk_abc123 to /path"
 	out := Redact(in)
-	for _, leak := range []string{"jane.doe@example.com", "abc.def-123", "flow_sk_abc123"} {
+	for _, leak := range []string{"jane.doe@example.com", "abc.def-123", "xeem_sk_abc123"} {
 		if strings.Contains(out, leak) {
 			t.Errorf("redaction leaked %q: %s", leak, out)
 		}
@@ -193,7 +193,7 @@ func TestBusinessEvent(t *testing.T) {
 }
 
 func TestRecordDBSpanHasTenantAndActor(t *testing.T) {
-	tr := NewTracer("http://collector.invalid", "flow-api", "rel@1", "test")
+	tr := NewTracer("http://collector.invalid", "xeem-api", "rel@1", "test")
 	var body []byte
 	tr.Client = &http.Client{Transport: rtFunc(func(r *http.Request) (*http.Response, error) {
 		body, _ = io.ReadAll(r.Body)

@@ -3,9 +3,9 @@ package main
 import (
 	"fmt"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 func lifeScenariosD() []scenario {

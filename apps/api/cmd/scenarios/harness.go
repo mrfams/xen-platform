@@ -1,4 +1,4 @@
-// Command scenarios runs the FLOW scenario catalogue against the real
+// Command scenarios runs the XEEM scenario catalogue against the real
 // backend services and a real Postgres database. It records every
 // scenario (pass, defect, gap) so the run can be repeated later.
 package main
@@ -16,17 +16,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/httpapi"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
-	"flow/api/internal/pack"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpapi"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/pack"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 // Res is one scenario result.

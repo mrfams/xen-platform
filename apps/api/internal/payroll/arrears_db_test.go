@@ -8,18 +8,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
 )
 
 // TestPostArrearsInputDB proves on real Postgres that arrears become one
 // approved input in the next period: an earning for a raise, a deduction for
 // a cut, refused when posted twice, and refused for the agent.
 func TestPostArrearsInputDB(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run arrears DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run arrears DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

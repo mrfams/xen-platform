@@ -151,8 +151,8 @@ func (e *env) auditPayrollAdmin() error {
 	if code == 200 && (prepID == "" || !strings.Contains(raw, `"ready":true`) || !strings.Contains(raw, `"gross_cents":5000000`) || !strings.Contains(raw, `"net_cents":3616730`)) {
 		fail("filing prep wrong: %s", trunc(raw, 240))
 	}
-	oldFiling := os.Getenv("FLOW_FILING_ENABLED")
-	_ = os.Setenv("FLOW_FILING_ENABLED", "true")
+	oldFiling := os.Getenv("XEEM_FILING_ENABLED")
+	_ = os.Setenv("XEEM_FILING_ENABLED", "true")
 	if prepID != "" {
 		code, raw = call("filing prep submit-local", token, "POST", "/v1/payroll/filing-prep/"+prepID+"/submit-local", "{}", http.StatusOK)
 		if code == 200 && (!strings.Contains(raw, `"status":"submitted_local"`) || !strings.Contains(raw, `"receipt":"LOCAL-`)) {
@@ -160,9 +160,9 @@ func (e *env) auditPayrollAdmin() error {
 		}
 	}
 	if oldFiling == "" {
-		_ = os.Unsetenv("FLOW_FILING_ENABLED")
+		_ = os.Unsetenv("XEEM_FILING_ENABLED")
 	} else {
-		_ = os.Setenv("FLOW_FILING_ENABLED", oldFiling)
+		_ = os.Setenv("XEEM_FILING_ENABLED", oldFiling)
 	}
 	code, raw = call("filing prep list", token, "GET", "/v1/payroll/filing-prep?year=2026", "", http.StatusOK)
 	if code == 200 && !strings.Contains(raw, `"submitted_local"`) {

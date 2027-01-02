@@ -1,17 +1,17 @@
-# Flow — Enterprise Readiness Assessment
+# Xeem — Enterprise Readiness Assessment
 
 Date: 2026-12-26. Owner: platform. Status: living document, update as gaps close.
 
-This file is the map from where Flow is today to a real company that ships
+This file is the map from where Xeem is today to a real company that ships
 to thousands or hundreds of thousands of organisations. It is not a feature
 list. It covers the things a buyer, an auditor, and a paying customer at
 scale will ask about: security, compliance, reliability, operability, and
 release discipline. Repo cleanup and polish come after these items are
 closed (see "Repo hygiene", last section).
 
-## 1. Where Flow is today (honest)
+## 1. Where Xeem is today (honest)
 
-Flow is a multi-tenant ERP (HR, payroll, accounting, agentic layer) with
+Xeem is a multi-tenant ERP (HR, payroll, accounting, agentic layer) with
 a strong, tested core. It is not a toy. The evidence:
 
 - 84 SQL migrations, forced RLS on tenant tables, tenant comes from the
@@ -378,7 +378,7 @@ launch. Items:
   review.
 - Monorepo tooling: consider Turborepo/Nx for build caching if build
   times grow (not needed now).
-- Naming: product is "Flow"; admin app is "Xen Admin"; internal package
+- Naming: product is "Xeem"; admin app is "Xen Admin"; internal package
   paths say `xenadmin`. Decide on one brand and rename consistently.
 
 ## 10. Prioritised roadmap
@@ -434,7 +434,7 @@ launch. Items:
    RTO/RPO and data residency are documented.
 5. Whether HR/payroll data stays in the same DB as accounting or splits
    by module later (affects isolation and compliance).
-6. Brand: "Flow" vs "Xen" for the admin app and internal packages.
+6. Brand: "Xeem" vs "Xen" for the admin app and internal packages.
 
 ## 12. How to use this document
 

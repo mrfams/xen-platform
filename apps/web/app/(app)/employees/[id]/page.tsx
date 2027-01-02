@@ -5,7 +5,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Person",
-  description: "One person's record in Flow: details, contracts, documents, leave, and more.",
+  description: "One person's record in Xeem: details, contracts, documents, leave, and more.",
   robots: { index: false, follow: false },
 };
 

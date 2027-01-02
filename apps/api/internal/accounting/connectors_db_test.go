@@ -15,20 +15,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
 )
 
 // TestConnectorsDB proves on real Postgres: connector save and list (secret
 // never returned), bank feed fetch and import into bank lines, Stripe webhook
 // signature check, duplicate event handling and billing state.
 func TestConnectorsDB(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run connectors DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run connectors DB test")
 	}
-	t.Setenv("FLOW_FIELD_KEY", strings.Repeat("ab", 32))
+	t.Setenv("XEEM_FIELD_KEY", strings.Repeat("ab", 32))
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)
 	if err != nil {
@@ -92,7 +92,7 @@ func TestConnectorsDB(t *testing.T) {
 	}
 
 	// Bank feed: httptest CSV server; local URLs allowed only with the test flag.
-	t.Setenv("FLOW_WEBHOOK_ALLOW_PRIVATE", "1")
+	t.Setenv("XEEM_WEBHOOK_ALLOW_PRIVATE", "1")
 	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer feed-token" {
 			http.Error(w, "no token", http.StatusUnauthorized)

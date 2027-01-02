@@ -67,8 +67,8 @@ export default function InviteClient({ token }: { token: string }) {
         signedIn ? {} : { name: name.trim(), email: email.trim(), password },
       );
       if (out.token) saveSession(out);
-      else if (out.tenant_id) localStorage.setItem("flow_tenant", out.tenant_id);
-      localStorage.removeItem("flow_active_chat");
+      else if (out.tenant_id) localStorage.setItem("xeem_tenant", out.tenant_id);
+      localStorage.removeItem("xeem_active_chat");
       setDone(
         out.new_account
           ? "Your account is ready. Taking you to your organization…"
@@ -76,8 +76,8 @@ export default function InviteClient({ token }: { token: string }) {
       );
       window.setTimeout(() => window.location.assign("/home"), 500);
     } catch (err: any) {
-      if (err?.status === 409 && /already have a Flow account/i.test(err?.message ?? "")) {
-        setError("This email already has a Flow account. Sign in to accept the invitation.");
+      if (err?.status === 409 && /already have a Xeem account/i.test(err?.message ?? "")) {
+        setError("This email already has a Xeem account. Sign in to accept the invitation.");
       } else if (err?.status === 409 && /already a member/i.test(err?.message ?? "")) {
         setError("You are already a member of this organization.");
       } else {
@@ -111,7 +111,7 @@ export default function InviteClient({ token }: { token: string }) {
       <div className="invite-top">
         <Link href="/" className="brand-lockup" style={{ textDecoration: "none" }}>
           <span className="brand-mark">F</span>
-          <span className="brand-name">Flow</span>
+          <span className="brand-name">Xeem</span>
         </Link>
       </div>
       <section className="invite-card" aria-live="polite">
@@ -129,7 +129,7 @@ export default function InviteClient({ token }: { token: string }) {
                 Sign in
               </Link>
               <Link href="/" className="ghost">
-                Go to Flow home
+                Go to Xeem home
               </Link>
             </div>
           </>
@@ -176,10 +176,10 @@ export default function InviteClient({ token }: { token: string }) {
                 </div>
                 <div className="invite-actions">
                   <Link href={storedToken() ? "/home" : "/login"} className="primary">
-                    {storedToken() ? "Open Flow" : "Sign in"}
+                    {storedToken() ? "Open Xeem" : "Sign in"}
                   </Link>
                   <Link href="/" className="ghost">
-                    Flow home
+                    Xeem home
                   </Link>
                 </div>
               </>
@@ -199,7 +199,7 @@ export default function InviteClient({ token }: { token: string }) {
               ) : (
                 <>
                   <div className="invite-note">
-                    Signed in as <b>{meEmail || "your Flow account"}</b>. Accept to join this
+                    Signed in as <b>{meEmail || "your Xeem account"}</b>. Accept to join this
                     organization. Your account and other organizations stay the same.
                   </div>
                   <div className="invite-actions">
@@ -225,8 +225,8 @@ export default function InviteClient({ token }: { token: string }) {
             ) : preview.account_exists ? (
               <>
                 <div className="invite-note">
-                  This email already has a Flow account. Sign in to that account to accept this
-                  invitation. Flow never creates a second account for the same email.
+                  This email already has a Xeem account. Sign in to that account to accept this
+                  invitation. Xeem never creates a second account for the same email.
                 </div>
                 <div className="invite-actions">
                   <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className="primary">
@@ -290,7 +290,7 @@ export default function InviteClient({ token }: { token: string }) {
                   />
                 </div>
                 <p className="invite-note">
-                  Create your Flow account to join this organization. The person who invited you
+                  Create your Xeem account to join this organization. The person who invited you
                   will see your name and email in the member list.
                 </p>
                 <div className="invite-actions">
@@ -311,7 +311,7 @@ export default function InviteClient({ token }: { token: string }) {
 
             {pending && !signedIn && !preview.account_exists && (
               <p className="invite-foot">
-                Already have a Flow account?{" "}
+                Already have a Xeem account?{" "}
                 <Link href={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link> to accept.
               </p>
             )}
@@ -326,7 +326,7 @@ export default function InviteClient({ token }: { token: string }) {
         ) : null}
       </section>
       <p className="invite-legal">
-        Flow keeps each organization separate. Your personal account is not tied to one
+        Xeem keeps each organization separate. Your personal account is not tied to one
         organization.
       </p>
     </main>

@@ -1,8 +1,8 @@
 # Connectors, billing webhooks and MCP access
 
-Connectors bring outside data into Flow or send Flow notices out. A manager
+Connectors bring outside data into Xeem or send Xeem notices out. A manager
 or above saves them. The agent actor type is refused. Secrets are sealed with
-`FLOW_FIELD_KEY` and never returned by the API.
+`XEEM_FIELD_KEY` and never returned by the API.
 
 Routes are listed in `docs/engineering/API-REFERENCE.md` (group "Connectors,
 billing and MCP"). Main ones:
@@ -21,7 +21,7 @@ billing and MCP"). Main ones:
 ## Kinds
 
 - **bank_feed**: config `feed_url` (public https; http/local only with
-  `FLOW_WEBHOOK_ALLOW_PRIVATE=1` in tests), optional `bank_account_id`,
+  `XEEM_WEBHOOK_ALLOW_PRIVATE=1` in tests), optional `bank_account_id`,
   `stmt_balance_cents`. Secret is sent as `Authorization: Bearer ...`.
   The CSV needs columns `date, description, amount_cents` (or debit/credit).
   Each sync creates a reconciliation and imports the lines with the normal
@@ -43,7 +43,7 @@ billing and MCP"). Main ones:
 ## MCP access
 
 `POST /v1/mcp` speaks MCP Streamable HTTP (JSON-RPC 2.0). It uses normal API
-auth: `Authorization: Bearer flow_sk_...` or a session. Tenant isolation,
+auth: `Authorization: Bearer xeem_sk_...` or a session. Tenant isolation,
 roles, permissions and key scopes apply to every call. Only read tools are
 exposed:
 

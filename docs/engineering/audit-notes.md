@@ -1,13 +1,13 @@
 # Audit findings 2026-12-13 (continue here if interrupted)
 
 Agent (apps/agent/src):
-1. storage.ts localDir(): default candidate is dist/../../data/files = apps/agent/data/files only if exists; else first candidate dist/../../ = apps/data/files (wrong). Writes and reads use same function now, but uploads from older run orphaned. Fix: resolve relative to repo/apps/agent root properly for both src and dist, and env override FLOW_LOCAL_FILES_DIR.
+1. storage.ts localDir(): default candidate is dist/../../data/files = apps/agent/data/files only if exists; else first candidate dist/../../ = apps/data/files (wrong). Writes and reads use same function now, but uploads from older run orphaned. Fix: resolve relative to repo/apps/agent root properly for both src and dist, and env override XEEM_LOCAL_FILES_DIR.
 2. judge.ts: exception message leaked into user-facing reason (raw error slice). Fix: plain reason only.
 3. judge.ts cache unbounded Map. Fix: cap size (delete oldest).
 4. judge.ts: resume with edited args uses new key - ok. But judge result cached per toolCallId only; gate re-run on resume with same args ok.
 5. erp.ts callErpAction: mutates caller args (delete a[p]) - gate re-runs/middleware may reuse object. Fix: copy.
 6. erp.ts fillPath throws - call_action tool lets it throw to model framework. Fix: catch in callActionTool and return FAILED text. Also fetch network throw uncaught.
-7. server.ts: modelSpec taken from client body (req.body.model) - user-chosen model. User rule: server decides FLOW_MODEL only. Fix: ignore client model everywhere messages/resume/create; keep chat.model column set to config.model. Config check endpoint keep auth.
+7. server.ts: modelSpec taken from client body (req.body.model) - user-chosen model. User rule: server decides XEEM_MODEL only. Fix: ignore client model everywhere messages/resume/create; keep chat.model column set to config.model. Config check endpoint keep auth.
 8. server.ts verifyToken: no timeout on fetch to Go. Add AbortSignal.timeout(10000).
 9. server.ts: no JSON error handler for malformed JSON / multer limit / express 404 -> HTML errors leak to API client. Add error middleware + 404 JSON short text.
 10. server.ts DELETE chat: db rows cascade, but file bytes on local disk orphaned; R2 objects orphaned. Fix: list files before delete, delete bytes best-effort (add deleteFileBytes storage fn; local unlink, R2 DeleteObject).

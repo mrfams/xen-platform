@@ -1,4 +1,4 @@
-# Flow SLO, SLI, and Error Budget policy (item 2.7)
+# Xeem SLO, SLI, and Error Budget policy (item 2.7)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO. Review: monthly.
 

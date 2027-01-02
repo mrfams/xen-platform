@@ -3,7 +3,7 @@
 set -u
 API=http://localhost:8080
 LOGIN=$(curl -s -X POST "$API/v1/auth/login" -H 'content-type: application/json' \
-  -d '{"email":"owner@flow.test","password":"FlowDemo!2026"}')
+  -d '{"email":"owner@xeem.test","password":"XeemDemo!2026"}')
 TOKEN=$(printf '%s' "$LOGIN" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 if [ -z "$TOKEN" ]; then
   echo "login failed: $LOGIN"

@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 
 export type Locale = "en" | "es" | "fr";
 
-const STORAGE_KEY = "flow.locale";
+const STORAGE_KEY = "xeem.locale";
 
 const messages: Record<Locale, Record<string, string>> = {
   en: {},

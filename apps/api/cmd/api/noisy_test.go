@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/ratelimit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/ratelimit"
 )
 
 // fakeUpstash answers the two commands the limiter pipeline sends: INCR and

@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
 // Rival parity additions (migration 0037), built after the competitor

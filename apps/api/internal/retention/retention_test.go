@@ -7,17 +7,17 @@ import (
 	"testing"
 	"time"
 
-	"flow/api/internal/db"
-	"flow/api/internal/migrations"
-	"flow/api/internal/retention"
+	"xeem/api/internal/db"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/retention"
 )
 
 // TestRetentionRun deletes only rows past their keep time and leaves fresh
-// rows alone. It is skipped when FLOW_TEST_DATABASE_URL is unset.
+// rows alone. It is skipped when XEEM_TEST_DATABASE_URL is unset.
 func TestRetentionRun(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run retention DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run retention DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/hr"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/hr"
 )
 
 func lifeScenariosE() []scenario {

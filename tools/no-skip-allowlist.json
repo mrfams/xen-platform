@@ -2,83 +2,83 @@
   "allowed": [
     {
       "file": "apps/api/internal/accounting/close_db_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run close checklist DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run close checklist DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/accounting/connectors_db_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run connectors DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run connectors DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/accounting/vatfiling_db_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run VAT filing DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run VAT filing DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/accounting/writeoff_db_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run write-off DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run write-off DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/accounting/webhooks_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run webhook delivery DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run webhook delivery DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/app/app_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run DB integration tests",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run DB integration tests",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/httpapi/foundation_flow_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run HTTP foundation flow test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run HTTP foundation flow test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/httpapi/golden_flow_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run HTTP golden flow test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run HTTP golden flow test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/httpapi/tenant_lifecycle_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run company lifecycle HTTP test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run company lifecycle HTTP test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/httpapi/tenant_matrix_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run HTTP tenant/role integration tests",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run HTTP tenant/role integration tests",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/migrations/schema_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run the schema evidence test",
-      "reason": "DB evidence guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run the schema evidence test",
+      "reason": "DB evidence guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/pack/versioning_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run pack versioning DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run pack versioning DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/payroll/arrears_db_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run arrears DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run arrears DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/payroll/versioning_db_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run payroll rule version DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run payroll rule version DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/retention/retention_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run retention DB test",
-      "reason": "DB integration guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run retention DB test",
+      "reason": "DB integration guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     },
     {
       "file": "apps/api/internal/xenadmin/schema_test.go",
-      "skip": "set FLOW_TEST_DATABASE_URL to run the admin schema evidence test",
-      "reason": "DB evidence guard; CI sets FLOW_TEST_DATABASE_URL so the test runs."
+      "skip": "set XEEM_TEST_DATABASE_URL to run the admin schema evidence test",
+      "reason": "DB evidence guard; CI sets XEEM_TEST_DATABASE_URL so the test runs."
     }
   ]
 }

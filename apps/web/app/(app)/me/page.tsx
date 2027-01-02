@@ -446,7 +446,7 @@ export default function MePage() {
               </form>
               <h3 style={{ marginTop: 20 }}>Request a bank change</h3>
               <p style={{ margin: "4px 0" }}>
-                Flow keeps only the last 4 digits. HR approves the change first.
+                Xeem keeps only the last 4 digits. HR approves the change first.
               </p>
               <form onSubmit={requestBankChange}>
                 <label>Account holder</label>

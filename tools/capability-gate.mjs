@@ -1,4 +1,4 @@
-// Capability catalog + coverage gate for Flow.
+// Capability catalog + coverage gate for Xeem.
 //
 // 1. Derives the capability inventory from the system itself (router source,
 //    permission catalog, SQL migrations, country packs, config, web pages).

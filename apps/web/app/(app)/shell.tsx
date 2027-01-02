@@ -47,7 +47,7 @@ const DESTS: Dest[] = [
     href: "/home",
     label: "Home",
     icon: <IconHome />,
-    blurb: "Your start screen: ask Flow, or check what waits for you",
+    blurb: "Your start screen: ask Xeem, or check what waits for you",
   },
   {
     href: "/waiting",
@@ -60,7 +60,7 @@ const DESTS: Dest[] = [
     href: "/chat",
     label: "Chat",
     icon: <IconBot />,
-    blurb: "Ask Flow to do work. It drafts, you approve",
+    blurb: "Ask Xeem to do work. It drafts, you approve",
   },
   {
     href: "/records",
@@ -129,7 +129,7 @@ const EXTRA_DESTS: Dest[] = [
     href: "/agents",
     label: "Agent jobs",
     icon: <IconBot />,
-    blurb: "Recurring jobs that ask Flow to prepare work",
+    blurb: "Recurring jobs that ask Xeem to prepare work",
   },
   {
     href: "/workflows",
@@ -211,13 +211,13 @@ function useBadges() {
     load();
     const t = setInterval(load, 60000);
     window.addEventListener(WAITING_EVENT, load);
-    window.addEventListener("flow-chats-changed", load);
+    window.addEventListener("xeem-chats-changed", load);
     window.addEventListener("focus", load);
     return () => {
       live = false;
       clearInterval(t);
       window.removeEventListener(WAITING_EVENT, load);
-      window.removeEventListener("flow-chats-changed", load);
+      window.removeEventListener("xeem-chats-changed", load);
       window.removeEventListener("focus", load);
     };
   }, []);
@@ -225,7 +225,7 @@ function useBadges() {
 }
 
 function openChatEvent(id: string, draft?: string) {
-  window.dispatchEvent(new CustomEvent("flow-open-chat", { detail: { id, draft: draft ?? "" } }));
+  window.dispatchEvent(new CustomEvent("xeem-open-chat", { detail: { id, draft: draft ?? "" } }));
 }
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -272,17 +272,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (localStorage.getItem("flow_side_collapsed") === "1") setCollapsed(true);
-    const w = Number(localStorage.getItem("flow_side_w"));
+    if (localStorage.getItem("xeem_side_collapsed") === "1") setCollapsed(true);
+    const w = Number(localStorage.getItem("xeem_side_w"));
     if (Number.isFinite(w) && w >= 200 && w <= 420)
       sideRef.current?.style.setProperty("--side-w", `${w}px`);
-    setActiveChat(localStorage.getItem("flow_active_chat") ?? "");
+    setActiveChat(localStorage.getItem("xeem_active_chat") ?? "");
     const onOpen = (e: Event) => {
       const id = (e as CustomEvent).detail?.id ?? "";
       setActiveChat(id);
     };
-    window.addEventListener("flow-open-chat", onOpen);
-    return () => window.removeEventListener("flow-open-chat", onOpen);
+    window.addEventListener("xeem-open-chat", onOpen);
+    return () => window.removeEventListener("xeem-open-chat", onOpen);
   }, []);
 
   useEffect(() => {
@@ -299,13 +299,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // page in the app announced the same title.
   useEffect(() => {
     const hit = ALL_DESTS.find((d) => pathname === d.href || pathname.startsWith(d.href + "/"));
-    document.title = hit ? `${hit.label} — Flow` : "Flow";
+    document.title = hit ? `${hit.label} — Xeem` : "Xeem";
   }, [pathname]);
 
   useEffect(() => {
     const onChanged = () => void loadConvs();
-    window.addEventListener("flow-chats-changed", onChanged);
-    return () => window.removeEventListener("flow-chats-changed", onChanged);
+    window.addEventListener("xeem-chats-changed", onChanged);
+    return () => window.removeEventListener("xeem-chats-changed", onChanged);
   }, [loadConvs]);
 
   useEffect(() => {
@@ -317,20 +317,20 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           setOrgs(t);
           const cur =
             t.find((x) => x.active) ??
-            t.find((x) => x.tenant_id === localStorage.getItem("flow_tenant")) ??
+            t.find((x) => x.tenant_id === localStorage.getItem("xeem_tenant")) ??
             t[0];
           if (cur) {
             setTenantName(cur.name);
             setRole(cur.role ?? "");
             setActiveOrgId(cur.tenant_id);
-            localStorage.setItem("flow_tenant", cur.tenant_id);
+            localStorage.setItem("xeem_tenant", cur.tenant_id);
             setMoneyCurrency(cur.currency);
           }
         })
         .catch(() => {});
     }
-    window.addEventListener("flow-org-changed", onOrgChanged);
-    return () => window.removeEventListener("flow-org-changed", onOrgChanged);
+    window.addEventListener("xeem-org-changed", onOrgChanged);
+    return () => window.removeEventListener("xeem-org-changed", onOrgChanged);
   }, []);
 
   useEffect(() => {
@@ -352,10 +352,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         });
     };
     loadSetup();
-    window.addEventListener("flow-onboarding-changed", loadSetup);
+    window.addEventListener("xeem-onboarding-changed", loadSetup);
     return () => {
       live = false;
-      window.removeEventListener("flow-onboarding-changed", loadSetup);
+      window.removeEventListener("xeem-onboarding-changed", loadSetup);
     };
   }, [pathname]);
 
@@ -374,7 +374,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       const out = await agentApi.patchChat(id, { title });
       setConvs((prev) => prev.map((c) => (c.id === id ? { ...c, title: out.title ?? title } : c)));
       window.dispatchEvent(
-        new CustomEvent("flow-chat-renamed", { detail: { id, title: out.title ?? title } }),
+        new CustomEvent("xeem-chat-renamed", { detail: { id, title: out.title ?? title } }),
       );
     } catch (e: any) {
       setChatErr(userActionFor(e));
@@ -389,12 +389,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       setChatMenuId("");
       setConvs((prev) => prev.filter((c) => c.id !== id));
       try {
-        localStorage.removeItem(`flow_draft:${id}`);
+        localStorage.removeItem(`xeem_draft:${id}`);
       } catch {
         /* ignore */
       }
-      if (id === activeChat || localStorage.getItem("flow_active_chat") === id) {
-        localStorage.removeItem("flow_active_chat");
+      if (id === activeChat || localStorage.getItem("xeem_active_chat") === id) {
+        localStorage.removeItem("xeem_active_chat");
         setActiveChat("");
         if (pathname === "/chat") {
           router.push("/chat");
@@ -441,7 +441,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         setTenantName(m.organization?.name ?? "");
         setRole(m.role ?? "");
         setActiveOrgId(m.tenant_id ?? "");
-        localStorage.setItem("flow_tenant", m.tenant_id ?? "");
+        localStorage.setItem("xeem_tenant", m.tenant_id ?? "");
         setMoneyCurrency(m.organization?.currency);
         return api.tenants();
       })
@@ -451,13 +451,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           setOrgs(t);
           const cur =
             t.find((x) => x.active) ??
-            t.find((x) => x.tenant_id === localStorage.getItem("flow_tenant")) ??
+            t.find((x) => x.tenant_id === localStorage.getItem("xeem_tenant")) ??
             t[0];
           if (cur) {
             setTenantName(cur.name);
             setRole(cur.role ?? "");
             setActiveOrgId(cur.tenant_id);
-            localStorage.setItem("flow_tenant", cur.tenant_id);
+            localStorage.setItem("xeem_tenant", cur.tenant_id);
             setMoneyCurrency(cur.currency);
           }
         }
@@ -518,7 +518,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   function toggleCollapse() {
     setCollapsed((c) => {
-      localStorage.setItem("flow_side_collapsed", c ? "0" : "1");
+      localStorage.setItem("xeem_side_collapsed", c ? "0" : "1");
       return !c;
     });
   }
@@ -537,8 +537,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     setChatErr("");
     try {
       const out = await api.switchOrg(tenantId);
-      localStorage.setItem("flow_tenant", out.tenant_id);
-      localStorage.removeItem("flow_active_chat");
+      localStorage.setItem("xeem_tenant", out.tenant_id);
+      localStorage.removeItem("xeem_active_chat");
       setOrgOpen(false);
       window.location.assign("/home");
     } catch (e: any) {
@@ -549,7 +549,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   function newChat(draft?: string) {
     setNewMenuOpen(false);
-    localStorage.removeItem("flow_active_chat");
+    localStorage.removeItem("xeem_active_chat");
     setActiveChat("");
     router.push(draft ? `/chat?draft=${encodeURIComponent(draft)}` : "/chat");
     openChatEvent("", draft);
@@ -568,7 +568,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      localStorage.setItem("flow_side_w", String(Math.round(side.getBoundingClientRect().width)));
+      localStorage.setItem("xeem_side_w", String(Math.round(side.getBoundingClientRect().width)));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -594,7 +594,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <div className="side-brand">
           <span className="brand-lockup">
             <span className="brand-mark">F</span>
-            <span className="brand-name">Flow</span>
+            <span className="brand-name">Xeem</span>
           </span>
           <button
             className="icon-btn side-collapse-toggle"
@@ -705,7 +705,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {!setupDone && (
             <Link href="/onboarding" className="navrow setup-nav" title="Company setup">
               <IconSpark />
-              <span className="nav-label">Set up Flow</span>
+              <span className="nav-label">Set up Xeem</span>
             </Link>
           )}
         </nav>
@@ -760,7 +760,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           )}
           {convs.length === 0 ? (
             <p className="muted" style={{ padding: "2px 11px", fontSize: 12.5, lineHeight: 1.5 }}>
-              No chats yet. Ask Flow below.
+              No chats yet. Ask Xeem below.
             </p>
           ) : (
             convs.map((c) => {
@@ -793,7 +793,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       className="session"
                       title={c.title || "New conversation"}
                       onClick={() => {
-                        localStorage.setItem("flow_active_chat", c.id);
+                        localStorage.setItem("xeem_active_chat", c.id);
                         setActiveChat(c.id);
                         openChatEvent(c.id);
                         setMobileOpen(false);
@@ -851,7 +851,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   href="/onboarding"
                   onClick={() => setUserMenuOpen(false)}
                 >
-                  <IconSpark /> Set up Flow
+                  <IconSpark /> Set up Xeem
                 </Link>
                 <Link
                   className="pop-option"
@@ -884,7 +884,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         onPointerDown={onResizeStart}
         onDoubleClick={() => {
           sideRef.current?.style.removeProperty("--side-w");
-          localStorage.removeItem("flow_side_w");
+          localStorage.removeItem("xeem_side_w");
         }}
       />
 
@@ -997,7 +997,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           }}
           onOpenChat={(id) => {
             setPaletteOpen(false);
-            localStorage.setItem("flow_active_chat", id);
+            localStorage.setItem("xeem_active_chat", id);
             setActiveChat(id);
             router.push(`/chat?c=${id}`);
             openChatEvent(id);

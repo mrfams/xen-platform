@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/hr"
+	"xeem/api/internal/hr"
 )
 
 func hrOrgScenarios() []scenario {

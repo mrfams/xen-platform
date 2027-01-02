@@ -1,4 +1,4 @@
-# Flow Release Policy and Environments (items 5.1 and 5.6)
+# Xeem Release Policy and Environments (items 5.1 and 5.6)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO.
 

@@ -8,12 +8,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
-// SCIM 2.0 Groups. Flow mirrors IdP groups and their member user IDs so
-// provisioning tools can push and read groups. Groups do not grant Flow
+// SCIM 2.0 Groups. Xeem mirrors IdP groups and their member user IDs so
+// provisioning tools can push and read groups. Groups do not grant Xeem
 // permissions; roles stay on the User resource.
 
 const (

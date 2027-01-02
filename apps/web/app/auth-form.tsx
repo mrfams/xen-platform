@@ -62,7 +62,7 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
       } else if (mode === "signup") {
         router.push("/onboarding");
       } else {
-        router.push(localStorage.getItem("flow_open_chat") === "1" ? "/chat" : "/home");
+        router.push(localStorage.getItem("xeem_open_chat") === "1" ? "/chat" : "/home");
       }
     } catch (err: any) {
       if (err?.status === 429) {
@@ -82,7 +82,7 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
       <section className="auth-brand" aria-hidden>
         <div className="auth-logo">
           <span className="brand-mark">F</span>
-          <span className="auth-logo-name">Flow</span>
+          <span className="auth-logo-name">Xeem</span>
         </div>
         <div className="auth-pitch">
           <h1>
@@ -91,7 +91,7 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
             Approved by people.
           </h1>
           <p>
-            Payroll, people, money, and the books — one workspace. Flow reads and drafts. It brings
+            Payroll, people, money, and the books — one workspace. Xeem reads and drafts. It brings
             the result to you. Nothing changes without your OK.
           </p>
         </div>
@@ -113,11 +113,11 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
         <form className="auth-card" onSubmit={submit}>
           <div className="auth-mobile">
             <span className="brand-mark">F</span>
-            <span style={{ fontWeight: 650, letterSpacing: "-0.02em" }}>Flow</span>
+            <span style={{ fontWeight: 650, letterSpacing: "-0.02em" }}>Xeem</span>
           </div>
           <h2>{mode === "login" ? "Welcome back" : "Create your workspace"}</h2>
           {mode === "login" && (
-            <p className="auth-sub">Sign in to see what Flow has ready for you.</p>
+            <p className="auth-sub">Sign in to see what Xeem has ready for you.</p>
           )}
           {/* Signup subtitle commented out to keep the form on one screen:
           <p className="auth-sub">Create your workspace. Only the name is required. You can add details later.</p>
@@ -199,7 +199,7 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
           {!error && params.get("error") && (
             <div className="error" role="alert" style={{ marginTop: 14 }}>
               {params.get("error") === "oidc_no_account"
-                ? "No Flow account exists for that email yet. Ask your admin to add you."
+                ? "No Xeem account exists for that email yet. Ask your admin to add you."
                 : params.get("error")?.startsWith("sso_")
                   ? "SSO sign-in did not complete. Check your work email, or ask your admin to check the SSO settings."
                   : "Google sign-in failed. Try again or use your password."}
@@ -243,10 +243,10 @@ function AuthInner({ mode }: { mode: "login" | "signup" }) {
             {busy ? "Working…" : mode === "login" ? "Log in" : "Create account"}
           </button>
           <p className="auth-note">
-            Flow never approves its own work. Money and changes wait for a person to sign off.
+            Xeem never approves its own work. Money and changes wait for a person to sign off.
           </p>
           <p className="auth-note" style={{ marginTop: 10 }}>
-            <Link href="/">← Back to flow home</Link>
+            <Link href="/">← Back to Xeem home</Link>
           </p>
         </form>
       </section>

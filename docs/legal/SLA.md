@@ -1,4 +1,4 @@
-# Flow Service Level Agreement (Template)
+# Xeem Service Level Agreement (Template)
 
 Version: 1.0-draft, 2026-12-26. Needs legal review before customer use.
 
@@ -19,8 +19,8 @@ in 5 consecutive one-minute samples, excluding:
 - scheduled maintenance announced 48 hours ahead;
 - customer misuse, suspension, or customer-side network issues;
 - force majeure;
-- third-party services outside Flow's control? No — subprocessor outages
-  count against Flow unless caused by force majeure.
+- third-party services outside Xeem's control? No — subprocessor outages
+  count against Xeem unless caused by force majeure.
 
 ## 2. Support response
 
@@ -41,7 +41,7 @@ If monthly uptime falls below the target, Customer may request credits:
 
 ## 4. Exclusions and changes
 
-- Flow may update this SLA with 30 days notice; changes do not apply
+- Xeem may update this SLA with 30 days notice; changes do not apply
   retroactively.
 - Emergency maintenance may be done without notice to protect security or
   availability, counted as unavailable only if it exceeds 30 minutes.

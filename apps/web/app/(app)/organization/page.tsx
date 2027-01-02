@@ -222,7 +222,7 @@ export default function OrganizationPage() {
           ? out.custom_fields.map((f) => ({ label: f.label ?? "", value: f.value ?? "" }))
           : [],
       );
-      window.dispatchEvent(new Event("flow-org-changed"));
+      window.dispatchEvent(new Event("xeem-org-changed"));
       setMsg("Organization profile saved.");
     } catch (err: any) {
       setError(userActionFor(err));

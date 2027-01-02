@@ -11,13 +11,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/money"
-	"flow/api/internal/outbox"
-	"flow/api/internal/rulcalc"
-	"flow/api/internal/rules"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/money"
+	"xeem/api/internal/outbox"
+	"xeem/api/internal/rulcalc"
+	"xeem/api/internal/rules"
 )
 
 // Service operates on pay runs.

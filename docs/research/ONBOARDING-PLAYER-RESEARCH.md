@@ -72,7 +72,7 @@ Personalises setup by subscription, use case, current state. Does first the step
 4. Steps run in order, but many can wait: bank verification takes 1-2 days, tax/VAT can stay unset until registered, departments and extra locations can be added later, employees can be invited to fill their own details.
 5. Agentic versions: user speaks in plain words; agent drafts section by section; shows what exists vs what it will create; asks only for missing facts; never guesses tax/legal facts; applies only on confirm; missing items become tasks for later.
 
-## Where current Flow /setup fails this pattern
+## Where current Xeem /setup fails this pattern
 
 - Asks country (as a 2-letter code), who you pay, pay frequency. That is step 2 of the pattern, with step 1 missing.
 - Never asks: legal/trading name check, organisation type, industry, number of people, address, currency, financial year end, paid before / start date.

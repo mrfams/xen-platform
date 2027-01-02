@@ -61,7 +61,7 @@ function systemPromptFor(mode: string, plan: boolean): string {
   const planLine = plan
     ? "\nPLAN MODE IS ON: Do not change anything. Read only what you need, then write a clear plan: what you found, what you would change step by step, and what you need from the user. Stop there."
     : "";
-  return `You are the Flow agent. You help with company finance, payroll, people, stock and setup work through the company's own server. The user speaks in normal words. You think, search, read, then act.
+  return `You are the Xeem agent. You help with company finance, payroll, people, stock and setup work through the company's own server. The user speaks in normal words. You think, search, read, then act.
 
 How to work:
 1. Think about what the user wants in plain words.
@@ -366,7 +366,7 @@ const ALL_TOOLS = [
 /** Gate middleware: sits in front of every tool execution. */
 function gateMiddleware() {
   return createMiddleware({
-    name: "FlowGateMiddleware",
+    name: "XeemGateMiddleware",
     wrapToolCall: async (request: any, handler: any) => {
       const toolCall = request.toolCall;
       if (!toolCall || toolCall.name !== "call_action") return handler(request);

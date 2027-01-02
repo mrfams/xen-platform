@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/pack"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/pack"
 )
 
 // ---------- Payslip body + PDF (P6.1) ----------
@@ -197,7 +197,7 @@ func (s *Service) costByDimension(ctx context.Context, q, from, to string) ([]Di
 
 // ---------- Filing status (P6.3) ----------
 // Honest labels only: installed packs are export-only until an
-// accountant verifies them. Flow never claims a filing it has not made.
+// accountant verifies them. Xeem never claims a filing it has not made.
 
 type FilingStatusRow struct {
 	PackKey    string `json:"pack_key"`
@@ -229,9 +229,9 @@ func (s *Service) FilingStatus(ctx context.Context, year int) ([]FilingStatusRow
 			status = "draft"
 		}
 		label := "export_only"
-		note := "Flow prepares the export. Send it to the authority outside Flow. No direct filing."
+		note := "Xeem prepares the export. Send it to the authority outside Xeem. No direct filing."
 		if status == "verified" {
-			note = "Rules verified by an accountant. Filing is still an export: send it to the authority outside Flow."
+			note = "Rules verified by an accountant. Filing is still an export: send it to the authority outside Xeem."
 		}
 		out = append(out, FilingStatusRow{PackKey: k, Status: status, Filing: label, Note: note, RemitCents: remit})
 	}

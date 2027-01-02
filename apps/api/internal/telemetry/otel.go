@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Trace context (W3C traceparent) ----------
@@ -157,8 +157,8 @@ func (t *Tracer) BuildOTLPSpan(s spanInfo) map[string]any {
 		{"key": "http.request.method", "value": map[string]any{"stringValue": s.Method}},
 		{"key": "url.path", "value": map[string]any{"stringValue": s.Path}},
 		{"key": "http.response.status_code", "value": map[string]any{"intValue": strconv.Itoa(s.Status)}},
-		{"key": "flow.request_id", "value": map[string]any{"stringValue": s.RequestID}},
-		{"key": "flow.trace.origin", "value": map[string]any{"stringValue": originOf(s.ParentID)}},
+		{"key": "xeem.request_id", "value": map[string]any{"stringValue": s.RequestID}},
+		{"key": "xeem.trace.origin", "value": map[string]any{"stringValue": originOf(s.ParentID)}},
 	}
 	for k, v := range s.Attrs {
 		attrs = append(attrs, map[string]any{"key": k, "value": map[string]any{"stringValue": v}})
@@ -398,8 +398,8 @@ func (m *Metrics) WritePrometheus(w io.Writer) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	fmt.Fprintf(w, "# HELP flow_http_requests_total HTTP requests handled by method, route, status.\n")
-	fmt.Fprintf(w, "# TYPE flow_http_requests_total counter\n")
+	fmt.Fprintf(w, "# HELP xeem_http_requests_total HTTP requests handled by method, route, status.\n")
+	fmt.Fprintf(w, "# TYPE xeem_http_requests_total counter\n")
 	reqKeys := make([]string, 0, len(m.requests))
 	for k := range m.requests {
 		reqKeys = append(reqKeys, k)
@@ -407,11 +407,11 @@ func (m *Metrics) WritePrometheus(w io.Writer) {
 	sort.Strings(reqKeys)
 	for _, k := range reqKeys {
 		p := strings.Split(k, "\x00")
-		fmt.Fprintf(w, "flow_http_requests_total{method=%q,route=%q,status=%q} %d\n",
+		fmt.Fprintf(w, "xeem_http_requests_total{method=%q,route=%q,status=%q} %d\n",
 			promEscape(p[0]), promEscape(p[1]), promEscape(p[2]), m.requests[k])
 	}
-	fmt.Fprintf(w, "# HELP flow_http_request_duration_seconds HTTP request latency.\n")
-	fmt.Fprintf(w, "# TYPE flow_http_request_duration_seconds histogram\n")
+	fmt.Fprintf(w, "# HELP xeem_http_request_duration_seconds HTTP request latency.\n")
+	fmt.Fprintf(w, "# TYPE xeem_http_request_duration_seconds histogram\n")
 	hKeys := make([]string, 0, len(m.hists))
 	for k := range m.hists {
 		hKeys = append(hKeys, k)
@@ -422,31 +422,31 @@ func (m *Metrics) WritePrometheus(w io.Writer) {
 		h := m.hists[k]
 		for i, le := range bucketLe {
 			leStr := strconv.FormatFloat(le, 'g', -1, 64)
-			fmt.Fprintf(w, "flow_http_request_duration_seconds_bucket{method=%q,route=%q,le=%q} %d\n",
+			fmt.Fprintf(w, "xeem_http_request_duration_seconds_bucket{method=%q,route=%q,le=%q} %d\n",
 				promEscape(p[0]), promEscape(p[1]), leStr, h.counts[i])
 		}
-		fmt.Fprintf(w, "flow_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"+Inf\"} %d\n",
+		fmt.Fprintf(w, "xeem_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"+Inf\"} %d\n",
 			promEscape(p[0]), promEscape(p[1]), h.counts[len(bucketLe)])
-		fmt.Fprintf(w, "flow_http_request_duration_seconds_sum{method=%q,route=%q} %s\n",
+		fmt.Fprintf(w, "xeem_http_request_duration_seconds_sum{method=%q,route=%q} %s\n",
 			promEscape(p[0]), promEscape(p[1]), strconv.FormatFloat(h.sum, 'f', 6, 64))
-		fmt.Fprintf(w, "flow_http_request_duration_seconds_count{method=%q,route=%q} %d\n",
+		fmt.Fprintf(w, "xeem_http_request_duration_seconds_count{method=%q,route=%q} %d\n",
 			promEscape(p[0]), promEscape(p[1]), h.total)
 	}
-	fmt.Fprintf(w, "# HELP flow_business_events_total Business events recorded in process.\n")
-	fmt.Fprintf(w, "# TYPE flow_business_events_total counter\n")
+	fmt.Fprintf(w, "# HELP xeem_business_events_total Business events recorded in process.\n")
+	fmt.Fprintf(w, "# TYPE xeem_business_events_total counter\n")
 	evKeys := make([]string, 0, len(m.events))
 	for k := range m.events {
 		evKeys = append(evKeys, k)
 	}
 	sort.Strings(evKeys)
 	for _, k := range evKeys {
-		fmt.Fprintf(w, "flow_business_events_total{event=%q} %d\n", promEscape(k), m.events[k])
+		fmt.Fprintf(w, "xeem_business_events_total{event=%q} %d\n", promEscape(k), m.events[k])
 	}
 	up := int64(time.Since(m.start).Seconds())
 	if up < 0 {
 		up = 0
 	}
-	fmt.Fprintf(w, "flow_metrics_uptime_seconds %d\n", up)
+	fmt.Fprintf(w, "xeem_metrics_uptime_seconds %d\n", up)
 }
 
 // ---------- PII redaction for logs ----------
@@ -454,10 +454,10 @@ func (m *Metrics) WritePrometheus(w io.Writer) {
 var (
 	emailRe  = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	bearerRe = regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._~+/=\-]+`)
-	apiKeyRe = regexp.MustCompile(`flow_sk_[A-Za-z0-9_\-]+`)
+	apiKeyRe = regexp.MustCompile(`(?:xeem|flow)_sk_[A-Za-z0-9_\-]+`)
 )
 
-// Redact masks emails, bearer tokens, and Flow API keys in a log line.
+// Redact masks emails, bearer tokens, and Xeem API keys in a log line.
 func Redact(s string) string {
 	s = emailRe.ReplaceAllString(s, "[email]")
 	s = bearerRe.ReplaceAllString(s, "${1}[token]")

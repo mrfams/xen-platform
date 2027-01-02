@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Subprocessors",
   description:
-    "The service providers Flow uses to run the product, what they do, and where data is processed.",
+    "The service providers Xeem uses to run the product, what they do, and where data is processed.",
 };
 
 const rows = [
@@ -76,7 +76,7 @@ export default function SubprocessorsPage() {
           </span>
           <h1 className="s-legal-title">Subprocessors</h1>
           <p className="s-lede">
-            Flow uses these providers to run the service. Each one receives only the data needed for
+            Xeem uses these providers to run the service. Each one receives only the data needed for
             its task. We sign data-processing terms with every provider before it handles customer
             data.
           </p>

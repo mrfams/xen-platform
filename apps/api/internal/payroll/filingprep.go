@@ -9,9 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/pack"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/pack"
 )
 
 // ---------- Phases 6 + 10 (prep only): filing preparation ----------
@@ -24,7 +24,7 @@ import (
 // SubmitPreparedFiling NEVER sends anything to an outside office
 // in this build. It only records a local submission state with the
 // content hash as receipt, and only when the operator has enabled
-// FLOW_FILING_ENABLED=true. Live filing stays Phase 10-last work
+// XEEM_FILING_ENABLED=true. Live filing stays Phase 10-last work
 // after real office formats are confirmed with an accountant.
 
 type FilingPrepView struct {
@@ -164,15 +164,15 @@ func (s *Service) ListFilingPreparations(ctx context.Context, year int) ([]Filin
 }
 
 // SubmitPreparedFiling records a LOCAL submission only. It refuses
-// unless FLOW_FILING_ENABLED=true, the preparation is ready, and
+// unless XEEM_FILING_ENABLED=true, the preparation is ready, and
 // the caller is a person (not the assistant). No network call is
 // ever made here; the receipt is the stored content hash.
 func (s *Service) SubmitPreparedFiling(ctx context.Context, prepID string) (FilingPrepView, error) {
 	if httpx.ActorType(ctx) == "agent" {
 		return FilingPrepView{}, httpx.BadRequest("the assistant cannot submit filings. A person in your company must do this.")
 	}
-	if !strings.EqualFold(strings.TrimSpace(os.Getenv("FLOW_FILING_ENABLED")), "true") {
-		return FilingPrepView{}, httpx.Conflict("filing submission is not switched on (FLOW_FILING_ENABLED). Prepare the file, check it with your accountant, and send it to the tax office outside Flow for now.")
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("XEEM_FILING_ENABLED")), "true") {
+		return FilingPrepView{}, httpx.Conflict("filing submission is not switched on (XEEM_FILING_ENABLED). Prepare the file, check it with your accountant, and send it to the tax office outside Xeem for now.")
 	}
 	tenantID := httpx.TenantID(ctx)
 	var v FilingPrepView

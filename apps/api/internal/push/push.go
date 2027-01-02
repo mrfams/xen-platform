@@ -1,6 +1,6 @@
 // Package push sends Firebase Cloud Messaging (FCM) notifications to Android
 // phones. It uses the FCM HTTP v1 API with a Google service account JSON in
-// FLOW_FCM_SERVICE_ACCOUNT. When that variable is empty, push is off: sends
+// XEEM_FCM_SERVICE_ACCOUNT. When that variable is empty, push is off: sends
 // return ErrNotConfigured and the API keeps working.
 package push
 
@@ -19,12 +19,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/gservice"
+	"xeem/api/internal/db"
+	"xeem/api/internal/gservice"
 )
 
-// ErrNotConfigured means FLOW_FCM_SERVICE_ACCOUNT is not set.
-var ErrNotConfigured = errors.New("push is not configured (FLOW_FCM_SERVICE_ACCOUNT is empty)")
+// ErrNotConfigured means XEEM_FCM_SERVICE_ACCOUNT is not set.
+var ErrNotConfigured = errors.New("push is not configured (XEEM_FCM_SERVICE_ACCOUNT is empty)")
 
 // Service stores device tokens and sends push messages.
 type Service struct {
@@ -105,7 +105,7 @@ func (s *Service) TokensForUser(ctx context.Context, tenantID, userID string) ([
 // returns an error to the caller's main job when push is off or fails; the
 // in-app notification is the source of truth. Returns the number sent.
 func (s *Service) NotifyUser(ctx context.Context, tenantID, userID, title, body string) int {
-	if strings.TrimSpace(os.Getenv("FLOW_FCM_SERVICE_ACCOUNT")) == "" {
+	if strings.TrimSpace(os.Getenv("XEEM_FCM_SERVICE_ACCOUNT")) == "" {
 		return 0
 	}
 	tokens, err := s.TokensForUser(ctx, tenantID, userID)
@@ -132,7 +132,7 @@ func FCMMessage(token, title, body string, data map[string]string) ([]byte, erro
 			"android": map[string]any{
 				"priority": "HIGH",
 				"notification": map[string]string{
-					"channel_id": "flow_default",
+					"channel_id": "xeem_default",
 				},
 			},
 		},
@@ -194,7 +194,7 @@ func AccessToken(ctx context.Context, client *http.Client, saJSON string, now ti
 
 // Send delivers one message to one device token with FCM HTTP v1.
 func (s *Service) Send(ctx context.Context, token, title, body string, data map[string]string) error {
-	saJSON := strings.TrimSpace(os.Getenv("FLOW_FCM_SERVICE_ACCOUNT"))
+	saJSON := strings.TrimSpace(os.Getenv("XEEM_FCM_SERVICE_ACCOUNT"))
 	if saJSON == "" {
 		return ErrNotConfigured
 	}

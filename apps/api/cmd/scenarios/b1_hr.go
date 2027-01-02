@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/payroll"
 )
 
 func hrScenarios() []scenario {

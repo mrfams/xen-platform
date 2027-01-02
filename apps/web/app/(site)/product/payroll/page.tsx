@@ -24,7 +24,7 @@ const lifecycle = [
   {
     n: "01",
     t: "Draft",
-    d: "Choose the pay group, period, and pay date. Flow pulls active people and their dated pay terms.",
+    d: "Choose the pay group, period, and pay date. Xeem pulls active people and their dated pay terms.",
   },
   {
     n: "02",
@@ -81,7 +81,7 @@ const payFeatures = [
   {
     icon: <IconAlert width={19} height={19} />,
     t: "Anomaly checks",
-    d: "Flow flags unusual changes, missing data, and mismatches before approval. You decide what is real.",
+    d: "Xeem flags unusual changes, missing data, and mismatches before approval. You decide what is real.",
   },
   {
     icon: <IconChart width={19} height={19} />,
@@ -182,7 +182,7 @@ export default function PayrollPage() {
                   Not a code branch.
                 </>
               }
-              text="Tax bands, levies, allowances, and statutory lines differ by country and change by year. Flow keeps each pack as dated, versioned data with its source and test vectors."
+              text="Tax bands, levies, allowances, and statutory lines differ by country and change by year. Xeem keeps each pack as dated, versioned data with its source and test vectors."
             />
             <ul className="s-check-list">
               <Check>
@@ -378,7 +378,7 @@ export default function PayrollPage() {
             <SectionHead
               light
               eyebrow="The honest bits"
-              title={<>What Flow does. And what stays with you.</>}
+              title={<>What Xeem does. And what stays with you.</>}
               text="Payroll touches the law and people's livelihoods. We would rather be clear than impressive."
             />
           </Reveal>
@@ -387,7 +387,7 @@ export default function PayrollPage() {
               {
                 icon: <IconScale width={19} height={19} />,
                 t: "Calculates and records",
-                d: "Flow computes gross, statutory deductions, employer cost, net pay, and posts the payroll journal to the ledger.",
+                d: "Xeem computes gross, statutory deductions, employer cost, net pay, and posts the payroll journal to the ledger.",
               },
               {
                 icon: <IconPaperclip width={19} height={19} />,
@@ -397,12 +397,12 @@ export default function PayrollPage() {
               {
                 icon: <IconShield width={19} height={19} />,
                 t: "Does not move money or file for you",
-                d: "Flow is not a bank and does not file returns with tax authorities at launch. You pay from your own bank and file with your advisers.",
+                d: "Xeem is not a bank and does not file returns with tax authorities at launch. You pay from your own bank and file with your advisers.",
               },
               {
                 icon: <IconUsers width={19} height={19} />,
                 t: "No employer-of-record service",
-                d: "Flow does not employ people on your behalf in other countries. It gives you the system to run payroll where you employ people.",
+                d: "Xeem does not employ people on your behalf in other countries. It gives you the system to run payroll where you employ people.",
               },
             ].map((g, i) => (
               <Reveal key={g.t} delay={i * 60}>
@@ -426,7 +426,7 @@ export default function PayrollPage() {
         title={<>Questions about payroll.</>}
         items={[
           {
-            q: "Can Flow run payroll in more than one country?",
+            q: "Can Xeem run payroll in more than one country?",
             a: (
               <p>
                 Yes. Country packs live today for the United States, United Kingdom, The Gambia,
@@ -441,16 +441,16 @@ export default function PayrollPage() {
               <p>
                 Rates, bands, caps, and statutory lines are stored in dated rule versions with their
                 source. Every pack carries test vectors that must pass before it installs. A new
-                rule starts as a draft until an accountable person signs it. Flow calculates; your
+                rule starts as a draft until an accountable person signs it. Xeem calculates; your
                 adviser signs off the rule.
               </p>
             ),
           },
           {
-            q: "Does Flow file statutory returns?",
+            q: "Does Xeem file statutory returns?",
             a: (
               <p>
-                Flow produces remittance reports, filing-status views, and return-ready figures from
+                Xeem produces remittance reports, filing-status views, and return-ready figures from
                 the payslip lines. It does not submit returns to authorities on your behalf at
                 launch. You or your adviser file them.
               </p>
@@ -460,9 +460,9 @@ export default function PayrollPage() {
             q: "Can we pay staff by bank or mobile money?",
             a: (
               <p>
-                Flow prepares payment runs and payment files with references per employee. You
-                settle the payment from your own bank or payment provider and record it in Flow.
-                Flow does not move funds itself.
+                Xeem prepares payment runs and payment files with references per employee. You
+                settle the payment from your own bank or payment provider and record it in Xeem.
+                Xeem does not move funds itself.
               </p>
             ),
           },
@@ -470,7 +470,7 @@ export default function PayrollPage() {
             q: "What if we make a mistake in a paid run?",
             a: (
               <p>
-                Paid runs are not deleted. Flow supports correcting or voiding a run and creating a
+                Paid runs are not deleted. Xeem supports correcting or voiding a run and creating a
                 new run with a clear trail. The audit log keeps what changed and who approved it.
               </p>
             ),

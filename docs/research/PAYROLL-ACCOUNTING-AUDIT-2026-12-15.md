@@ -6,7 +6,7 @@ Scope: payroll (`apps/api/internal/payroll`) and accounting (`apps/api/internal/
 
 Source: `docs/research/COMPETITOR-RESEARCH.md` (sections B, G, H, K) and `TODO.md` parity plan (Phases 3-5, 7-8). Verdicts are Meet / Partial / Miss.
 
-### Payroll — Meet (Flow has the same core job)
+### Payroll — Meet (Xeem has the same core job)
 - Payroll runs with tax tables (integer cents, deterministic).
 - Pay run states draft → calculated → pending approval → approved → posted → paid / voided, with lock after posting.
 - Proration: mid-period hire, exit, unpaid leave, FTE. Golden tests.
@@ -57,7 +57,7 @@ Source: `docs/research/COMPETITOR-RESEARCH.md` (sections B, G, H, K) and `TODO.m
 
 ### Payroll — Partial (basic form, less depth than rivals)
 - Global tax engine / global rules (SAP, Oracle, Deel, Remote, Oyster, Papaya) — only US + UK packs plus Gambia (in progress); country rules start as draft and need a signed source.
-- Tax filing done for the firm at scale (ADP, Paychex) — Flow calculates and reports; Flow does not file for you. Honest: export-only.
+- Tax filing done for the firm at scale (ADP, Paychex) — Xeem calculates and reports; Xeem does not file for you. Honest: export-only.
 - On-demand earned wage access (Dayforce) — not present.
 - Guided employee enrolment (Gusto) — benefits data only, no shop.
 - Multi-entity payroll: US + UK + Gambia entities still open per Phase 4 note (per-worker country tax inside one tenant not proven).
@@ -79,7 +79,7 @@ Source: `docs/research/COMPETITOR-RESEARCH.md` (sections B, G, H, K) and `TODO.m
 - i18n — partial.
 - Accessibility + phone-size self-service — partial.
 
-### Payroll — Miss (Flow does not have it)
+### Payroll — Miss (Xeem does not have it)
 - Tax filing at scale (EOR partners, filing done for the firm).
 - Native mobile apps.
 - Bank-feed network (Xero claim: 21,000+ banks).
@@ -254,7 +254,7 @@ Accounting agent guards missing / unclear:
 - `periodLocked` returns "no accounting period covers the posting date" only if periods exist. If no periods exist, posting is allowed (legacy). This is confusing: a tenant that never created periods can post anywhere; one that created periods gets hard errors. Web should prompt "create your first accounting period" and default-create one on tenant setup.
 
 ### 4.7 Filing status honesty
-- `FilingPrepView.Status` is `prepared|submitted_local|rejected_local`. `SubmitPreparedFiling` only records a local submission state; no network call is made unless `FLOW_FILING_ENABLED=true`. The UI must say plainly "recorded locally — send to the tax office outside Flow" to avoid the impression that Flow filed taxes. (Code comment says this; web must match.)
+- `FilingPrepView.Status` is `prepared|submitted_local|rejected_local`. `SubmitPreparedFiling` only records a local submission state; no network call is made unless `XEEM_FILING_ENABLED=true`. The UI must say plainly "recorded locally — send to the tax office outside Xeem" to avoid the impression that Xeem filed taxes. (Code comment says this; web must match.)
 
 ### 4.8 Payment file schemes
 - Scheme comes from rule `payment_file_format` params. If the rule is absent, default is `ach`. A tenant in the UK or Gambia that never set the rule gets an ACH file. Web setup wizard must set the scheme from country pack, or prompt. (Pack install should set `payment_file_format`.)
@@ -267,13 +267,13 @@ Accounting agent guards missing / unclear:
 ### 5.1 Payroll filing (export-only, honest)
 - `TaxExport` produces per-employee YTD gross, taxable, federal, state, FICA, employer, net. Year-end forms (`YearEndForm`) map to W-2/P60 fields as data.
 - `PrepareFiling` builds filing data, checks readiness (pack published, at least one employee with pay, totals tie), hashes content, stores one record per (pack, year). Agent blocked.
-- `SubmitPreparedFiling` records local submission only; requires `FLOW_FILING_ENABLED=true`. No network call. Receipt = stored content hash.
-- Honest gap: no actual submission to a tax office. Post-launch item (owner decision: "Flow has no countries to file to yet").
+- `SubmitPreparedFiling` records local submission only; requires `XEEM_FILING_ENABLED=true`. No network call. Receipt = stored content hash.
+- Honest gap: no actual submission to a tax office. Post-launch item (owner decision: "Xeem has no countries to file to yet").
 
 ### 5.2 VAT filing (export-only, honest)
 - `CreateDraftVATFiling` saves draft VAT return for a date range from `VATReturn`. Agent blocked; requires manager role.
 - `FileVATFiling` marks draft as filed with a tax office reference (required, max 200 chars). Filed return never changes; correction needs a new filing. Agent blocked.
-- Honest gap: no submission to a tax authority; reference is typed by the user. Good — Flow does not fabricate receipts.
+- Honest gap: no submission to a tax authority; reference is typed by the user. Good — Xeem does not fabricate receipts.
 
 ### 5.3 Year-end forms
 - `YearEndForm` returns one employee's year-end form data (wages, gross, federal/state/FICA tax, employer cost, net). Data only; official form layout is tenant template data. Good.

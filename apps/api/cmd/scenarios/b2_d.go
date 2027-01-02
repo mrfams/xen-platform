@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 func payScenariosEXT() []scenario {
@@ -55,7 +55,7 @@ func ext001(h *H) Res {
 	if l.GrossCents == 15200000+300000 {
 		r.defect("USD-denominated housing benefit is paid 1:1 as GMD (100,000) with no FX conversion, and the vehicle benefit is paid in cash; jurisdiction assessment cannot be performed")
 	}
-	r.note("Guaranteed net compensation and multi-country assessment are not supported in Flow")
+	r.note("Guaranteed net compensation and multi-country assessment are not supported in Xeem")
 	return r
 }
 

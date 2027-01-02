@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Batch 3 shared helpers ----------

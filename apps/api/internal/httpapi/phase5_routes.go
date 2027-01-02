@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/httpx"
 )
 
 // acctP5 registers Phase 5 accounting routes. Called at the end of acct().
@@ -351,7 +351,7 @@ func (s *Server) acctP5(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})
-	// Bank file for one payment run: what a person uploads to the bank. Flow
+	// Bank file for one payment run: what a person uploads to the bank. Xeem
 	// never sends money by itself.
 	mux.HandleFunc("GET /v1/payment-runs/{id}/file.csv", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r, false) {

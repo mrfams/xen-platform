@@ -26,7 +26,7 @@ export type OrgFacts = {
   pay_note?: string;
 };
 
-// Which parts of Flow a company asked for. No answer yet means all three,
+// Which parts of Xeem a company asked for. No answer yet means all three,
 // so the start still works for people who skip the question.
 export function partsOf(a: OrgFacts): { pay: boolean; books: boolean; people: boolean } {
   const list = String(a.needs ?? "")
@@ -56,7 +56,7 @@ const DEFAULT_LATER: OnboardingData["later"] = [
   {
     id: "later-tax-rules",
     title: "Add your tax rules",
-    detail: "Tax rules can come later. Flow will show what is missing before you run pay.",
+    detail: "Tax rules can come later. Xeem will show what is missing before you run pay.",
     href: "/settings",
   },
 ];
@@ -139,7 +139,7 @@ export function planSteps(answers: OrgFacts): OnboardingData["steps"] {
       id: "country-money",
       title: `Start accounts and tax rules for ${countryLabel(answers)}`,
       detail:
-        "Flow has no ready-made set for this country yet. Basic accounts and tax rules stay on your Later list. Nothing is blocked.",
+        "Xeem has no ready-made set for this country yet. Basic accounts and tax rules stay on your Later list. Nothing is blocked.",
       state: "pending",
     });
   }
@@ -167,7 +167,7 @@ export function planSteps(answers: OrgFacts): OnboardingData["steps"] {
       id: "pay",
       title: "Set up contractor pay",
       detail:
-        "Contractors are paid by invoice, not by a worker pay run. Flow will note this and will not set a worker pay group. You can change this later.",
+        "Contractors are paid by invoice, not by a worker pay run. Xeem will note this and will not set a worker pay group. You can change this later.",
       state: "pending",
     });
   } else if (who) {
@@ -184,7 +184,7 @@ export function planSteps(answers: OrgFacts): OnboardingData["steps"] {
     steps.push({
       id: "pay",
       title: "Set how you pay",
-      detail: "Tell Flow how often you pay in Step 2. Until then this waits. Nothing is set.",
+      detail: "Tell Xeem how often you pay in Step 2. Until then this waits. Nothing is set.",
       state: "pending",
     });
   }
@@ -202,10 +202,10 @@ export function planSteps(answers: OrgFacts): OnboardingData["steps"] {
       id: "books",
       title: fresh ? "Start your books fresh" : "Set your book start",
       detail: fresh
-        ? "New books. Flow will not ask for opening balances. You can add them later if you need them."
+        ? "New books. Xeem will not ask for opening balances. You can add them later if you need them."
         : answers.books_fresh === "no"
-          ? "Opening balances go on your Later list. Flow will not block you if this waits."
-          : "Opening balances can wait. Flow will not block you if this waits.",
+          ? "Opening balances go on your Later list. Xeem will not block you if this waits."
+          : "Opening balances can wait. Xeem will not block you if this waits.",
       state: "pending",
     });
   return steps;
@@ -223,7 +223,7 @@ export function laterFromSkipped(data: OnboardingData): OnboardingData["later"] 
     later.push({
       id,
       title: s.title,
-      detail: "You skipped this for now. Open Set up Flow again when you are ready.",
+      detail: "You skipped this for now. Open Set up Xeem again when you are ready.",
       href: hrefFor(s.id),
     });
   }
@@ -236,7 +236,7 @@ export function laterFromSkipped(data: OnboardingData): OnboardingData["later"] 
       id: "later-people",
       title: "Add your people and their terms",
       detail:
-        "Names, roles and pay terms. Add them on Access or ask Flow in chat when you are ready.",
+        "Names, roles and pay terms. Add them on Access or ask Xeem in chat when you are ready.",
       href: "/access",
     });
   }

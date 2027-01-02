@@ -24,8 +24,8 @@ func makeToken(secret, email string, exp int64) string {
 }
 
 func TestVerifyOIDCToken(t *testing.T) {
-	t.Setenv("FLOW_OIDC_SECRET", "test-secret-for-oidc-signing")
-	t.Setenv("FLOW_OIDC_ISSUER", "https://issuer.example.com")
+	t.Setenv("XEEM_OIDC_SECRET", "test-secret-for-oidc-signing")
+	t.Setenv("XEEM_OIDC_ISSUER", "https://issuer.example.com")
 	good := makeToken("test-secret-for-oidc-signing", "User@Example.com", time.Now().Add(time.Hour).Unix())
 	claims, err := verifyOIDCToken(good)
 	if err != nil {

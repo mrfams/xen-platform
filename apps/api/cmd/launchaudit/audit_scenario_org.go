@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"flow/api/internal/hr"
+	"xeem/api/internal/hr"
 )
 
 // auditOrgScenarioTests runs individual org-structure scenarios from the

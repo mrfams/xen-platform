@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 // pay_org_probe.go executes real payroll backend operations for the

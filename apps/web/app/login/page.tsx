@@ -3,7 +3,7 @@ import AuthScreen from "../auth-form";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to Flow to review what the agents have prepared for you.",
+  description: "Sign in to Xeem to review what the agents have prepared for you.",
 };
 
 export default function LoginPage() {

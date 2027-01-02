@@ -8,10 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/outbox"
-	"flow/api/internal/refdata"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/outbox"
+	"xeem/api/internal/refdata"
 )
 
 // Phase 3: bill due alerts. One outbox email per bill, sent to the
@@ -58,7 +58,7 @@ func alertBillDueTx(ctx context.Context, tx pgx.Tx, tenantID, billID, number, ve
 	if pastDue(due) {
 		subject = "Bill is overdue"
 	}
-	body := fmt.Sprintf("A bill needs payment.\n\nBill: %s\nSupplier: %s\nDue date: %s\nTotal cents: %d\n\nOpen Flow to approve and pay it.", number, vendor, due, totalCents)
+	body := fmt.Sprintf("A bill needs payment.\n\nBill: %s\nSupplier: %s\nDue date: %s\nTotal cents: %d\n\nOpen Xeem to approve and pay it.", number, vendor, due, totalCents)
 	return emailAdmins(ctx, tx, tenantID, subject, body, "billdue:"+billID+":"+due)
 }
 

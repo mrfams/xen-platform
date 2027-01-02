@@ -1,10 +1,10 @@
-# Flow Data Processing Agreement (Template)
+# Xeem Data Processing Agreement (Template)
 
 Version: 1.0-draft, 2026-12-26. Needs legal review before signature.
 No effect until signed by both parties.
 
 This Data Processing Agreement ("DPA") forms part of the agreement between
-the customer ("Controller") and Flow ("Processor") for the Flow service.
+the customer ("Controller") and Xeem ("Processor") for the Xeem service.
 
 ## 1. Scope and roles
 
@@ -23,7 +23,7 @@ the customer ("Controller") and Flow ("Processor") for the Flow service.
 - Process only on instructions; notify Controller if an instruction
   breaches data protection law.
 - Ensure authorised staff are bound by confidentiality.
-- Apply the technical and organisational measures in the Flow Security page
+- Apply the technical and organisational measures in the Xeem Security page
   and policy pack (encryption in transit and at rest, role-based access,
   forced row-level tenant isolation, MFA for privileged roles, audit logs,
   backups, incident response, vendor management).
@@ -72,5 +72,5 @@ the customer ("Controller") and Flow ("Processor") for the Flow service.
 
 | Party | Name | Title | Date |
 | --- | --- | --- | --- |
-| Flow (Processor) |  |  |  |
+| Xeem (Processor) |  |  |  |
 | Customer (Controller) |  |  |  |

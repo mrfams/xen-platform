@@ -1920,7 +1920,7 @@ func unprovenClass(c catSpec) string {
 // writes a per-scenario ledger. Only a narrow rule set claims independent
 // proof; every other scenario is reported as NO_PROOF.
 func (e *env) auditCatalogue(results []checkResult) error {
-	catPath := os.Getenv("FLOW_CATALOGUE_PATH")
+	catPath := os.Getenv("XEEM_CATALOGUE_PATH")
 	if catPath == "" {
 		catPath = "../../tools/scenario-catalogue.json"
 	}

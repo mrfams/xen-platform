@@ -7,11 +7,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/refdata"
-	"flow/api/internal/rulcalc"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/refdata"
+	"xeem/api/internal/rulcalc"
 )
 
 // Service operates on the rules engine tables.

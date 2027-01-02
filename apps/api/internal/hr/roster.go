@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // ListShiftRotations returns the published rotation plans.

@@ -1,6 +1,6 @@
 "use client";
 
-// Records: one read-only place to search everything Flow keeps.
+// Records: one read-only place to search everything Xeem keeps.
 // Export for your accountant. Nothing here changes a record.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -173,7 +173,7 @@ export default function RecordsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `flow-${tab}.csv`;
+    a.download = `xeem-${tab}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -189,7 +189,7 @@ export default function RecordsPage() {
           <span className="eyebrow">Read-only</span>
           <h1>Records</h1>
           <p>
-            Everything Flow keeps, in one place. Search, look things up, and export for your
+            Everything Xeem keeps, in one place. Search, look things up, and export for your
             accountant. This page never changes a record.
           </p>
         </div>
@@ -253,7 +253,7 @@ export default function RecordsPage() {
           <div className="rec-empty">
             <b>{rows.length === 0 ? "Nothing here yet" : "No matches"}</b>
             {rows.length === 0
-              ? "Records appear here when Flow saves them. Try another tab."
+              ? "Records appear here when Xeem saves them. Try another tab."
               : "Try fewer words."}
           </div>
         ) : (
@@ -307,7 +307,7 @@ export default function RecordsPage() {
       </div>
 
       <p className="rec-foot">
-        Showing {shown.length} of {rows.length}. Read-only. To change a record, ask Flow in chat or
+        Showing {shown.length} of {rows.length}. Read-only. To change a record, ask Xeem in chat or
         open Home.
       </p>
     </div>

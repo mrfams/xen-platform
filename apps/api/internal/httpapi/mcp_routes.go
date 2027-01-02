@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"strings"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 // Minimal Model Context Protocol (MCP) endpoint for external agents over
-// Streamable HTTP (JSON-RPC 2.0 POST). It uses the normal API auth: a Flow
-// API key (flow_sk_...) or a session must be present, so tenant isolation,
+// Streamable HTTP (JSON-RPC 2.0 POST). It uses the normal API auth: a Xeem
+// API key (xeem_sk_...) or a session must be present, so tenant isolation,
 // roles, permissions and scopes apply to every tool call. Only read tools are
 // exposed, and the agent actor type can never write through them.
 
@@ -81,7 +81,7 @@ func (s *Server) mcp(mux *http.ServeMux) {
 			writeMCPResult(w, req.ID, map[string]any{
 				"protocolVersion": "2025-06-18",
 				"capabilities":    map[string]any{"tools": map[string]any{}},
-				"serverInfo":      map[string]any{"name": "flow", "version": "1.0.0"},
+				"serverInfo":      map[string]any{"name": "xeem", "version": "1.0.0"},
 			})
 		case "ping":
 			writeMCPResult(w, req.ID, map[string]any{})

@@ -18,14 +18,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/gservice"
-	"flow/api/internal/httpx"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/gservice"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/payroll"
 )
 
-// Connectors are tenant integrations that bring outside data into Flow or
-// send Flow notices out. Each kind has its own small, auditable path:
+// Connectors are tenant integrations that bring outside data into Xeem or
+// send Xeem notices out. Each kind has its own small, auditable path:
 //   - bank_feed: pull a CSV from a feed URL and import it as bank lines.
 //   - stripe: receive signed billing webhooks and keep tenant_billing.
 //   - slack: send a message to an incoming webhook.
@@ -73,10 +73,10 @@ func (s *Service) requireConnectorManager(ctx context.Context) error {
 }
 
 // validateConnectorURL accepts public https URLs. In tests only
-// (FLOW_WEBHOOK_ALLOW_PRIVATE=1) http and local hosts are allowed.
+// (XEEM_WEBHOOK_ALLOW_PRIVATE=1) http and local hosts are allowed.
 func validateConnectorURL(raw string) error {
 	raw = strings.TrimSpace(raw)
-	if os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE") == "1" {
+	if os.Getenv("XEEM_WEBHOOK_ALLOW_PRIVATE") == "1" {
 		u, err := url.Parse(raw)
 		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 			return httpx.BadRequest("url must be http or https")
@@ -194,7 +194,7 @@ func (s *Service) SaveConnector(ctx context.Context, kind string, in ConnectorIn
 		var err error
 		sealed, err = payroll.SealFieldValue(secret)
 		if err != nil {
-			return ConnectorView{}, httpx.BadRequest("secret could not be stored securely (FLOW_FIELD_KEY is not configured)")
+			return ConnectorView{}, httpx.BadRequest("secret could not be stored securely (XEEM_FIELD_KEY is not configured)")
 		}
 		if kind == "slack" {
 			if err := validateConnectorURL(secret); err != nil {
@@ -362,7 +362,7 @@ func (s *Service) TestSlack(ctx context.Context, text string) error {
 		return httpx.BadRequest("Slack connector is disabled or has no webhook URL")
 	}
 	if strings.TrimSpace(text) == "" {
-		text = "Flow test message: the Slack connector works."
+		text = "Xeem test message: the Slack connector works."
 	}
 	if err := SendSlackMessage(ctx, secret, text); err != nil {
 		s.markConnectorRun(ctx, "slack", "error", err.Error())

@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"flow/api/internal/db"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/migrations"
 )
 
 type scenario struct {
@@ -31,9 +31,9 @@ func runOne(h *H, sc scenario) (res Res) {
 }
 
 func main() {
-	url := os.Getenv("FLOW_SCENARIO_DATABASE_URL")
+	url := os.Getenv("XEEM_SCENARIO_DATABASE_URL")
 	if url == "" {
-		url = "postgres://flow@127.0.0.1:5434/postgres?sslmode=disable"
+		url = "postgres://xeem@127.0.0.1:5434/postgres?sslmode=disable"
 	}
 	outPath := os.Args[1]
 	filter := ""

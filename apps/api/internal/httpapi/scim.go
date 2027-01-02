@@ -9,20 +9,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
 // SCIM 2.0 user provisioning for enterprise identity providers (Okta,
 // Entra ID, Google Workspace). Bearer SCIM tokens are tenant-scoped and
-// only accepted on /scim/v2 routes. Users created here get a Flow account
+// only accepted on /scim/v2 routes. Users created here get a Xeem account
 // (users + active membership) with no password; they sign in with SSO or a
 // password reset. Roles: admin, manager, member, viewer. Owner is refused.
 
 const (
 	scimUserSchema  = "urn:ietf:params:scim:schemas:core:2.0:User"
 	scimErrorSchema = "urn:ietf:params:scim:schemas:api:2.0:Error"
-	scimFlowSchema  = "urn:ietf:params:scim:schemas:extension:flow:2.0:User"
+	scimXeemSchema  = "urn:ietf:params:scim:schemas:extension:xeem:2.0:User"
 )
 
 type scimName struct {
@@ -54,7 +54,7 @@ type scimUser struct {
 	Active     bool           `json:"active"`
 	Role       string         `json:"role,omitempty"`
 	Meta       scimMeta       `json:"meta"`
-	Flow       map[string]any `json:"urn:ietf:params:scim:schemas:extension:flow:2.0:User,omitempty"`
+	Xeem       map[string]any `json:"urn:ietf:params:scim:schemas:extension:xeem:2.0:User,omitempty"`
 }
 
 type scimPatchOp struct {
@@ -128,7 +128,7 @@ func splitName(name scimName, userName string) (string, string) {
 
 func scimRole(user scimUser) string {
 	role := strings.ToLower(strings.TrimSpace(user.Role))
-	if m, ok := user.Flow["role"]; ok {
+	if m, ok := user.Xeem["role"]; ok {
 		if s, ok := m.(string); ok && strings.TrimSpace(s) != "" {
 			role = strings.ToLower(strings.TrimSpace(s))
 		}
@@ -153,7 +153,7 @@ func buildSCIMUser(id, externalID, email, name, role, status, created string) sc
 		}
 	}
 	return scimUser{
-		Schemas:    []string{scimUserSchema, scimFlowSchema},
+		Schemas:    []string{scimUserSchema, scimXeemSchema},
 		ID:         id,
 		ExternalID: externalID,
 		UserName:   email,
@@ -162,7 +162,7 @@ func buildSCIMUser(id, externalID, email, name, role, status, created string) sc
 		Active:     status == "active",
 		Role:       role,
 		Meta:       scimMeta{ResourceType: "User", Created: created, LastModified: created, Location: scimLocation(id)},
-		Flow:       map[string]any{"role": role},
+		Xeem:       map[string]any{"role": role},
 	}
 }
 
@@ -451,7 +451,7 @@ func (s *Server) scimUpdate(w http.ResponseWriter, r *http.Request, replace bool
 				if v, ok := scimString(op.Value); ok {
 					externalID = strings.TrimSpace(v)
 				}
-			case path == "role", path == scimFlowSchema+".role":
+			case path == "role", path == scimXeemSchema+".role":
 				if v, ok := scimString(op.Value); ok {
 					if r := scimRole(scimUser{Role: v}); r != "" {
 						role = r

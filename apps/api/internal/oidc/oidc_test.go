@@ -50,7 +50,7 @@ func newTestIdP(t *testing.T) *testIdP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	idp := &testIdP{key: key, clientID: "flow-client", nonce: "nonce-123"}
+	idp := &testIdP{key: key, clientID: "xeem-client", nonce: "nonce-123"}
 	mux := http.NewServeMux()
 	idp.srv = httptest.NewServer(mux)
 	idp.issuer = idp.srv.URL

@@ -93,7 +93,7 @@ cross join (values
   ('owner',    'Owner',               'Full control of the organization, including ownership transfer.', 5),
   ('admin',    'Administrator',       'Administers people, settings, money, and payroll.', 4),
   ('manager',  'Manager',             'Prepares and approves work in their areas and manages people.', 3),
-  ('employee', 'Employee',            'Works in the organization. Can read records and ask Flow for help.', 2),
+  ('employee', 'Employee',            'Works in the organization. Can read records and ask Xeem for help.', 2),
   ('external', 'External collaborator','Outside collaborator. Sees only the organization profile unless granted more.', 0),
   ('viewer',   'Viewer',              'Read-only access to records.', 1)
 ) as v(key, name, description, rank)

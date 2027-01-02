@@ -15,7 +15,7 @@ export class ApiError extends Error {
 // for state-changing requests (double-submit check on the API).
 function csrfHeaders(): Record<string, string> {
   if (typeof document === "undefined") return {};
-  const m = document.cookie.match(/(?:^|;\s*)flow_csrf=([^;]+)/);
+  const m = document.cookie.match(/(?:^|;\s*)xeem_csrf=([^;]+)/);
   return m ? { "X-CSRF-Token": decodeURIComponent(m[1]) } : {};
 }
 
@@ -1562,10 +1562,10 @@ export function saveSession(out: AuthOut) {
   // Tokens are set by the API as httpOnly cookies. Only the active tenant ID
   // (not a secret) is kept on this device for convenience.
   try {
-    localStorage.removeItem("flow_token");
-    localStorage.removeItem("flow_refresh");
+    localStorage.removeItem("xeem_token");
+    localStorage.removeItem("xeem_refresh");
   } catch {}
-  if (out.tenant_id) localStorage.setItem("flow_tenant", out.tenant_id);
+  if (out.tenant_id) localStorage.setItem("xeem_tenant", out.tenant_id);
 }
 
 export function clearSession() {
@@ -1578,9 +1578,9 @@ export function clearSession() {
       body: "{}",
     }).catch(() => {});
   }
-  localStorage.removeItem("flow_token");
-  localStorage.removeItem("flow_refresh");
-  localStorage.removeItem("flow_tenant");
+  localStorage.removeItem("xeem_token");
+  localStorage.removeItem("xeem_refresh");
+  localStorage.removeItem("xeem_tenant");
 }
 
 // If sign-in is gone, clear it and go to the sign-in page.

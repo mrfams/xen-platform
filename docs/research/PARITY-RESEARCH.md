@@ -1,14 +1,14 @@
-# Flow parity research: HR, payroll and accounting against the market
+# Xeem parity research: HR, payroll and accounting against the market
 
 Date: 13 December 2026
-Author: Flow research pass
+Author: Xeem research pass
 Status: research only. No code changed. No product trials run.
 
 ---
 
 ## 1. What this report is
 
-This report compares Flow with the products it must beat.
+This report compares Xeem with the products it must beat.
 It covers three areas: HR, payroll, and accounting.
 It also covers full ERPs, because those set the bar for things like multi-company books and period close.
 
@@ -32,7 +32,7 @@ What I read:
 - Release notes, which show what each vendor thinks is worth building.
 - Blogs and comparison articles, including vendor-written comparisons and independent review sites.
 - Source code and model definitions for the open products: Frappe HR, ERPNext, Odoo payroll, OCA payroll, Dolibarr, Akaunting.
-- Flow's own action list, generated from the Go routes, so the comparison is against what Flow really does.
+- Xeem's own action list, generated from the Go routes, so the comparison is against what Xeem really does.
 
 What I did not do in this pass:
 
@@ -86,9 +86,9 @@ Where I could not confirm something, I say so. I do not fill the gap with a gues
 
 ---
 
-## 4. What Flow has now
+## 4. What Xeem has now
 
-This comes from Flow's own action catalog, generated from the Go routes: 242 actions across five modules.
+This comes from Xeem's own action catalog, generated from the Go routes: 242 actions across five modules.
 
 **Finance (94 actions).** Accounts, journals, journal reversal, recurring journals, periods, period lock, period checklist, fiscal calendars, year-end close, opening balances, parties, invoices, invoice void, credit notes, bills, bill approve, bill post, AP policies, payments, payment runs, payment run execute, dunning levels, recurring invoices, tax codes, tax compute, VAT return report, tax remittance report, fixed assets, asset components, depreciation, disposal, FX rates, FX revalue, intercompany loans with interest accrual, budgets, budgets by dimension, rolling forecast, cost centres, consolidated trial balance, consolidation report, bank imports, bank import rules, bank reconciliations, reconciliation line match, reports (trial balance, P&L, P&L by dimension, balance sheet, cash flow, cash flow forecast, general ledger, aging, dunning, department cost, payroll cost, headcount, absence, new hires, contractor totals, garnishment remittance, bank reconciliations), trial balance CSV export.
 
@@ -100,20 +100,20 @@ This comes from Flow's own action catalog, generated from the Go routes: 242 act
 
 **Company setup (11 actions).** Entities, members, bank accounts, API keys, module permissions.
 
-So Flow's data model is already wide. The gaps below are mostly about depth, proof, country rules, and the things users see.
+So Xeem's data model is already wide. The gaps below are mostly about depth, proof, country rules, and the things users see.
 
 ---
 
 ## 5. Parity by area
 
-Format for each area: what rivals do, what Flow does, what is missing.
+Format for each area: what rivals do, what Xeem does, what is missing.
 
 ### 5.1 Company setup and localization
 
 **Rivals.**
 Odoo ships fiscal localizations for 24+ countries, and picks the right chart of accounts, taxes and reports from the country you choose (vendor page). QuickBooks and Xero do the same for their markets (vendor pages). Digits asks one question at the start: start fresh with a standard chart of accounts, or import yours from QuickBooks or Xero (help centre). Odoo payroll says it applies "the right tax rules" in seconds for 24+ countries (vendor page).
 
-**Flow.**
+**Xeem.**
 Entities take a country, currency and fiscal start month. Country packs exist for US, UK and Gambia only (`apps/api/internal/pack`). Country and currency are not applied at signup: `SignupInput` accepts them, but the signup form never sends them, so every new company starts as US/USD.
 
 **Gaps.**
@@ -127,7 +127,7 @@ Entities take a country, currency and fiscal start month. Country packs exist fo
 **Rivals.**
 QuickBooks Online and Xero ship: chart of accounts, journal entries, bank feeds, reconciliation, aged receivables and payables, P&L, balance sheet, cash flow, sales tax/VAT, multicurrency, classes/locations or tracking categories, user roles, and an audit trail. Odoo adds: period lock through audit trail improvements, GoBD certification support in Germany, abnormal invoice alert, autopost bills, email aliases that create entries from attachments (release notes). NetSuite and Business Central add: multi-book, multiple accounting standards per transaction, intercompany postings with an inbox/outbox, consolidation companies, fixed asset depreciation books (vendor pages, capability guide).
 
-**Flow.**
+**Xeem.**
 Has period lock, period checklist, year-end close, journal reversal, consolidated trial balance, FX revalue, intercompany loans, fixed assets with components and disposal, budgets with dimensions, and a full report set. This is stronger than QuickBooks Online on consolidation and intercompany, and stronger than Xero on assets and budgets.
 
 **Gaps.**
@@ -145,12 +145,12 @@ Has period lock, period checklist, year-end close, journal reversal, consolidate
 **Rivals.**
 Invoicing with templates, recurring invoices, reminders, payment links, partial payments, credit notes (all). QuickBooks Online Advanced adds batch invoices, custom fields (up to 48), Excel sync, custom report builder (vendor pages). Xero has 1,000+ apps in its store, and accepts card and direct debit payments (vendor page). Odoo groups invoices, credit notes, payment terms and e-invoicing (Peppol) together.
 
-**Flow.**
+**Xeem.**
 Invoices, credit notes with issue, void, send with limit, recurring invoices with run-due, dunning levels and a dunning report, aging report. This matches the basics.
 
 **Gaps.**
 1. **Core:** no customer portal and no payment link. A customer cannot open an invoice and pay it. Every rival has this.
-2. **Core:** no reminder emails sent by Flow; dunning levels exist as data but there is no scheduler that sends them.
+2. **Core:** no reminder emails sent by Xeem; dunning levels exist as data but there is no scheduler that sends them.
 3. No PDF invoice template editor (branding, logo, colours).
 4. No e-invoicing (Peppol, KSeF, FatturaPA, ZATCA). Odoo and Dynamics both ship this. In Kenya and the EU this becomes mandatory, not optional.
 5. No automatic receipt matching from email or bank notification.
@@ -161,7 +161,7 @@ Invoices, credit notes with issue, void, send with limit, recurring invoices wit
 **Rivals.**
 QuickBooks: bills, bill approvals, batch payments, 1099 e-file, receipt capture, Bill Pay. Xero: bills, free ACH bill payments, Smart Document Capture. Odoo: vendor bills, autopost bills, invoice automation with OCR, approval thresholds. Rippling: cards, expenses, bills and procurement on the same employee record. NetSuite: Bill Capture with AI, payment automation.
 
-**Flow.**
+**Xeem.**
 Bills with approve, approve-policy and post; AP policies; payment runs with execute; expenses with approve and pay; three-way match on purchase orders; goods receipts.
 
 **Gaps.**
@@ -176,7 +176,7 @@ Bills with approve, approve-policy and post; AP policies; payment runs with exec
 **Rivals.**
 Xero: bank feeds from 21,000+ institutions, daily import, reconciliation automation, plus a Bank Feeds API for partners (vendor page, developer docs). QuickBooks: bank feeds, rules, one-click reconcile. Odoo: bank sync, ML reconciliation that matches "95% of bank transactions", retrigger sync.
 
-**Flow.**
+**Xeem.**
 Bank imports, bank import rules, bank reconciliations with line match, bank accounts, bank change requests with approve/reject, cash flow forecast.
 
 **Gaps.**
@@ -190,11 +190,11 @@ Bank imports, bank import rules, bank reconciliations with line match, bank acco
 **Rivals.**
 Odoo: salary structures are ordered lists of salary rules; each rule computes one payslip line; rules read categories computed by earlier rules; rules can run in rounds across a batch; work entries come from attendance, time off and planning (docs). Frappe HR: salary components with condition and formula fields, salary structures, payroll entry that bulk-creates draft slips for a company, branch, department or designation, tax slabs per payroll period, employee tax declarations and proofs, additional salary, overtime slip, payroll correction, gratuity rules, loans (docs). Gusto: unlimited runs, AutoPilot, off-cycle bonuses and corrections, custom semi-monthly schedules, multi-location payroll with the right tax per location, tip credit adjustment, same-day pay (vendor page). PaySpace: retroactive pay with delta recalculation, run-free automation, bulk changes (vendor page).
 
-**Flow.**
+**Xeem.**
 Pay components, pay groups, pay cycles with preview, pay runs with calculate, approve, accrue, post, correct and void, payslips, bank file, pension file, tax export, year-end, loans, garnishments, adjustments. The run lifecycle is complete and correct in shape: draft, calculate, approve, post, paid. That is better than most small-business products, which hide the posting step.
 
 **Gaps.**
-1. **Core:** no formula or rule language for pay components that a customer can see and edit. Flow has a tax rules engine in Flex, but pay components are data rows. Odoo and Frappe both give a customer-editable rule model with a formula field. Without this, every new allowance becomes a support ticket.
+1. **Core:** no formula or rule language for pay components that a customer can see and edit. Xeem has a tax rules engine in Flex, but pay components are data rows. Odoo and Frappe both give a customer-editable rule model with a formula field. Without this, every new allowance becomes a support ticket.
 2. **Core:** no statutory calculation for any country except what the US/UK/Gambia packs seed. No Kenya PAYE bands, NSSF Tier 1 and Tier 2, SHIF, Housing Levy, NITA, HELB. Local rivals ship these and update them when the Finance Act changes (PaySpace, Paylist, Ezen, PayrollMaster).
 3. No retroactive pay or arrears recalculation across periods. PaySpace does this automatically.
 4. No off-cycle run type as a first-class thing; correction exists, but there is no "bonus run" or "13th month run".
@@ -210,27 +210,27 @@ Pay components, pay groups, pay cycles with preview, pay runs with calculate, ap
 **Rivals.**
 Gusto files federal, state and local payroll tax forms, W-2s and 1099s, pays garnishments, reports new hires, and monitors government mail. It also now sells "Business Compliance": state tax registration, annual report filing (vendor page, company news). HiBob: HMRC recognised for UK payroll, P11Ds, P60s. PaySpace Kenya: PAYE with P9 certificates, NSSF both tiers, SHIF with relief, Housing Levy, NITA/DITL, HELB, P9A and P10 with e-signature (vendor pages).
 
-**Flow.**
+**Xeem.**
 Tax export, year-end report, pension file, garnishment remittance report. These are data exports, not filings.
 
 **Gaps.**
-1. **Core:** Flow does not file anything. No tax authority accepts a Flow file today. This is the top reason a small business pays Gusto rather than using software.
+1. **Core:** Xeem does not file anything. No tax authority accepts a Xeem file today. This is the top reason a small business pays Gusto rather than using software.
 2. No e-signature submissions to a government portal.
 3. No tax notice handling (a letter arrives, someone must answer it). Gusto and QuickBooks both sell this.
 4. No compliance calendar for registrations, annual returns, and licence renewals.
 
-Honest position: Flow should not claim "payroll compliance" until filing exists for at least one country.
+Honest position: Xeem should not claim "payroll compliance" until filing exists for at least one country.
 
 ### 5.8 HR records and documents
 
 **Rivals.**
 BambooHR: HR data and reporting, ATS, onboarding, payroll, benefits, time and attendance, performance, compensation, employee experience, compliance, global employment (vendor page). HiBob: core HR record, smart workflows and approvals, eSign and document management, time and attendance, people analytics, hiring and onboarding, performance and calibration, surveys, learning, planning (vendor page). Frappe HR: employee lifecycle from onboarding to exit interview, promotions, transfers, grievances, documents (docs).
 
-**Flow.**
+**Xeem.**
 Employee record with custom fields, terms, bank, tax profile, documents with versions and e-sign flag, status and role history, termination, onboarding steps, policies with acknowledgement, profile change requests with decisions, workflows and templates.
 
 **Gaps.**
-1. **Core:** no document templates with merge fields (offer letter, contract, NDA) that produce a PDF and send for signature. Flow has documents and an e-sign flag, but no template and no signing provider.
+1. **Core:** no document templates with merge fields (offer letter, contract, NDA) that produce a PDF and send for signature. Xeem has documents and an e-sign flag, but no template and no signing provider.
 2. No expiry tracking: work permits, certifications, licences, right-to-work documents with reminder dates. HiBob and BambooHR both do this, and it is a real compliance need in Kenya and the Gulf.
 3. No employee self-service portal the employee can log into (leave, payslips, bank change). Bank change exists as a request for admins; the employee side is thin.
 4. No org chart editing in the UI (the API has org chart and assignments).
@@ -241,13 +241,13 @@ Employee record with custom fields, terms, bank, tax profile, documents with ver
 **Rivals.**
 Odoo: attendances, planning, time off, work entries that feed payslips, conflicts surface automatically (vendor page). Gusto: time tracking, PTO sync to payroll. Rippling: time and attendance plus device and app provisioning. Frappe HR: check-in and check-out with geolocation, shift types, auto attendance from biometric devices (docs). Kenyan rivals: biometric and digital attendance with geo capture, casual pay computed from attendance (Ezen, Paylist).
 
-**Flow.**
+**Xeem.**
 Clock in and out, clock punches, time entries with approval, attendance rules, shifts, shift templates, shift rotations with publish, leave types, balances, accrual, adjustments, requests and decisions, holidays, statutory leave kinds, flex balance and entries.
 
 **Gaps.**
-1. **Core:** no proof that approved time entries and shifts actually change pay. Odoo and Frappe feed them into payslips by design. Flow has both halves but the join is unverified.
+1. **Core:** no proof that approved time entries and shifts actually change pay. Odoo and Frappe feed them into payslips by design. Xeem has both halves but the join is unverified.
 2. No biometric device or kiosk integration, and no geolocation on clock punches.
-3. No timesheet approval policy per department, and no overtime rules engine (1.5x after N hours, weekend rates, holiday rates). Flow has overtime as data.
+3. No timesheet approval policy per department, and no overtime rules engine (1.5x after N hours, weekend rates, holiday rates). Xeem has overtime as data.
 4. No scheduling grid where a manager drags shifts and sees clashes and cost.
 5. No mobile app for clock in or leave. Everyone else has one; Frappe HR ships a mobile app for exactly this (docs).
 
@@ -256,7 +256,7 @@ Clock in and out, clock punches, time entries with approval, attendance rules, s
 **Rivals.**
 BambooHR, HiBob, Rippling and Personio all have ATS, careers pages, interview kits, scorecards, offer letters, onboarding checklists, performance cycles and surveys. Frappe HR has manpower planning, job requisitions, job openings published to the website, applicants, interview rounds, offer and appointment letters (docs, vendor page).
 
-**Flow.**
+**Xeem.**
 Candidates, jobs, interviews, stage, hire, onboarding steps, performance cycles, reviews, calibration, goals, salary bands, raise proposals, courses and enrolments, surveys.
 
 **Gaps.**
@@ -272,7 +272,7 @@ Candidates, jobs, interviews, stage, hire, onboarding steps, performance cycles,
 **Rivals.**
 Gusto administers medical, dental, vision, HSA, FSA, 401(k), commuter, life and disability, and connects carriers (vendor page). BambooHR has benefits administration. Rippling connects benefits to payroll deductions automatically.
 
-**Flow.**
+**Xeem.**
 Benefit plans and enrollments, with deductions that can be referenced by pay components.
 
 **Gaps.**
@@ -285,7 +285,7 @@ Benefit plans and enrollments, with deductions that can be referenced by pay com
 **Rivals.**
 QuickBooks: inventory with FIFO costing and reorder points (Advanced and newer plans), purchase orders, projects with profitability. Xero: basic inventory, projects with time. Dolibarr and ERPNext: full stock with warehouses, lots and serials, manufacturing, MRP, shipments. Akaunting: inventory app with variants and transfer orders.
 
-**Flow.**
+**Xeem.**
 Inventory items, moves, valuation, COGS posting, purchase orders with lines and three-way match, goods receipts, projects, expenses.
 
 **Gaps.**
@@ -301,7 +301,7 @@ Inventory items, moves, valuation, COGS posting, purchase orders with lines and 
 **Rivals.**
 QuickBooks Online Advanced: custom report builder with saved templates, custom chart builder, industry benchmark dashboard (vendor page). Xero: reporting with comparisons and tax reports. Odoo: report engine with annotations and exports. NetSuite and Business Central: account schedules and financial reporting layouts. Campfire: describe the report you need and Ember builds it, with sources attached (vendor page).
 
-**Flow.**
+**Xeem.**
 A fixed report set: trial balance, P&L, P&L by dimension, balance sheet, cash flow, forecast, GL, aging, dunning, department cost, payroll cost, headcount, absence, new hires, contractor totals, garnishment remittance, bank reconciliations. Plus CSV export.
 
 **Gaps.**
@@ -316,7 +316,7 @@ A fixed report set: trial balance, P&L, P&L by dimension, balance sheet, cash fl
 **Rivals.**
 Rippling and HiBob: role-based access, approvals, audit, SSO, SCIM, sandbox for some tiers. QuickBooks: role permissions, backup and restore (Advanced). Odoo: audit trail with GoBD, multi-company permissions, email aliases. Xero: 1,000+ certified apps and a public API with OAuth2. Campfire and Ripple: MCP servers so other agents can read the books safely.
 
-**Flow.**
+**Xeem.**
 Tenant scoping on every query, API keys, module permissions, agent access modes with a judge, and full admin logs of errors. That is a stronger agent safety story than any rival, and it is genuinely ahead.
 
 **Gaps.**
@@ -333,7 +333,7 @@ Tenant scoping on every query, API keys, module permissions, agent access modes 
 **Rivals.**
 Every rival has a mobile app. Gusto, Rippling, HiBob and BambooHR run payroll, approvals and leave from the phone. PaySpace lets staff use WhatsApp for payslips and leave (vendor page). Campfire answers in Slack. Frappe HR has a mobile app.
 
-**Flow.**
+**Xeem.**
 Web only. No email notifications, no SMS, no Slack, no WhatsApp, no push. A user is told nothing unless they log in.
 
 **Gaps.**
@@ -344,25 +344,25 @@ Web only. No email notifications, no SMS, no Slack, no WhatsApp, no push. A user
 
 ### 5.16 The agent layer
 
-This is where Flow is strongest, so it is worth stating plainly.
+This is where Xeem is strongest, so it is worth stating plainly.
 
 **Rivals.**
 Campfire: named agent Ember, "What should Ember work on?" on the home screen, a "Tonight's run" log of what it did, a short review queue with approve or edit, connectors by OAuth, always-running agents that watch the books, on-demand agents for close and board reporting, sources attached to every answer (vendor pages, blog). Rillet: Aura answers from the live GL, runs scheduled workflow agents written in plain English, proposes accruals, and never posts without approval; approvals route by amount (vendor pages). Puzzle: two verbs, Ask (read only) and Do (agent prepares work for review), plus close checklists; nothing is final without approval (vendor page). Digits: an "Ask Digits" bar on every page that answers, starts actions, and surfaces tasks. QuickBooks: Intuit AI chat can prepare and submit payroll, and QuickBooks connects to ChatGPT and Claude for invoicing (release notes). Xero: JAX in beta. Odoo: an AI assistant in accounting.
 
-**Flow.**
+**Xeem.**
 One agent with five modules, loaded on demand. Search actions, load module, call action, read files, memory. Risk comes from the HTTP method. A judge model reads the user's exact words and the proposed action and allows, or interrupts with a card. Three modes: ask, auto, full access, plus plan mode. Per-chat mode. Admin error log. No model choice for users.
 
-**Where Flow leads.**
+**Where Xeem leads.**
 1. Judge-based guardrails with a plain-words diff and a card. Among the products read, only Rillet and Campfire describe approval before posting; neither describes a judge that reads the user's sentence to decide whether they meant it.
 2. One agent over HR, payroll and accounting at once. Campfire is accounting only. Gusto is payroll and HR. Nobody joins people, pay and books in one agent conversation.
 3. Onboarding by conversation with a "what do you need" question. Puzzle asks goals; nobody else asks which modules to switch on and then skips the rest.
 4. Risk derived from the HTTP method means no action can hide its risk.
 
-**Where Flow lags in the agent layer.**
+**Where Xeem lags in the agent layer.**
 1. No always-running agent. Nothing happens unless a user asks. Campfire, Rillet and Digits all run checks in the background and report what they did.
 2. No memory of user preferences beyond explicit memories; no learned rules ("always code AWS to 6010").
 3. No agent-authored recurring jobs ("on the 1st, build the prepaid schedule").
-4. No connectors or marketplace. No OAuth to Stripe, Ramp, bank, Google, Slack, or MCP for other agents to read Flow.
+4. No connectors or marketplace. No OAuth to Stripe, Ramp, bank, Google, Slack, or MCP for other agents to read Xeem.
 5. No sources or citations on answers. Rillet and Campfire attach the entries behind the number. In accounting, an answer without a source is unusable.
 6. No anomaly detection (duplicate bills, unusual amount, miscoded account).
 7. No file ingestion pipeline for bills, statements and receipts.
@@ -416,25 +416,25 @@ These are not advanced. Their absence loses deals.
 
 ---
 
-## 8. Where Flow can win, and how
+## 8. Where Xeem can win, and how
 
 **1. One agent for people, pay and books.**
-No rival does this. Campfire is books only. Gusto is pay and HR. Rillet is books. Flow can answer "why did payroll cost rise in March" by reading the pay run, the journal and the headcount in one turn. That is the product story, and it should be the home screen.
+No rival does this. Campfire is books only. Gusto is pay and HR. Rillet is books. Xeem can answer "why did payroll cost rise in March" by reading the pay run, the journal and the headcount in one turn. That is the product story, and it should be the home screen.
 
 **2. Judge-gated changes.**
-Every other agent either asks for every change or posts without asking. A judge that reads the user's sentence and only interrupts when intent is unclear is a better default. It lets Flow feel autonomous without being reckless. This is already built; it needs to be visible and explained.
+Every other agent either asks for every change or posts without asking. A judge that reads the user's sentence and only interrupts when intent is unclear is a better default. It lets Xeem feel autonomous without being reckless. This is already built; it needs to be visible and explained.
 
 **3. Onboarding that asks what you need.**
 Asking "payroll, HR, accounting" and then asking only those questions is better than a 6-screen wizard and better than a 4-week implementation. Keep it.
 
 **4. Country-first.**
-Local rivals win on statutory rules and mobile money. If Flow ships a correct country like gambia or Kenya pack (PAYE bands, NSSF Tier 1 and 2, SHIF with relief, Housing Levy, NITA, HELB, P9 and P9A, M-Pesa payout) plus everything else Flow already has, it beats Paylist and Ezen on breadth and beats QuickBooks on local fit. This is the clearest path to a real market.
+Local rivals win on statutory rules and mobile money. If Xeem ships a correct country like gambia or Kenya pack (PAYE bands, NSSF Tier 1 and 2, SHIF with relief, Housing Levy, NITA, HELB, P9 and P9A, M-Pesa payout) plus everything else Xeem already has, it beats Paylist and Ezen on breadth and beats QuickBooks on local fit. This is the clearest path to a real market.
 
 **5. Depth without menus.**
-Flow has 242 actions and one agent. Rivals make users learn 200 screens. If every action is reachable by sentence, Flow can carry ERP depth with the feel of a chat product. That is the "outcompete" angle: NetSuite depth, Gusto simplicity.
+Xeem has 242 actions and one agent. Rivals make users learn 200 screens. If every action is reachable by sentence, Xeem can carry ERP depth with the feel of a chat product. That is the "outcompete" angle: NetSuite depth, Gusto simplicity.
 
 **6. Money movement as the wedge.**
-Nobody in the agent-native group runs real money. Campfire, Rillet and Puzzle stop at the ledger. Flow could own "agent runs pay, agent pays, agent reconciles" for one country, with the judge as the control. That is a defensible position, and it makes the compliance work pay for itself.
+Nobody in the agent-native group runs real money. Campfire, Rillet and Puzzle stop at the ledger. Xeem could own "agent runs pay, agent pays, agent reconciles" for one country, with the judge as the control. That is a defensible position, and it makes the compliance work pay for itself.
 
 ---
 
@@ -465,7 +465,7 @@ Phase 4: take the agent lead
 16. Always-running checks: duplicates, unusual amounts, missing accruals, unmatched bank lines, pay anomalies, with a nightly "what I did" log.
 17. Sources on every answer (entry IDs, invoice numbers, payslip IDs).
 18. Agent-authored recurring jobs.
-19. Connectors and an MCP server so other agents can read Flow.
+19. Connectors and an MCP server so other agents can read Xeem.
 
 Do not start Phase 2 before Phase 1 ships. A deep agent on top of an unlocalised payroll is a liability.
 
@@ -473,9 +473,9 @@ Do not start Phase 2 before Phase 1 ships. A deep agent on top of an unlocalised
 
 ## 10. Claims I could not confirm
 
-1. Whether Flow's period lock blocks posting from every path. The action exists; enforcement is unverified.
+1. Whether Xeem's period lock blocks posting from every path. The action exists; enforcement is unverified.
 2. Whether approved time entries and shifts change pay in a real run. Both halves exist; the join is unverified.
-3. Whether Flow's tax rules engine handles bands, reliefs and cumulative PAYE correctly for any country. Only US federal was exercised in earlier demos.
+3. Whether Xeem's tax rules engine handles bands, reliefs and cumulative PAYE correctly for any country. Only US federal was exercised in earlier demos.
 4. Personio, Sage 300 People, Factorial, Humaans and some regional vendors were named in the sources but not read directly in this pass. I did not include claims about them.
 5. Odoo's Kenya payroll localization: the country list I saw did not show Kenya, so I do not claim it exists.
 6. Pricing for Rillet, Campfire, Workpay, SeamlessHR and HiBob is quote-only.
@@ -552,7 +552,7 @@ Buyer checklists used to define "basic"
 - Treevoxa ERP requirements: https://treevoxa.com/guides/erp-requirements-checklist-small-business
 - easyb 15 features: https://easyb.org/accounting-software-features-checklist-2026
 
-Flow internal
+Xeem internal
 - `apps/agent/src/catalog.ts` (242 actions, five modules)
 - `apps/api/internal/pack/` (US, UK, Gambia packs only)
 - `apps/api/internal/app/app.go` (signup inputs)

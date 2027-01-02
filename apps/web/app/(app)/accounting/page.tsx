@@ -1166,7 +1166,7 @@ export default function AccountingPage() {
                   {shownInvoices.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="muted">
-                        No invoices found. Create one above or ask Flow.
+                        No invoices found. Create one above or ask Xeem.
                       </td>
                     </tr>
                   ) : (
@@ -1209,7 +1209,7 @@ export default function AccountingPage() {
                   {shownBills.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="muted">
-                        No bills found. Create one above or ask Flow.
+                        No bills found. Create one above or ask Xeem.
                       </td>
                     </tr>
                   ) : (
@@ -1404,7 +1404,7 @@ export default function AccountingPage() {
       </div>
 
       <p className="rec-foot">
-        Showing {counts[tab]} row{counts[tab] === 1 ? "" : "s"}. Person actions only: Flow never
+        Showing {counts[tab]} row{counts[tab] === 1 ? "" : "s"}. Person actions only: Xeem never
         posts or pays on its own.
       </p>
     </div>

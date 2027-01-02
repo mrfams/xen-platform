@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Payment batches + confirmations (15, P5) ----------
@@ -267,8 +267,8 @@ const bankAccountOrder = `order by b.is_default desc, b.created_at asc`
 // Cash: a signed cash list (name, employee number, amount). No bank
 // data needed. Cheque: cheque list (name, account last4, cheque
 // reference = employee number when no cheque number is supplied).
-// These are Flow list formats, like the other schemes. No real
-// money moves in Flow.
+// These are Xeem list formats, like the other schemes. No real
+// money moves in Xeem.
 
 func paymentFailureReasonCash(ref string, net int64) string {
 	if net == 0 {

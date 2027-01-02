@@ -12,10 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/outbox"
-	"flow/api/internal/refdata"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/outbox"
+	"xeem/api/internal/refdata"
 )
 
 // ---------- shared helpers ----------
@@ -1408,7 +1408,7 @@ type PaymentFileLine struct {
 }
 
 // PaymentRunFile returns the instructions for one payment run, in the order
-// the lines were added. The file is what a person uploads to the bank; Flow
+// the lines were added. The file is what a person uploads to the bank; Xeem
 // does not send money by itself. Amounts are whole cents, never floats.
 func (s *Service) PaymentRunFile(ctx context.Context, runID string) (map[string]any, []PaymentFileLine, error) {
 	tid := httpx.TenantID(ctx)

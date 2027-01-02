@@ -115,7 +115,7 @@ export default function WaitingPage() {
             </span>
             <b>All clear</b>
             <p>
-              Nothing waits for your decision right now. When Flow prepares a bill, finds an alert,
+              Nothing waits for your decision right now. When Xeem prepares a bill, finds an alert,
               or needs your OK for a change, it will show here.
             </p>
             <div className="row" style={{ justifyContent: "center" }}>
@@ -123,7 +123,7 @@ export default function WaitingPage() {
                 Go to Home
               </Link>
               <button type="button" className="ghost btn-sm" onClick={() => router.push("/chat")}>
-                Ask Flow to do something
+                Ask Xeem to do something
               </button>
             </div>
           </div>

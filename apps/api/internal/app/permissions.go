@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/sessioncache"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/sessioncache"
 )
 
 // PermissionDef is one granular action an organization can grant.
@@ -46,7 +46,7 @@ var PermissionCatalog = []PermissionDef{
 	{"people.manage", "People", "Manage people records", "Create and change employee records, leave, and org assignments."},
 	{"people.sensitive", "People", "View sensitive people records", "See HR cases, investigations, and restricted employee data."},
 	{"approvals.decide", "Approvals", "Decide approvals", "Approve or reject items in Waiting."},
-	{"agents.use", "Agents", "Use Flow agents", "Ask the agent for help and let it draft work."},
+	{"agents.use", "Agents", "Use Xeem agents", "Ask the agent for help and let it draft work."},
 	{"agents.actions", "Agents", "Run agent actions", "Let the agent prepare changes and run tools within its limits. A person still approves."},
 }
 
@@ -91,7 +91,7 @@ var DefaultRoles = []DefaultRole{
 		"people.read", "people.manage", "people.sensitive",
 		"approvals.decide", "agents.use", "agents.actions",
 	}},
-	{Key: "employee", Name: "Employee", Description: "Works in the organization. Can read records and ask Flow for help.", Rank: 2, Permissions: []string{
+	{Key: "employee", Name: "Employee", Description: "Works in the organization. Can read records and ask Xeem for help.", Rank: 2, Permissions: []string{
 		"org.read", "finance.read", "payroll.read", "people.read", "agents.use",
 	}},
 	{Key: "external", Name: "External collaborator", Description: "Outside collaborator. Sees only the organization profile unless granted more.", Rank: 0, Permissions: []string{"org.read"}},

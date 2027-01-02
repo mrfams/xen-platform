@@ -4,8 +4,8 @@ set -u
 API=http://127.0.0.1:8080
 jget() { sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" <<< "$1"; }
 
-OT=$(jget "$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"owner@flow.test","password":"FlowDemo!2026"}')" token)
-AT=$(jget "$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"approver@flow.test","password":"FlowDemo!2026"}')" token)
+OT=$(jget "$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"owner@xeem.test","password":"XeemDemo!2026"}')" token)
+AT=$(jget "$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"approver@xeem.test","password":"XeemDemo!2026"}')" token)
 if [ -z "$OT" ] || [ -z "$AT" ]; then echo "[seed3] login failed"; exit 1; fi
 OA="Authorization: Bearer $OT"
 AA="Authorization: Bearer $AT"

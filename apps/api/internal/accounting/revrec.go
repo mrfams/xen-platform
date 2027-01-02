@@ -11,8 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
 )
 
 // ---------- Phase 9: deferred revenue (revenue recognition) ----------
@@ -367,7 +367,7 @@ func (s *Service) PrepareEInvoice(ctx context.Context, invoiceID string) (EInvoi
 				"unit_cents": l.UnitCents, "tax_cents": l.TaxCents}
 		}
 		header = map[string]any{
-			"format": "flow-einvoice-v1", "invoice_id": invoiceID, "number": number,
+			"format": "xeem-einvoice-v1", "invoice_id": invoiceID, "number": number,
 			"customer_name": customer, "issue_date": issue, "due_date": due,
 			"currency": currency, "subtotal_cents": subtotal, "tax_cents": taxTotal,
 			"total_cents": subtotal + taxTotal, "lines": payloadLines,
@@ -376,7 +376,7 @@ func (s *Service) PrepareEInvoice(ctx context.Context, invoiceID string) (EInvoi
 		h := sha256.Sum256(headerJSON)
 		hash := hex.EncodeToString(h[:])
 		_, err = tx.Exec(ctx, `
-			update invoices set einvoice_status='prepared', einvoice_format='flow-einvoice-v1',
+			update invoices set einvoice_status='prepared', einvoice_format='xeem-einvoice-v1',
 			  einvoice_hash=$3, einvoice_payload=$4::jsonb
 			where tenant_id=$1 and id=$2`, tenantID, invoiceID, hash, string(headerJSON))
 		if err != nil {
@@ -394,5 +394,5 @@ func (s *Service) PrepareEInvoice(ctx context.Context, invoiceID string) (EInvoi
 		payload = map[string]any{}
 	}
 	return EInvoiceView{InvoiceID: invoiceID, Number: number, Status: "prepared",
-		Format: "flow-einvoice-v1", Hash: fmt.Sprint(payload["_hash"]), Payload: payload}, nil
+		Format: "xeem-einvoice-v1", Hash: fmt.Sprint(payload["_hash"]), Payload: payload}, nil
 }

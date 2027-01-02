@@ -1,4 +1,4 @@
-project_id = "flow-prod-REPLACE"
+project_id = "xeem-prod-REPLACE"
 region     = "europe-west1"
 image_tag  = "REPLACE_WITH_GIT_SHA"
 web_url    = "https://app.example.com"

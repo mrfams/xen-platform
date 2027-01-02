@@ -359,7 +359,7 @@ export default function ClosePage() {
 
           <h3 style={{ marginTop: 24 }}>Add a full year of periods</h3>
           <p className="muted" style={{ marginTop: 0 }}>
-            Pick the first day of the first month. Flow adds 12 monthly periods and skips any that
+            Pick the first day of the first month. Xeem adds 12 monthly periods and skips any that
             already exist.
           </p>
           <div className="row" style={{ gap: 10, alignItems: "end" }}>
@@ -371,7 +371,7 @@ export default function ClosePage() {
           </div>
 
           <p className="muted" style={{ marginTop: 12 }}>
-            Locking and reopening are approval actions: Flow asks for a fresh authenticator code,
+            Locking and reopening are approval actions: Xeem asks for a fresh authenticator code,
             and the change goes into the audit log with your reason.
           </p>
 

@@ -38,7 +38,7 @@ export async function reportError(err: unknown, tags: Tags = {}): Promise<void> 
   const parsed = parseSentryDsn(dsn);
   if (!parsed) return;
   let msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err ?? "unknown error");
-  msg = msg.replace(/(flow_sk_|Bearer\s+)[A-Za-z0-9._-]+/g, "$1[redacted]").slice(0, 500);
+  msg = msg.replace(/((?:xeem|flow)_sk_|Bearer\s+)[A-Za-z0-9._-]+/g, "$1[redacted]").slice(0, 500);
   const eventId = crypto.randomUUID().replace(/-/g, "");
   const event = {
     event_id: eventId,
@@ -46,7 +46,7 @@ export async function reportError(err: unknown, tags: Tags = {}): Promise<void> 
     platform: "node",
     level: "error",
     environment: process.env.ENV ?? "development",
-    release: process.env.SENTRY_RELEASE ?? "flow-agent@dev",
+    release: process.env.SENTRY_RELEASE ?? "xeem-agent@dev",
     tags,
     exception: { values: [{ type: err instanceof Error ? err.name : "Error", value: msg }] },
   };
@@ -62,7 +62,7 @@ export async function reportError(err: unknown, tags: Tags = {}): Promise<void> 
       method: "POST",
       headers: {
         "Content-Type": "application/x-sentry-envelope",
-        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=flow-agent/1.0, sentry_key=${parsed.key}`,
+        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=xeem-agent/1.0, sentry_key=${parsed.key}`,
       },
       body: envelope,
       signal: AbortSignal.timeout(3000),
@@ -141,7 +141,7 @@ export async function traceAgentRun(t: TraceInput): Promise<void> {
         statusMessage: t.statusMessage,
         input: t.input,
         output: t.output,
-        metadata: { model: process.env.FLOW_MODEL ?? "", ...(t.metadata ?? {}) },
+        metadata: { model: process.env.XEEM_MODEL ?? "", ...(t.metadata ?? {}) },
       },
     },
   ];
@@ -158,7 +158,7 @@ export async function traceAgentRun(t: TraceInput): Promise<void> {
         id: crypto.randomUUID(),
         traceId: id,
         name: "llm.completion",
-        model: process.env.FLOW_MODEL ?? "",
+        model: process.env.XEEM_MODEL ?? "",
         startTime: startIso,
         endTime: endIso,
         usage: { input: inTok, output: outTok, total: inTok + outTok, unit: "TOKENS" },

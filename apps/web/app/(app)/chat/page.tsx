@@ -83,7 +83,7 @@ const MODES: { id: Mode; label: string; hint: string; icon: ModeIcon }[] = [
     icon: IconShield,
   },
   { id: "autonomous", label: "Auto", hint: "Acts when clear. Asks when not.", icon: IconScale },
-  { id: "full", label: "Full access", hint: "No questions. Flow just does it.", icon: IconUnlock },
+  { id: "full", label: "Full access", hint: "No questions. Xeem just does it.", icon: IconUnlock },
 ];
 
 type Msg = {
@@ -145,7 +145,7 @@ function ChatInner() {
   const saveDraft = useCallback(
     (v: string) => {
       try {
-        localStorage.setItem(`flow_draft:${draftKey}`, v);
+        localStorage.setItem(`xeem_draft:${draftKey}`, v);
       } catch {}
     },
     [draftKey],
@@ -153,7 +153,7 @@ function ChatInner() {
 
   useEffect(() => {
     try {
-      setText(localStorage.getItem(`flow_draft:${draftKey}`) ?? "");
+      setText(localStorage.getItem(`xeem_draft:${draftKey}`) ?? "");
     } catch {
       setText("");
     }
@@ -179,11 +179,11 @@ function ChatInner() {
     const onCreated = () => {
       loadConversations();
     };
-    window.addEventListener("flow-chat-renamed", onRenamed);
-    window.addEventListener("flow-chats-changed", onCreated);
+    window.addEventListener("xeem-chat-renamed", onRenamed);
+    window.addEventListener("xeem-chats-changed", onCreated);
     return () => {
-      window.removeEventListener("flow-chat-renamed", onRenamed);
-      window.removeEventListener("flow-chats-changed", onCreated);
+      window.removeEventListener("xeem-chat-renamed", onRenamed);
+      window.removeEventListener("xeem-chats-changed", onCreated);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -216,7 +216,7 @@ function ChatInner() {
       setError("");
       return rows;
     } catch (e: any) {
-      console.warn("[flow] admin-log:", e?.status ?? "", e?.message ?? e);
+      console.warn("[xeem] admin-log:", e?.status ?? "", e?.message ?? e);
       setError(userAction(e));
       return [] as AgentChat[];
     }
@@ -277,7 +277,7 @@ function ChatInner() {
         setText(d.draft ?? "");
         const savedMode = (() => {
           try {
-            return localStorage.getItem("flow_mode") ?? "";
+            return localStorage.getItem("xeem_mode") ?? "";
           } catch {
             return "";
           }
@@ -286,7 +286,7 @@ function ChatInner() {
           setMode(savedMode as Mode);
         const savedPlan = (() => {
           try {
-            return localStorage.getItem("flow_plan") === "1";
+            return localStorage.getItem("xeem_plan") === "1";
           } catch {
             return false;
           }
@@ -299,13 +299,13 @@ function ChatInner() {
       setStarted(true);
       if (d.draft) setText(d.draft);
     };
-    window.addEventListener("flow-open-chat", onOpen);
-    return () => window.removeEventListener("flow-open-chat", onOpen);
+    window.addEventListener("xeem-open-chat", onOpen);
+    return () => window.removeEventListener("xeem-open-chat", onOpen);
   }, []);
 
   useEffect(() => {
     if (!active) return;
-    localStorage.setItem("flow_active_chat", active);
+    localStorage.setItem("xeem_active_chat", active);
     setStarted(true);
     agentApi
       .getChat(active)
@@ -331,7 +331,7 @@ function ChatInner() {
         setError("");
       })
       .catch((e: any) => {
-        console.warn("[flow] admin-log:", e?.status ?? "", e?.message ?? e);
+        console.warn("[xeem] admin-log:", e?.status ?? "", e?.message ?? e);
         setError(userAction(e));
       });
   }, [active]);
@@ -357,8 +357,8 @@ function ChatInner() {
 
   function persistLocal(m: Mode, p: boolean) {
     try {
-      localStorage.setItem("flow_mode", m);
-      localStorage.setItem("flow_plan", p ? "1" : "0");
+      localStorage.setItem("xeem_mode", m);
+      localStorage.setItem("xeem_plan", p ? "1" : "0");
     } catch {}
   }
 
@@ -388,11 +388,11 @@ function ChatInner() {
     }
     const c = await agentApi.createChat({ title, mode, plan });
     setConvs((prev) => [c, ...prev]);
-    localStorage.setItem("flow_active_chat", c.id);
+    localStorage.setItem("xeem_active_chat", c.id);
     setStarted(true);
     setActive(c.id);
     router.push(`/chat?c=${c.id}`);
-    window.dispatchEvent(new CustomEvent("flow-chats-changed"));
+    window.dispatchEvent(new CustomEvent("xeem-chats-changed"));
     return c;
   }
 
@@ -410,7 +410,7 @@ function ChatInner() {
     setPanelOpen(true);
     setText("");
     try {
-      localStorage.removeItem("flow_active_chat");
+      localStorage.removeItem("xeem_active_chat");
     } catch {}
     router.push("/chat");
     taRef.current?.focus();
@@ -435,11 +435,11 @@ function ChatInner() {
         const c = await agentApi.createChat({ title: "New conversation", mode, plan });
         chatId = c.id;
         setConvs((prev) => [c, ...prev]);
-        localStorage.setItem("flow_active_chat", c.id);
+        localStorage.setItem("xeem_active_chat", c.id);
         setStarted(true);
         setActive(c.id);
         router.push(`/chat?c=${c.id}`);
-        window.dispatchEvent(new CustomEvent("flow-chats-changed"));
+        window.dispatchEvent(new CustomEvent("xeem-chats-changed"));
       }
       setError("");
       for (const f of list) {
@@ -456,7 +456,7 @@ function ChatInner() {
             ),
           );
         } catch (e: any) {
-          console.warn("[flow] admin-log:", e?.status ?? "", e?.message ?? e);
+          console.warn("[xeem] admin-log:", e?.status ?? "", e?.message ?? e);
           setAttached((prev) =>
             prev.map((x) =>
               x.id === tmpId ? { ...x, uploading: false, error: userAction(e) } : x,
@@ -465,7 +465,7 @@ function ChatInner() {
         }
       }
     } catch (e: any) {
-      console.warn("[flow] admin-log:", e?.status ?? "", e?.message ?? e);
+      console.warn("[xeem] admin-log:", e?.status ?? "", e?.message ?? e);
       setError(userAction(e));
     }
   }
@@ -483,7 +483,7 @@ function ChatInner() {
     setMsg("");
     sendingFor.current = active;
     try {
-      localStorage.removeItem(`flow_draft:${draftKey}`);
+      localStorage.removeItem(`xeem_draft:${draftKey}`);
     } catch {}
     setText("");
 
@@ -567,13 +567,13 @@ function ChatInner() {
         );
         if (sendingFor.current === chatId) sendingFor.current = "";
         loadConversations();
-        window.dispatchEvent(new CustomEvent("flow-chats-changed"));
+        window.dispatchEvent(new CustomEvent("xeem-chats-changed"));
       }
     } catch (err: any) {
       if (err?.name === "AbortError") {
         /* stop() already explained */
       } else if (my === seq.current) {
-        console.warn("[flow] admin-log:", err?.status ?? "", err?.message ?? err);
+        console.warn("[xeem] admin-log:", err?.status ?? "", err?.message ?? err);
         setError(userAction(err));
       }
       setMessages((prev) => prev.filter((m) => !(m as Msg).streaming));
@@ -635,7 +635,7 @@ function ChatInner() {
         );
     } catch (err: any) {
       if (err?.name !== "AbortError" && my === seq.current) {
-        console.warn("[flow] admin-log:", err?.status ?? "", err?.message ?? err);
+        console.warn("[xeem] admin-log:", err?.status ?? "", err?.message ?? err);
         setError(userAction(err));
       }
       setMessages((prev) => prev.filter((m) => !(m as Msg).streaming));
@@ -696,7 +696,7 @@ function ChatInner() {
           <IconShield width={18} height={18} />
         </span>
         <div style={{ minWidth: 0 }}>
-          <b>Flow wants to change something</b>
+          <b>Xeem wants to change something</b>
           <p className="muted ask-card-desc">
             {pending.description ||
               "Review this change, then approve, edit, or reject. Nothing runs until you approve."}
@@ -811,12 +811,12 @@ function ChatInner() {
                   <IconSpark />
                 </span>
                 <h1 className="welcome-title">
-                  {setupDone ? "What should Flow do?" : "Let us set up your company first"}
+                  {setupDone ? "What should Xeem do?" : "Let us set up your company first"}
                 </h1>
                 {!setupDone && (
                   <p className="muted welcome-sub">
-                    Your company is new. Flow will help you add the company, country money, pay
-                    rhythm and books first. There is no history yet, so Flow will not ask about
+                    Your company is new. Xeem will help you add the company, country money, pay
+                    rhythm and books first. There is no history yet, so Xeem will not ask about
                     changes from last month. Say hello to start.
                   </p>
                 )}
@@ -856,7 +856,7 @@ function ChatInner() {
                     <span className="agent-ava">
                       <IconBot width={13} height={13} />
                     </span>{" "}
-                    <span>Flow agent</span>
+                    <span>Xeem agent</span>
                   </div>
                   {m.body ? (
                     <div className="agent-body">{m.body}</div>
@@ -911,7 +911,7 @@ function ChatInner() {
             {pending && wide && !panelOpen && (
               <div className="chat-pending-bar">
                 <span>
-                  <IconShield width={15} height={15} /> Flow waits for your OK.
+                  <IconShield width={15} height={15} /> Xeem waits for your OK.
                 </span>
                 <button type="button" className="primary btn-sm" onClick={() => setPanelOpen(true)}>
                   Review change
@@ -966,7 +966,7 @@ function ChatInner() {
                   saveDraft(e.target.value);
                 }}
                 onKeyDown={onComposerKey}
-                placeholder="Message the Flow agent…"
+                placeholder="Message the Xeem agent…"
                 aria-label="Message"
               />
               <div className="composer-bar">
@@ -1047,7 +1047,7 @@ function ChatInner() {
                         <span className="mode-option-text">
                           <b>Plan mode</b>
                           <span className="muted mode-hint">
-                            Read only. Flow writes a plan and changes nothing.
+                            Read only. Xeem writes a plan and changes nothing.
                           </span>
                         </span>
                         <button
@@ -1095,7 +1095,7 @@ function ChatInner() {
               </div>
             </form>
             <p className="muted dock-note">
-              Flow reads first. Changes follow the mode you picked.
+              Xeem reads first. Changes follow the mode you picked.
               {mode === "full" ? " Full access is on: no confirmation cards." : ""}
             </p>
           </div>
@@ -1133,11 +1133,11 @@ function ChatInner() {
             </div>
             <h2 id="full-title">Turn on Full access?</h2>
             <p id="full-desc" className="modal-text">
-              Flow will do the change straight away. It will not ask you and will not check first. A
+              Xeem will do the change straight away. It will not ask you and will not check first. A
               wrong pay run, payment, or journal can go in before you see it.
             </p>
             <p className="muted modal-note">
-              Flow keeps a record of every change, so you can see what ran and when. You can switch
+              Xeem keeps a record of every change, so you can see what ran and when. You can switch
               back any time with Ctrl+Shift+M.
             </p>
             <div className="modal-actions">

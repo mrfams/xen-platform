@@ -2,11 +2,11 @@
 
 Version 1.0, 31 December 2026. Owner: privacy lead. Review: yearly.
 
-A data subject is a person whose personal data Flow processes. This procedure
+A data subject is a person whose personal data Xeem processes. This procedure
 covers access, correction, export, deletion, restriction and objection
 requests. Most requests come from employees of a customer company. The
-customer is the controller and Flow is the processor. Send requests from a
-company to that company first, unless the law says the person may ask Flow
+customer is the controller and Xeem is the processor. Send requests from a
+company to that company first, unless the law says the person may ask Xeem
 directly.
 
 ## 1. Receive and log
@@ -23,8 +23,8 @@ directly.
 
 1. If the request comes from a customer company, forward it to that company's
    owner and record the date. Help the owner use the self-service tools. The
-   customer answers the person; Flow helps and keeps evidence.
-2. If Flow must answer directly, verify the person's identity with the email
+   customer answers the person; Xeem helps and keeps evidence.
+2. If Xeem must answer directly, verify the person's identity with the email
    on the account or another low-friction check.
 3. If the request is clearly unfounded or excessive (for example repeated
    copies), state why in writing and offer the fee or refusal path in the DPA.

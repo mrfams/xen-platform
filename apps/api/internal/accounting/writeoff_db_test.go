@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
 )
 
 // TestWriteOffRemainingIsPure guards the arithmetic alone.
@@ -27,9 +27,9 @@ func TestWriteOffRemainingIsPure(t *testing.T) {
 // bad debt journal posted, invoice status written_off, remaining is zero in
 // the invoice list, a second write-off is refused, and the audit row exists.
 func TestWriteOffInvoiceDB(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run write-off DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run write-off DB test")
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

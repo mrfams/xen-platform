@@ -19,7 +19,7 @@ import {
 export const metadata: Metadata = {
   title: "Solutions — Built for any organisation, any size, any country",
   description:
-    "Flow fits companies, NGOs, schools, charities, partnerships, and multi-entity groups. One workspace shaped to how you work.",
+    "Xeem fits companies, NGOs, schools, charities, partnerships, and multi-entity groups. One workspace shaped to how you work.",
 };
 
 const segments = [
@@ -128,7 +128,7 @@ export default function SolutionsPage() {
             Any size. Any country.
           </>
         }
-        lede="Flow is not built for one industry or one country. The core stays the same; the fields, rules, accounts, approvals, and country packs are data you shape."
+        lede="Xeem is not built for one industry or one country. The core stays the same; the fields, rules, accounts, approvals, and country packs are data you shape."
       >
         <Link href="/signup" className="s-btn s-btn-ink s-btn-lg">
           Start free <span aria-hidden>→</span>
@@ -144,7 +144,7 @@ export default function SolutionsPage() {
             <SectionHead
               eyebrow="Built for your kind of organisation"
               title={<>One product. Many shapes.</>}
-              text="A company, an NGO, a school, a charity, a partnership, or a group. You choose the entities, accounts, rules, and approval limits. Flow does not force a corporate template onto you."
+              text="A company, an NGO, a school, a charity, a partnership, or a group. You choose the entities, accounts, rules, and approval limits. Xeem does not force a corporate template onto you."
             />
           </Reveal>
           <div className="s-segment-grid">
@@ -300,7 +300,7 @@ export default function SolutionsPage() {
                   Your dates.
                 </>
               }
-              text="Every country has its own tax bands, levies, and payroll lines. Flow stores them as dated versions with sources and tests, so a change in the law is a reviewed data change, not a six-month release."
+              text="Every country has its own tax bands, levies, and payroll lines. Xeem stores them as dated versions with sources and tests, so a change in the law is a reviewed data change, not a six-month release."
             />
             <ul className="s-check-list">
               <Check>
@@ -327,13 +327,13 @@ export default function SolutionsPage() {
       </section>
 
       <Faq
-        title={<>Is Flow right for you?</>}
+        title={<>Is Xeem right for you?</>}
         items={[
           {
-            q: "Is Flow only for small companies?",
+            q: "Is Xeem only for small companies?",
             a: (
               <p>
-                No. Flow serves any organisation: a company, NGO, school, charity, partnership, or
+                No. Xeem serves any organisation: a company, NGO, school, charity, partnership, or
                 group. It has an organisation tree with multiple companies, departments, and teams,
                 and shared permissions and audit. It does not aim to match giant enterprise suites
                 on day one, but there is no hard ceiling built into the platform.
@@ -362,7 +362,7 @@ export default function SolutionsPage() {
             q: "Do you provide employer-of-record services?",
             a: (
               <p>
-                No. Flow does not employ people on your behalf in other countries. It gives you a
+                No. Xeem does not employ people on your behalf in other countries. It gives you a
                 system to run people and payroll for the entities where you employ them.
               </p>
             ),

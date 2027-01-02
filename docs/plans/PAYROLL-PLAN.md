@@ -1,14 +1,14 @@
-# Flow payroll: complete plan to build it properly
+# Xeem payroll: complete plan to build it properly
 
 Date: 14 December 2026
 Status: **awaiting your approval of this expanded version. No code will be built until you approve.**
 
 **Correction (14 Dec 2026):** the first version of this plan grouped your spec into phase headings and hid the detail. That made the work look far smaller than your spec. Sections 11–12 below now list **every named item** from the spec as its own task. The phase table in §4 is only the order of work — it is not a cut-down scope.
-Sources merged: `docs/Flow's Payroll — Complete Engineering.md` (your new spec, 24 sections),
+Sources merged: `docs/Xeem's Payroll — Complete Engineering.md` (your new spec, 24 sections),
 `docs/STATUTORY-RULES.md`, `docs/PRODUCTION-TODO.md`, `docs/PARITY-RESEARCH.md` (§5.6, §5.7, basic gaps 1, 7, 16, 17),
 and the current code itself.
 
-Scope of Flow: **any organisation, any size, any country, any type of worker.**
+Scope of Xeem: **any organisation, any size, any country, any type of worker.**
 Not only small companies. Not only monthly salaried staff.
 
 ---
@@ -248,7 +248,7 @@ Phases 5–7 then deepen payments, reporting and agent autonomy. You choose the 
 - No country name in `payroll.go`. Adding a country or a tax = new data file + tests. No release.
 - Rules live as **dated DB rows seeded from pack files**. Paid payslips store amounts + pack version, forever.
 - Users never see raw technical errors. Detail goes to the admin log; users get calm plain-language messages.
-- Users never choose a model. Server env `FLOW_MODEL` only.
+- Users never choose a model. Server env `XEEM_MODEL` only.
 - Every user/company sees **only its own data**. Tenant isolation enforced in Go on every payroll read/write.
 - A new company must never see demo/test data or another company's records.
 - `apps/api/internal/auth/auth_disable.go` is a temporary test shortcut only. **It must be deleted before any user trial or launch** (separate explicit approval).
@@ -304,7 +304,7 @@ How to read this table:
 
 | # | Item | Phase | Proof | Tag |
 |---|---|---|---|---|
-| 1.1 | Objective: payroll inside Flow, not a separate product | Plan | This plan is a Flow module plan | Reuse |
+| 1.1 | Objective: payroll inside Xeem, not a separate product | Plan | This plan is a Xeem module plan | Reuse |
 | 1.2 | Works for any size, industry, country, employment structure | Plan | Scope line in §0; every phase tested multi-country | Reuse |
 | 1.3 | No schema/engine rewrite for new country, component, category, method | 0–3 | Kenya added from one JSON file, zero Go change in calc path | New |
 | 2.1 | Inspect architecture | Plan | §1 of this plan | Done |
@@ -361,7 +361,7 @@ Initial library — each seeded as editable data, none becomes a database column
 | 4.25 | Approval requirement where applicable | 4 | Component needing approval blocks run until approved | Extend |
 | 4.26 | Dependencies (e.g. transport = % of basic) | 1+2 | Dependency vector; circular dependency rejected with plain message | New |
 | 4.27 | Values change over time (history kept) | 1 | Old payslip keeps old value after edit | Extend |
-| 4.28 | Depends on attendance/shifts/performance/sales/approved expenses/Flow records | 2 | Each source feeds a payslip in tests | New/Extend |
+| 4.28 | Depends on attendance/shifts/performance/sales/approved expenses/Xeem records | 2 | Each source feeds a payslip in tests | New/Extend |
 | 4.29 | Org creates unanticipated component, no developer, no schema change | 1 | Worked example in proof session | New |
 
 ### §5 Compensation structures and assignments
@@ -632,7 +632,7 @@ Initial library — each seeded as editable data, none becomes a database column
 | 23.5 | Go package architecture | 0 | Person 20.1 | New |
 | 23.6 | Calculation and eligibility interfaces | 0-3 | Person 20.3 | New |
 | 23.7 | API integration plan | 0-7 | Existing API conventions; new actions catalogued in Phase 7 | Extend |
-| 23.8 | Existing Flow UI integration plan | 1-7 | Existing design system and screen pattern | Extend |
+| 23.8 | Existing Xeem UI integration plan | 1-7 | Existing design system and screen pattern | Extend |
 | 23.9 | Agent integration and permission plan | 4+7 | Person 14 rows | Extend |
 | 23.10 | Testing strategy | Plan | Section 22 rows | Done in this file |
 | 23.11 | Phased implementation (spec Phases 1-7, with Phase 0 foundation first) | 0-7 | Section 4 gates | New |
@@ -647,7 +647,7 @@ Initial library — each seeded as editable data, none becomes a database column
 - Social security = separate worker and employer lines (`gm_ss_worker`, `gm_ss_employer` once rates are confirmed).
 - Immigration/residence documents gate non-resident rates (row 7.17); no country immigration law is invented.
 - No country name in `payroll.go`, permanently. A new component cannot bypass statutory tax treatment (row 4.23).
-- Money = integer cents, deterministic. Users never see raw technical errors (admin log only). No model picker; server env `FLOW_MODEL` only.
+- Money = integer cents, deterministic. Users never see raw technical errors (admin log only). No model picker; server env `XEEM_MODEL` only.
 - Full tenant/company isolation: a new company never sees test data or another company's records.
 - `auth_disable.go` deleted before any user trial or launch (separate explicit approval).
 - Accountant sign-off required on Gambia and Kenya test sheets before payroll is called correct. Open legal facts stay open (Section 9).

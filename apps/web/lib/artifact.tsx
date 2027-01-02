@@ -37,7 +37,7 @@ export default function ArtifactPanel({
   // Restore the last width the user picked for this kind of panel.
   useEffect(() => {
     try {
-      const saved = Number(localStorage.getItem(`flow_artifact_w:${id}`));
+      const saved = Number(localStorage.getItem(`xeem_artifact_w:${id}`));
       if (Number.isFinite(saved) && saved >= MIN_W && saved <= 1400) setWidth(saved);
     } catch {
       /* ignore storage */
@@ -87,7 +87,7 @@ export default function ArtifactPanel({
         window.removeEventListener("pointerup", up);
         document.body.classList.remove("resizing-panel");
         try {
-          localStorage.setItem(`flow_artifact_w:${id}`, String(Math.round(w)));
+          localStorage.setItem(`xeem_artifact_w:${id}`, String(Math.round(w)));
         } catch {
           /* ignore */
         }
@@ -120,7 +120,7 @@ export default function ArtifactPanel({
           onDoubleClick={() => {
             setWidth(0);
             try {
-              localStorage.removeItem(`flow_artifact_w:${id}`);
+              localStorage.removeItem(`xeem_artifact_w:${id}`);
             } catch {
               /* ignore */
             }

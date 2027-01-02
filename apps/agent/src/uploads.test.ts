@@ -120,8 +120,8 @@ test("validateFileMeta checks name, type and size without bytes", () => {
   );
 });
 
-test("scanWithHook is off without FLOW_AV_SCANNER_URL", async () => {
-  delete process.env.FLOW_AV_SCANNER_URL;
+test("scanWithHook is off without XEEM_AV_SCANNER_URL", async () => {
+  delete process.env.XEEM_AV_SCANNER_URL;
   assert.deepEqual(await scanWithHook(Buffer.from("hello")), { ok: true });
 });
 
@@ -152,8 +152,8 @@ test("scanWithHook accepts clean and blocks infected or failing scanners", async
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const addr = server.address() as { port: number };
-  process.env.FLOW_AV_SCANNER_URL = `http://127.0.0.1:${addr.port}/scan`;
-  process.env.FLOW_AV_SCANNER_TOKEN = "scan-token";
+  process.env.XEEM_AV_SCANNER_URL = `http://127.0.0.1:${addr.port}/scan`;
+  process.env.XEEM_AV_SCANNER_TOKEN = "scan-token";
   try {
     assert.deepEqual(await scanWithHook(Buffer.from("clean bytes")), { ok: true });
     mode = "infected";
@@ -164,8 +164,8 @@ test("scanWithHook accepts clean and blocks infected or failing scanners", async
     assert.deepEqual(await scanWithHook(Buffer.from("x")), { ok: false, reason: "scanner" });
     assert.match(uploadErrorMessage("scanner"), /virus scan/);
   } finally {
-    delete process.env.FLOW_AV_SCANNER_URL;
-    delete process.env.FLOW_AV_SCANNER_TOKEN;
+    delete process.env.XEEM_AV_SCANNER_URL;
+    delete process.env.XEEM_AV_SCANNER_TOKEN;
     server.close();
   }
 });

@@ -1,6 +1,6 @@
 # Xen Admin web container. Build from the repo root:
 #   docker build -f apps/admin/Dockerfile \
-#     --build-arg NEXT_PUBLIC_ADMIN_API_URL=https://admin-api.example.com -t flow-admin .
+#     --build-arg NEXT_PUBLIC_ADMIN_API_URL=https://admin-api.example.com -t xeem-admin .
 FROM node:22-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_ADMIN_API_URL=""

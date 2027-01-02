@@ -1,4 +1,4 @@
--- Xen Admin internal platform schema. Separate schema from the Flow customer platform.
+-- Xen Admin internal platform schema. Separate schema from the Xeem customer platform.
 -- The admin API connects as its own service and only touches customer tables through
 -- explicit administrative workflows.
 create schema if not exists xen_admin;

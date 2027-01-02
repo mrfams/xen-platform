@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"flow/api/internal/hr"
+	"xeem/api/internal/hr"
 )
 
 // hrProbeAllGaps runs every new HR capability check once per batch probe

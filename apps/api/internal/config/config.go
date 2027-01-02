@@ -36,6 +36,17 @@ type Config struct {
 // Load reads the environment and returns a Config.
 // It fails when a required value is missing.
 func Load() (Config, error) {
+	// Legacy compatibility: read old FLOW_* names when XEEM_* is not set yet.
+	for _, kv := range os.Environ() {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok || !strings.HasPrefix(k, "FLOW_") {
+			continue
+		}
+		legacy := "XEEM_" + strings.TrimPrefix(k, "FLOW_")
+		if _, set := os.LookupEnv(legacy); !set {
+			_ = os.Setenv(legacy, v)
+		}
+	}
 	c := Config{
 		Env:              getenv("ENV", "development"),
 		Port:             getenv("PORT", "8080"),
@@ -47,19 +58,19 @@ func Load() (Config, error) {
 		ResendAPIKey:     os.Getenv("RESEND_API_KEY"),
 		EmailFrom:        getenv("EMAIL_FROM", "no-reply@example.com"),
 		TriggerSecretKey: os.Getenv("TRIGGER_SECRET_KEY"),
-		OIDCSecret:       os.Getenv("FLOW_OIDC_SECRET"),
-		OIDCIssuer:       strings.TrimRight(strings.TrimSpace(os.Getenv("FLOW_OIDC_ISSUER")), "/"),
-		OIDCClientID:     strings.TrimSpace(os.Getenv("FLOW_OIDC_CLIENT_ID")),
-		OIDCClientSecret: strings.TrimSpace(os.Getenv("FLOW_OIDC_CLIENT_SECRET")),
-		OIDCRedirectURL:  strings.TrimSpace(os.Getenv("FLOW_OIDC_REDIRECT_URL")),
-		InternalSecret:   os.Getenv("FLOW_INTERNAL_SECRET"),
+		OIDCSecret:       os.Getenv("XEEM_OIDC_SECRET"),
+		OIDCIssuer:       strings.TrimRight(strings.TrimSpace(os.Getenv("XEEM_OIDC_ISSUER")), "/"),
+		OIDCClientID:     strings.TrimSpace(os.Getenv("XEEM_OIDC_CLIENT_ID")),
+		OIDCClientSecret: strings.TrimSpace(os.Getenv("XEEM_OIDC_CLIENT_SECRET")),
+		OIDCRedirectURL:  strings.TrimSpace(os.Getenv("XEEM_OIDC_REDIRECT_URL")),
+		InternalSecret:   os.Getenv("XEEM_INTERNAL_SECRET"),
 		UpstashURL:       os.Getenv("UPSTASH_REDIS_REST_URL"),
 		UpstashToken:     os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
 		SentryDSN:        os.Getenv("SENTRY_DSN"),
-		SentryRelease:    getenv("SENTRY_RELEASE", "flow-api@dev"),
-		FilingEnabled:    getbool("FLOW_FILING_ENABLED", false),
+		SentryRelease:    getenv("SENTRY_RELEASE", "xeem-api@dev"),
+		FilingEnabled:    getbool("XEEM_FILING_ENABLED", false),
 	}
-	c.MFARequiredForPrivileged = getbool("FLOW_MFA_REQUIRED_FOR_PRIVILEGED", false)
+	c.MFARequiredForPrivileged = getbool("XEEM_MFA_REQUIRED_FOR_PRIVILEGED", false)
 
 	if c.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -68,7 +79,7 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("JWT_SECRET must be at least 32 characters in production")
 	}
 	if c.Env == "production" && len(c.InternalSecret) < 32 {
-		return Config{}, fmt.Errorf("FLOW_INTERNAL_SECRET must be at least 32 characters in production")
+		return Config{}, fmt.Errorf("XEEM_INTERNAL_SECRET must be at least 32 characters in production")
 	}
 	if c.Env == "production" {
 		// Distributed rate limits are preferred in production (an in-process
@@ -79,8 +90,8 @@ func Load() (Config, error) {
 			fmt.Fprintln(os.Stderr, "warning: UPSTASH_REDIS_REST_URL/TOKEN not set; rate limits fail open")
 		}
 		// Private webhook targets are a local test option only.
-		if os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE") == "1" {
-			return Config{}, fmt.Errorf("FLOW_WEBHOOK_ALLOW_PRIVATE must not be set in production")
+		if os.Getenv("XEEM_WEBHOOK_ALLOW_PRIVATE") == "1" {
+			return Config{}, fmt.Errorf("XEEM_WEBHOOK_ALLOW_PRIVATE must not be set in production")
 		}
 		// Strict CORS: no wildcard and no localhost origins in production.
 		for _, o := range splitOrigins(c.AllowedOrigins) {
@@ -96,7 +107,7 @@ func Load() (Config, error) {
 	// Real OIDC sign-in: all three settings are needed together.
 	if c.OIDCIssuer != "" || c.OIDCClientID != "" || c.OIDCRedirectURL != "" {
 		if c.OIDCIssuer == "" || c.OIDCClientID == "" || c.OIDCClientSecret == "" || c.OIDCRedirectURL == "" {
-			return Config{}, fmt.Errorf("FLOW_OIDC_ISSUER, FLOW_OIDC_CLIENT_ID, FLOW_OIDC_CLIENT_SECRET and FLOW_OIDC_REDIRECT_URL must be set together")
+			return Config{}, fmt.Errorf("XEEM_OIDC_ISSUER, XEEM_OIDC_CLIENT_ID, XEEM_OIDC_CLIENT_SECRET and XEEM_OIDC_REDIRECT_URL must be set together")
 		}
 	}
 

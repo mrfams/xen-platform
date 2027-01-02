@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/push"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/push"
 )
 
 // Device token routes for push notifications. A signed-in person (or the
@@ -57,7 +57,7 @@ func (s *Server) pushRoutes(mux *http.ServeMux) {
 		sent := 0
 		var lastErr error
 		for _, t := range tokens {
-			if err := svc().Send(r.Context(), t, "Flow test", "Push notifications work for this device.", map[string]string{"kind": "test"}); err != nil {
+			if err := svc().Send(r.Context(), t, "Xeem test", "Push notifications work for this device.", map[string]string{"kind": "test"}); err != nil {
 				lastErr = err
 				continue
 			}

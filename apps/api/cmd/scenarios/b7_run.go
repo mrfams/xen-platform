@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"flow/api/internal/accounting"
+	"xeem/api/internal/accounting"
 )
 
 func b7Scenarios() []scenario {

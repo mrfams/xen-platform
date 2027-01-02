@@ -7,13 +7,13 @@ import { IconCheck, IconX, IconSpark, IconShield, IconGrid, IconUsers } from "..
 export const metadata: Metadata = {
   title: "Pricing — Straight answers, no surprise invoice",
   description:
-    "Flow pricing is scoped to your organisation: modules, companies, people, and support. Create a workspace free and agree a plan before billing starts.",
+    "Xeem pricing is scoped to your organisation: modules, companies, people, and support. Create a workspace free and agree a plan before billing starts.",
 };
 
 const plans = [
   {
     id: "core",
-    name: "Flow Core",
+    name: "Xeem Core",
     tag: "For one organisation",
     price: "Free to set up",
     priceNote: "We agree your plan before billing starts.",
@@ -25,7 +25,7 @@ const plans = [
       "People records, hiring, time, leave, and reviews",
       "Payroll runs with country packs and payslips",
       "Bills, invoices, ledger, close, and reports",
-      "Flow agents in Ask and Auto modes",
+      "Xeem agents in Ask and Auto modes",
       "One Waiting inbox, records, and audit log",
       "MFA, roles, and module permissions",
       "One company, one country, one currency",
@@ -33,7 +33,7 @@ const plans = [
   },
   {
     id: "scale",
-    name: "Flow Scale",
+    name: "Xeem Scale",
     tag: "For growing groups",
     price: "Scoped to your group",
     priceNote: "A clear quote for companies, modules, and people.",
@@ -53,7 +53,7 @@ const plans = [
   },
   {
     id: "enterprise",
-    name: "Flow Enterprise",
+    name: "Xeem Enterprise",
     tag: "For complex organisations",
     price: "Custom agreement",
     priceNote: "Terms, rollout, and reviews shaped with you.",
@@ -88,7 +88,7 @@ const rows: { group: string; items: [string, string, string, string][] }[] = [
   {
     group: "Agents and control",
     items: [
-      ["Flow agents with Ask and Auto modes", "yes", "yes", "yes"],
+      ["Xeem agents with Ask and Auto modes", "yes", "yes", "yes"],
       ["Approval cards, side panel review, and waiting inbox", "yes", "yes", "yes"],
       ["Audit trail and sensitive read logs", "yes", "yes", "yes"],
       ["MFA, roles, and module permissions", "yes", "yes", "yes"],
@@ -204,7 +204,7 @@ export default function PricingPage() {
               {
                 icon: <IconGrid width={19} height={19} />,
                 t: "Modules",
-                d: "Which parts of Flow you use: people, payroll, finance, buying and stock.",
+                d: "Which parts of Xeem you use: people, payroll, finance, buying and stock.",
               },
               {
                 icon: <IconShield width={19} height={19} />,
@@ -214,7 +214,7 @@ export default function PricingPage() {
               {
                 icon: <IconUsers width={19} height={19} />,
                 t: "People",
-                d: "How many people you employ and pay through Flow, and how many users need access.",
+                d: "How many people you employ and pay through Xeem, and how many users need access.",
               },
               {
                 icon: <IconSpark width={19} height={19} />,
@@ -311,7 +311,7 @@ export default function PricingPage() {
             ),
           },
           {
-            q: "Can I try Flow before I pay?",
+            q: "Can I try Xeem before I pay?",
             a: (
               <p>
                 Yes. Create a workspace at no charge, set up your organisation, and prepare a draft.

@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
 )
 
 // hrRivals registers the rival-parity HR routes from migration 0037:

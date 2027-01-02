@@ -12,10 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/money"
-	"flow/api/internal/rulcalc"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/money"
+	"xeem/api/internal/rulcalc"
 )
 
 //go:embed packs/*/*.json

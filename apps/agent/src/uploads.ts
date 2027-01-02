@@ -4,7 +4,7 @@ import { r2Configured } from "./config.js";
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-// File types Flow accepts for chat attachments (invoices, statements, lists,
+// File types Xeem accepts for chat attachments (invoices, statements, lists,
 // images, documents). Anything else is refused with a plain message.
 const ALLOWED_MIME = new Set([
   "application/pdf",
@@ -131,19 +131,19 @@ export function validateFileMeta(input: { name: string; mime: string; size: numb
   return { ok: true };
 }
 
-// Virus scanner hook (item 3.9). When FLOW_AV_SCANNER_URL is set, every
+// Virus scanner hook (item 3.9). When XEEM_AV_SCANNER_URL is set, every
 // upload is sent to that scanner before it is stored or registered. The
 // scanner returns HTTP 200 with {"clean":true|false}. Any scanner error is
 // treated as a failure (fail closed) so an unscanned file is never kept.
 // Without the URL, only the built-in EICAR check runs.
 export async function scanWithHook(buffer: Buffer): Promise<UploadCheck> {
-  const url = (process.env.FLOW_AV_SCANNER_URL ?? "").trim();
+  const url = (process.env.XEEM_AV_SCANNER_URL ?? "").trim();
   if (!url) return { ok: true };
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 15000);
     const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
-    const token = (process.env.FLOW_AV_SCANNER_TOKEN ?? "").trim();
+    const token = (process.env.XEEM_AV_SCANNER_TOKEN ?? "").trim();
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(url, { method: "POST", headers, body: buffer, signal: ctrl.signal });
     clearTimeout(timer);

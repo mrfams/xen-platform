@@ -2,7 +2,7 @@
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO. Review: quarterly.
 
-## Quarterly access review (Flow internal)
+## Quarterly access review (Xeem internal)
 
 Run in the first month of each quarter. Reviewer: CTO. Approver: CEO.
 
@@ -40,7 +40,7 @@ Run in the first month of each quarter. Reviewer: CTO. Approver: CEO.
   dashboards, Xen Admin staff account; rotate any shared secret the person
   could read; record ticket. Target: all access removed within 24 hours.
 - Customer-side leaver: customer admin suspends or removes the member in
-  Flow (`/v1/members/{id}/suspend`), which revokes their sessions.
+  Xeem (`/v1/members/{id}/suspend`), which revokes their sessions.
 
 ## Review log
 

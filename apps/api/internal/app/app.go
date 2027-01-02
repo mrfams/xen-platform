@@ -14,13 +14,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/auth"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/outbox"
-	"flow/api/internal/sessioncache"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/outbox"
+	"xeem/api/internal/sessioncache"
 )
 
 // Service holds shared dependencies.
@@ -42,7 +42,7 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 	}
 	// SCIM bearer token path. Tokens are tenant-scoped and only work on
 	// /scim/v2 routes; the middleware enforces that below.
-	if strings.HasPrefix(raw, "flow_scim_") {
+	if strings.HasPrefix(raw, "xeem_scim_") {
 		hash := auth.HashToken(raw)
 		err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 			var tid, createdBy, tokenID string
@@ -70,8 +70,8 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 		})
 		return tenantID, userID, role, actor, nil, err
 	}
-	// API key path
-	if strings.HasPrefix(raw, "flow_sk_") {
+	// API key path (accept legacy flow_sk_ keys too)
+	if strings.HasPrefix(raw, "xeem_sk_") || strings.HasPrefix(raw, "flow_sk_") {
 		hash := auth.HashToken(raw)
 		err := s.Store.WithUser(ctx, "", func(tx pgx.Tx) error {
 			var tid, createdBy string
@@ -134,12 +134,12 @@ func (s *Service) Authenticate(ctx context.Context, r *http.Request) (tenantID, 
 	return tenantID, userID, role, actor, nil, err
 }
 
-// Cookie names for browser sessions. flow_token and flow_refresh are
-// httpOnly; flow_csrf is readable by the page for the double-submit check.
+// Cookie names for browser sessions. xeem_token and xeem_refresh are
+// httpOnly; xeem_csrf is readable by the page for the double-submit check.
 const (
-	CookieSession = "flow_token"
-	CookieRefresh = "flow_refresh"
-	CookieCSRF    = "flow_csrf"
+	CookieSession = "xeem_token"
+	CookieRefresh = "xeem_refresh"
+	CookieCSRF    = "xeem_csrf"
 	CSRFHeader    = "X-CSRF-Token"
 )
 
@@ -207,7 +207,7 @@ func bearer(r *http.Request) string {
 	if strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
 	}
-	if c, err := r.Cookie("flow_token"); err == nil {
+	if c, err := r.Cookie("xeem_token"); err == nil {
 		return c.Value
 	}
 	return ""
@@ -276,7 +276,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			}
 			ctx = httpx.WithAuthScopes(ctx, "", cuid, "", actor, scopes)
 			httpx.SetLogIdentity(ctx, "", cuid, actor)
-			if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "flow_sk_") {
+			if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "xeem_sk_") && !strings.HasPrefix(raw, "flow_sk_") {
 				ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
 			}
 			next.ServeHTTP(w, r.WithContext(ctx))
@@ -311,7 +311,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "flow_sk_") {
+		if raw := bearer(r); raw != "" && !strings.HasPrefix(raw, "xeem_sk_") && !strings.HasPrefix(raw, "flow_sk_") {
 			ctx = httpx.WithSessionHash(ctx, auth.HashToken(raw))
 		}
 		// MFA enforcement for privileged roles on write actions (production default).
@@ -509,7 +509,7 @@ func (s *Service) Signup(ctx context.Context, in SignupInput) (AuthOutput, error
 		if vraw, vhash, verr := auth.NewToken(); verr == nil {
 			_, _ = tx.Exec(ctx, `insert into auth_tokens (user_id, kind, token_hash, expires_at) values ($1,'verify_email',$2,now()+interval '24 hours')`, userID, vhash)
 			_ = outbox.Enqueue(ctx, tx, "", "email", map[string]any{
-				"to": email, "subject": "Verify your Flow email",
+				"to": email, "subject": "Verify your Xeem email",
 				"body": verifyEmailBody(s.Cfg.AppURL, vraw),
 			}, "verify:"+vhash)
 		}
@@ -1012,7 +1012,7 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 		raw, hash, _ := auth.NewToken()
 		_, _ = tx.Exec(ctx, `insert into auth_tokens (user_id, kind, token_hash, expires_at) values ($1,'password_reset',$2,now()+interval '1 hour')`, userID, hash)
 		return outbox.Enqueue(ctx, tx, "", "email", map[string]any{
-			"to": email, "subject": "Reset your Flow password",
+			"to": email, "subject": "Reset your Xeem password",
 			"body": fmt.Sprintf("Reset link token: %s (expires in 1 hour)", raw),
 		}, "reset:"+hash)
 	})
@@ -1069,7 +1069,7 @@ func (s *Service) RequestEmailVerification(ctx context.Context) (sent bool, err 
 			return qerr
 		}
 		if qerr := outbox.Enqueue(ctx, tx, httpx.TenantID(ctx), "email", map[string]any{
-			"to": email, "subject": "Verify your Flow email",
+			"to": email, "subject": "Verify your Xeem email",
 			"body": verifyEmailBody(s.Cfg.AppURL, raw),
 		}, "verify:"+hash); qerr != nil {
 			return qerr

@@ -1,6 +1,6 @@
-# Flow HR — Build Plan (for approval)
+# Xeem HR — Build Plan (for approval)
 
-Source: `docs/FLOW — HUMAN RESOURCES (HR) IMPLEMENTATION.md` (1,020 lines, §§1–19).
+Source: `docs/XEEM — HUMAN RESOURCES (HR) IMPLEMENTATION.md` (1,020 lines, §§1–19).
 This plan maps that spec onto the code that exists today. It does not replace the spec.
 
 ---

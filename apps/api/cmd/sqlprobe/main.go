@@ -9,9 +9,9 @@ import (
 )
 
 func main() {
-	url := os.Getenv("FLOW_SCENARIO_DATABASE_URL")
+	url := os.Getenv("XEEM_SCENARIO_DATABASE_URL")
 	if url == "" {
-		url = "postgres://flow@127.0.0.1:5434/postgres?sslmode=disable"
+		url = "postgres://xeem@127.0.0.1:5434/postgres?sslmode=disable"
 	}
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, url)

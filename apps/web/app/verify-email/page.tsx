@@ -40,7 +40,7 @@ function VerifyEmailInner() {
       <div className="invite-top">
         <Link href="/" className="brand-lockup" style={{ textDecoration: "none" }}>
           <span className="brand-mark">F</span>
-          <span className="brand-name">Flow</span>
+          <span className="brand-name">Xeem</span>
         </Link>
       </div>
       <section className="invite-card" aria-live="polite">
@@ -55,11 +55,11 @@ function VerifyEmailInner() {
           <>
             <h1>Your email is verified</h1>
             <p className="invite-sub">
-              You can now get Flow to do work for you. Sign in if you are not already.
+              You can now get Xeem to do work for you. Sign in if you are not already.
             </p>
             <div className="invite-actions">
               <Link href="/home" className="primary">
-                Open Flow
+                Open Xeem
               </Link>
               <Link href="/login" className="ghost">
                 Sign in
@@ -77,7 +77,7 @@ function VerifyEmailInner() {
                 Sign in
               </Link>
               <Link href="/" className="ghost">
-                Flow home
+                Xeem home
               </Link>
             </div>
           </>
@@ -97,7 +97,7 @@ function VerifyEmailInner() {
         )}
       </section>
       <p className="invite-legal">
-        Flow only checks your email once. The code stops working after it is used or after 24 hours.
+        Xeem only checks your email once. The code stops working after it is used or after 24 hours.
       </p>
     </main>
   );

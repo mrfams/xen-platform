@@ -8,7 +8,7 @@ orders the work so each phase can be checked.
 
 ---
 
-## 1. What Flow is (fixed)
+## 1. What Xeem is (fixed)
 
 - Agentic ERP. HR and payroll first, accounting and finance second.
 - Any organisation: company, NGO, school, charity, partnership. Any size, any country.
@@ -54,7 +54,7 @@ A new user can do the whole journey with no missing step:
     team. Admin sees all within permission.
 11. Mobile: do the daily work on a phone with a modern, professional UI.
 
-## 4. Non-negotiables (from FLOW.md)
+## 4. Non-negotiables (from XEEM.md)
 
 - Business logic in Go only. Next.js and Android render and call the API.
 - Money in integer cents. No float.
@@ -149,7 +149,7 @@ Accessibility (keyboard, screen reader, focus). i18n (partial). Responsive.
 Money input bound to minor units (MoneyInput done). Filing label clarified.
 
 ### W11 Mobile app (modern, professional, complete)
-Native Android, Kotlin + Compose, Material 3 with Flow styling, light/dark,
+Native Android, Kotlin + Compose, Material 3 with Xeem styling, light/dark,
 bottom nav (Today/Waiting/Time/Pay/Me) + More hub. Offline punch queue with
 idempotency. Camera/gallery upload. Share sheet for PDFs. Native date picker.
 Haptics. Splash, adaptive icon. Role-aware navigation. Step-up MFA sheet.
@@ -293,7 +293,7 @@ run, with a working phone app. Phases 7-9 and 11 M4-M8 then deepen.
 ## 9. Mobile app: modern and professional (no slop)
 
 Principles:
-- Native Android, Kotlin + Jetpack Compose, Material 3 with Flow styling.
+- Native Android, Kotlin + Jetpack Compose, Material 3 with Xeem styling.
 - Light and dark theme following the phone. Indigo + lime accents, warm neutrals.
 - Bottom nav (Today, Waiting, Time, Pay, Me) + More hub. One-hand reach.
 - Large touch targets (48dp min), bottom sheets not pop-ups, pull to refresh,
@@ -313,7 +313,7 @@ Mobile phases (from MOBILE-RELEASE-PLAN):
 - M0: build tools, project, theme, nav, sign in, server setting, APK build.
 - M1: Today, Time, Leave, Pay, Me.
 - M2: Waiting/approvals, leave decisions, team view, bill/agent approval cards.
-- M3: Flow chat, camera upload, idempotent punches.
+- M3: Xeem chat, camera upload, idempotent punches.
 - M4: company/users/settings (org create, members, invites, onboarding, account,
   MFA, sessions, company settings).
 - M5: people and HR (employees CRUD, terms, tax profile, departments/teams/

@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
 )
 
 // hrCases registers Phase 5 routes: sensitive HR cases.

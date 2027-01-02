@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"os"
 
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/migrations"
-	"flow/api/internal/pack"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/pack"
 )
 
 func main() {

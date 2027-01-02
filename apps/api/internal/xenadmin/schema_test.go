@@ -18,9 +18,9 @@ import (
 // database and proves every admin table exists. The result is written as a
 // machine-readable report for the capability gate.
 func TestAdminSchemaEvidence(t *testing.T) {
-	url := os.Getenv("FLOW_TEST_DATABASE_URL")
+	url := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run the admin schema evidence test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run the admin schema evidence test")
 	}
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, url)

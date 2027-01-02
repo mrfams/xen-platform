@@ -1,4 +1,4 @@
-# Flow
+# Xeem
 
 AI-native agentic ERP. HR & payroll, accounting & finance.
 
@@ -32,15 +32,15 @@ See `docs/MOBILE-PLAN.md` for the plan and `docs/LAUNCH.md` for release notes.
   (`https://xen-flow-api.vercel.app` for the API and
   `https://xen-flow-agent.vercel.app` for the agent).
 - Server address: set at build time with
-  `-Pflow.apiBaseUrl=... -Pflow.agentBaseUrl=...`, or change the API address on
+  `-Pxeem.apiBaseUrl=... -Pxeem.agentBaseUrl=...`, or change the API address on
   the sign-in screen under the server button.
 - CI: `.github/workflows/android.yml` runs unit tests, builds the debug APK and
   uploads it as an artifact. On a tag `android-v*` it also publishes a GitHub
-  Release with `flow-android.apk` for direct install on a phone.
+  Release with `xeem-android.apk` for direct install on a phone.
 
 ## Xen Admin
 
-Xen Admin is the private internal app for company operations and Flow
+Xen Admin is the private internal app for company operations and Xeem
 platform administration. It has its own API (`apps/api/cmd/xenadmin`),
 its own `xen_admin` database schema, and its own web app (`apps/admin`).
 
@@ -61,10 +61,10 @@ For production start steps and settings, see `docs/LAUNCH.md`.
 - Set `DATABASE_URL`, `DATABASE_URL_UNPOOLED` to Neon.
 - Set `RESEND_API_KEY` and `TRIGGER_SECRET_KEY`.
 - Set one AI key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY` or
-  `GOOGLE_API_KEY` or `DEEPSEEK_API_KEY`) and `FLOW_MODEL`.
+  `GOOGLE_API_KEY` or `DEEPSEEK_API_KEY`) and `XEEM_MODEL`.
 - Set the R2 names (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`) or files stay on local disk.
 - Run the three programs (Go API, agent service, web app) as normal
   programs. No Docker is needed. Steps: `docs/LAUNCH.md`.
 
-See `FLOW.md` (product/architecture), `PLAN.md`, and `TODO.md` (A–G gates).
+See `XEEM.md` (product/architecture), `PLAN.md`, and `TODO.md` (A–G gates).

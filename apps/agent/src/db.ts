@@ -395,11 +395,11 @@ export async function agentRunsThisMonth(tenantId: string): Promise<{ used: numb
 }
 
 // agentTokensThisMonth returns tokens used this UTC month and the company
-// token budget from FLOW_AGENT_MONTHLY_TOKEN_BUDGET (0 = no cap).
+// token budget from XEEM_AGENT_MONTHLY_TOKEN_BUDGET (0 = no cap).
 export async function agentTokensThisMonth(
   tenantId: string,
 ): Promise<{ used: number; lim: number }> {
-  const lim = Number(process.env.FLOW_AGENT_MONTHLY_TOKEN_BUDGET ?? "0") || 0;
+  const lim = Number(process.env.XEEM_AGENT_MONTHLY_TOKEN_BUDGET ?? "0") || 0;
   const rows = await query<{ used: number }>(
     `select coalesce(sum(tokens_in + tokens_out), 0)::bigint as used
      from agent_usage

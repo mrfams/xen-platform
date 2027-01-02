@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"flow/api/internal/app"
+	"xeem/api/internal/app"
 )
 
 // setAuthCookies stores the session in httpOnly cookies and refreshes the

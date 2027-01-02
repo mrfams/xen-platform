@@ -1,4 +1,4 @@
-# Flow Risk Register
+# Xeem Risk Register
 
 Version: 1.0-draft. Owner: CTO. Review: quarterly (next review 2027-03-31).
 Scoring: Likelihood (1–5) x Impact (1–5). Treatment: mitigate, accept,

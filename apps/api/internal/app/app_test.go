@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"flow/api/internal/auth"
+	"xeem/api/internal/auth"
 )
 
 func TestPasswordRoundTrip(t *testing.T) {
@@ -30,7 +30,7 @@ func TestSlugify(t *testing.T) {
 }
 
 func TestIntegrationGuard(t *testing.T) {
-	if os.Getenv("FLOW_TEST_DATABASE_URL") == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run DB integration tests")
+	if os.Getenv("XEEM_TEST_DATABASE_URL") == "" {
+		t.Skip("set XEEM_TEST_DATABASE_URL to run DB integration tests")
 	}
 }

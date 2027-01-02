@@ -5,14 +5,14 @@ Date: 31 December 2026. Status: waiting for owner approval.
 Goal: make the Android app complete, clean the repository, and push all work to
 GitHub with a tagged Android release. The app must let a user do on the phone
 what they can do on the web: create a company, invite and add users, manage
-people, approve work, run payroll, read money pages and use Flow chat.
+people, approve work, run payroll, read money pages and use Xeem chat.
 
 ## What we have today
 
 - Android app: Kotlin + Jetpack Compose, min SDK 23, target SDK 35, version 1.0.2 (code 3).
 - Screens: Sign in, Sign up, Today, Waiting, Time, Leave, Pay, Payslip detail,
-  Me, Timesheet detail, Flow chat list and conversation.
-- Data layer: `FlowRepository` (~60 calls), `ApiClient` (OkHttp), encrypted
+  Me, Timesheet detail, Xeem chat list and conversation.
+- Data layer: `XeemRepository` (~60 calls), `ApiClient` (OkHttp), encrypted
   session store, offline punch queue, FCM token registration.
 - Release: `.github/workflows/android.yml` builds a debug APK on every push and
   a signed release APK on tags `android-v*`, then publishes a GitHub Release.
@@ -34,7 +34,7 @@ people, approve work, run payroll, read money pages and use Flow chat.
 1. Confirm the GitHub repo (`origin` = `mrfams/xen-platform`,
    `old-origin` = `mrfams/flow-erp`) and the target branch (`main`).
 2. Confirm production URLs for the API and agent (Cloud Run domains) and set
-   them as repo variables `FLOW_API_URL` / `FLOW_AGENT_URL`.
+   them as repo variables `XEEM_API_URL` / `XEEM_AGENT_URL`.
 3. Confirm release channel: GitHub Release APK first, then Play Store (AAB) or
    both in one release.
 4. Never commit: `.env*` (except `*.example`), keystores, `*.jks`, tokens, logs,
@@ -78,8 +78,8 @@ passes all checks.
      default)
 5. Add missing release inputs: `ANDROID_KEYSTORE_BASE64`,
    `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`,
-   optional `PLAY_SERVICE_ACCOUNT_JSON`; repo variables `FLOW_API_URL`,
-   `FLOW_AGENT_URL`, `FLOW_FIREBASE_*` (optional).
+   optional `PLAY_SERVICE_ACCOUNT_JSON`; repo variables `XEEM_API_URL`,
+   `XEEM_AGENT_URL`, `XEEM_FIREBASE_*` (optional).
 6. Add a local build path: install JDK 17 and Android command-line SDK under
    `C:\tools` so we can run `gradlew testDebugUnitTest assembleDebug` here, or
    rely on the GitHub Actions build if the machine has no room.
@@ -142,7 +142,7 @@ Ask for the MFA code (step-up) when the API returns `mfa_step_up_required`.
 - Journals: list, detail, post.
 
 ### M8 — Agent, settings and platform
-- Flow chat upgrades: pending approval cards, file upload with camera, chat
+- Xeem chat upgrades: pending approval cards, file upload with camera, chat
   list actions, offline error handling, markdown rendering if missing.
 - Settings: API keys, webhooks, SSO (protocol and fields view only on phone),
   SCIM tokens, audit log export, feature flags (owner), connectors status,

@@ -1,12 +1,12 @@
-# Onboarding research — what Flow must do so any user can start
+# Onboarding research — what Xeem must do so any user can start
 
 Date: 13 Dec 2026. Sources were read on the web. Links are at the end of each part.
 
-## The problem in Flow today
+## The problem in Xeem today
 
 - Signup asks only company name, your name, email, password.
 - No country. No currency. No company type. No "who will you pay?" question.
-- The user lands on empty pages. Flow says nothing. The user must know HR, payroll and accounting words, and must know which page to open.
+- The user lands on empty pages. Xeem says nothing. The user must know HR, payroll and accounting words, and must know which page to open.
 - Pages are missing for departments, shifts, hours, leave, and for many employee fields. A normal user cannot finish setup by clicking.
 - Result: the account is created, but the work is not done. A user with low computer skills stops here.
 
@@ -63,7 +63,7 @@ All three follow the same order. None of them start with a blank dashboard.
 7. Map payroll to accounts: wages expense, employer tax, wages payable, tax payable. The product suggests accounts and the user confirms.
 8. Defer what can wait. QuickBooks says tax e-file can be done after the first payroll.
 
-Key points for Flow:
+Key points for Xeem:
 - Ask who you pay first. That one answer changes all later steps.
 - Employees can fill in their own details (QuickBooks Workforce, Gusto self-onboarding). The owner does not type everything.
 - Import from the old system (ADP, Paychex, Gusto, spreadsheet). Do not make the user retype 50 people.
@@ -74,11 +74,11 @@ Sources:
 - https://quickbooks.intuit.com/learn-support/en-us/help-article/payroll-setup/get-started-quickbooks-online-payroll/L0Tgxbdg0_US_en_US
 - https://central.xero.com/s/article/Set-up-your-organisation-with-payroll
 
-### 5. ERP setup is a project — for big companies. Flow must hide the project.
+### 5. ERP setup is a project — for big companies. Xeem must hide the project.
 
 - Classic ERP implementation (NetSuite, SAP): discovery, design, data migration, testing, go-live. Weeks to months, with consultants.
 - SAP now sells agents for this: a Data Management Assistant that finds bad data and proposes fixes for approval; a Configuration Assistant that maps old settings to new ones and builds them after approval. The human stays in control; the agent cannot yet handle every local tax rule reliably.
-- Lesson for Flow: data cleaning and account mapping are the slow parts. The agent should do these and show the result for a yes/no. The user should never see "migration workstream" or raw codes.
+- Lesson for Xeem: data cleaning and account mapping are the slow parts. The agent should do these and show the result for a yes/no. The user should never see "migration workstream" or raw codes.
 
 Sources:
 - https://www.netsuite.com/portal/resource/articles/erp/erp-implementation-guide.shtml
@@ -103,11 +103,11 @@ Sources:
 - https://www.digital.gov.au/policy/digital-experience/digital-inclusion-standard/inclusive-digital-design-tips
 - https://www.nngroup.com/articles/empty-state-interface-design
 
-## The Flow plan that comes out of this research
+## The Xeem plan that comes out of this research
 
 ### The first screen (replaces the blank dashboard)
 
-After signup, the user lands on Flow, not on empty pages. Flow speaks first, in plain words:
+After signup, the user lands on Xeem, not on empty pages. Xeem speaks first, in plain words:
 
 "Welcome. I will set up your company with you. It takes a few minutes. You can stop any time and come back."
 
@@ -120,16 +120,16 @@ One question at a time, big choice buttons:
 
 Each answer changes the path. That is what most onboarding gets wrong: questions that change nothing.
 
-### Flow builds a draft. The user says yes.
+### Xeem builds a draft. The user says yes.
 
-From those answers plus the country, Flow installs a country pack:
+From those answers plus the country, Xeem installs a country pack:
 
 - Default chart of accounts for that country (wages, tax payable, bank, sales, expenses).
 - Tax rules for that country as drafts, with the rates shown in plain words: "Tax: 0 to $10,000 a year = 10%; above that = 20%."
 - Standard fields for that country (tax number, social number, and so on).
 - A pay schedule default.
 
-Then Flow shows a short plan in plain words and asks for a yes per part:
+Then Xeem shows a short plan in plain words and asks for a yes per part:
 
 "I will now add 12 accounts, set monthly pay on the 28th, and add tax at 10% and 20%.
 You can change any of it. Shall I continue? buttons: Yes, change something, skip"
@@ -138,11 +138,11 @@ Nothing risky happens without a yes. Posting real pay and sending money always n
 
 ### People: three ways in, none of them typing 50 forms
 
-1. Upload a spreadsheet or photo: Flow reads it, shows a clean table, asks the user to fix rows that look wrong. This is the fastest path and the one low-skill users can do.
-2. Invite employees: each person fills in their own bank and tax details on their phone. Flow checks and chases.
+1. Upload a spreadsheet or photo: Xeem reads it, shows a clean table, asks the user to fix rows that look wrong. This is the fastest path and the one low-skill users can do.
+2. Invite employees: each person fills in their own bank and tax details on their phone. Xeem checks and chases.
 3. Type one by one: a short form, one thing per screen ("What is Amina's pay? Monthly $6,000 or $30 an hour?"). Big buttons for hourly/salary.
 
-For every person Flow confirms back in plain words: "Amina — $6,000 a month. Bank ending 9876. Looks right?"
+For every person Xeem confirms back in plain words: "Amina — $6,000 a month. Bank ending 9876. Looks right?"
 
 ### The first real result (the activation moment)
 
@@ -151,21 +151,21 @@ Onboarding ends at a result the user can see, not at a tour's end:
 - A test payslip for one person, calculated live, explained line by line: "Gross $6,000. Tax −$883. Net $5,117. This is a test. Nothing is paid."
 - Plus one sample invoice or a live trial balance that balances.
 
-The user can keep it, change it, or delete the test. Only then does Flow say "Your company is ready."
+The user can keep it, change it, or delete the test. Only then does Xeem say "Your company is ready."
 
 ### Experienced users go faster, beginners go slower — same path
 
-- Beginner mode: Flow explains each word once ("Gross pay means pay before tax.").
+- Beginner mode: Xeem explains each word once ("Gross pay means pay before tax.").
 - Expert mode: the same steps, no explanations, keyboard-friendly, bulk import.
 - The user can switch any time. The system is the same; only the help changes.
 
-### After setup: Flow keeps the company ready
+### After setup: Xeem keeps the company ready
 
 - The home screen shows one next action only: "Payday is Friday. 3 people have no hours yet. Add them?" with a button.
-- Flow checks silently: missing bank details, no hours for hourly staff, tax draft not approved. It raises one item at a time, when it matters.
+- Xeem checks silently: missing bank details, no hours for hourly staff, tax draft not approved. It raises one item at a time, when it matters.
 - Every empty page (Employees, Accounting, Payroll) shows a next step and a button, never a blank. Sample data is labelled "Example — delete me."
 
-### WhatFlow already has vs what must be built
+### WhatXeem already has vs what must be built
 
 Already works (engine side):
 - Country-scoped tax rules as data; banded tax; Pension/sickness data; contractor withholding.
@@ -174,7 +174,7 @@ Already works (engine side):
 
 Must be built (this is the gap the demo exposed):
 1. Country + currency + "who will you pay" at signup/first screen; country packs that seed accounts, taxes, fields, pay schedule.
-2. First-screen Flow conversation (one question at a time, choice buttons, visible progress, stop-and-resume).
+2. First-screen Xeem conversation (one question at a time, choice buttons, visible progress, stop-and-resume).
 3. Plan-and-yes screen for the draft setup; per-field accept/edit for agent-filled values; "not sure" markers.
 4. Spreadsheet/photo import for employees and customers with a plain preview-and-fix table.
 5. Employee invite/self-fill link.

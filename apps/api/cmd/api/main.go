@@ -16,22 +16,22 @@ import (
 	"syscall"
 	"time"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/httpapi"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
-	"flow/api/internal/migrations"
-	"flow/api/internal/payroll"
-	"flow/api/internal/push"
-	"flow/api/internal/ratelimit"
-	"flow/api/internal/retention"
-	"flow/api/internal/rules"
-	"flow/api/internal/sessioncache"
-	"flow/api/internal/telemetry"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpapi"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/push"
+	"xeem/api/internal/ratelimit"
+	"xeem/api/internal/retention"
+	"xeem/api/internal/rules"
+	"xeem/api/internal/sessioncache"
+	"xeem/api/internal/telemetry"
 )
 
 func main() {
@@ -78,7 +78,7 @@ func main() {
 	}
 
 	metrics := telemetry.NewMetrics()
-	tracer := telemetry.NewTracer(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "flow-api", cfg.SentryRelease, cfg.Env)
+	tracer := telemetry.NewTracer(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "xeem-api", cfg.SentryRelease, cfg.Env)
 	store.OnTx = func(ctx context.Context, tenantID string, d time.Duration, err error) {
 		tracer.RecordDB(ctx, tenantID, "tx", d, err)
 	}
@@ -95,10 +95,10 @@ func main() {
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		stats := store.Pool.Stat()
-		fmt.Fprintf(w, "flow_db_pool_total_conns %d\n", stats.TotalConns())
-		fmt.Fprintf(w, "flow_db_pool_idle_conns %d\n", stats.IdleConns())
-		fmt.Fprintf(w, "flow_db_pool_acquired_conns %d\n", stats.AcquiredConns())
-		fmt.Fprintf(w, "flow_up 1\n")
+		fmt.Fprintf(w, "xeem_db_pool_total_conns %d\n", stats.TotalConns())
+		fmt.Fprintf(w, "xeem_db_pool_idle_conns %d\n", stats.IdleConns())
+		fmt.Fprintf(w, "xeem_db_pool_acquired_conns %d\n", stats.AcquiredConns())
+		fmt.Fprintf(w, "xeem_up 1\n")
 		metrics.WritePrometheus(w)
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -253,10 +253,10 @@ func main() {
 	}
 }
 
-const internalSecretHeader = "X-Flow-Internal-Secret"
+const internalSecretHeader = "X-Xeem-Internal-Secret"
 
 // requireInternalSecret guards internal worker endpoints. The request must
-// carry X-Flow-Internal-Secret equal to the configured secret. An empty
+// carry X-Xeem-Internal-Secret equal to the configured secret. An empty
 // configured secret always denies access (fail closed).
 func requireInternalSecret(secret string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

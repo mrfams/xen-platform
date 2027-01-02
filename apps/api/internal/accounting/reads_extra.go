@@ -3,7 +3,7 @@ package accounting
 import (
 	"context"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 	"github.com/jackc/pgx/v5"
 )
 

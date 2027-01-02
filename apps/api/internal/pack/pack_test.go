@@ -3,7 +3,7 @@ package pack
 import (
 	"testing"
 
-	"flow/api/internal/rulcalc"
+	"xeem/api/internal/rulcalc"
 )
 
 func lineExpr(t *testing.T, path, code string) string {

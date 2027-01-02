@@ -1,8 +1,8 @@
-# Flow Webhooks
+# Xeem Webhooks
 
 Version: 1.0, 2026-12-27.
 
-Flow sends signed webhook events so external systems can react to tenant
+Xeem sends signed webhook events so external systems can react to tenant
 events. Delivery is at least once. Receivers must treat `delivery_id` as the
 idempotency key.
 
@@ -11,7 +11,7 @@ idempotency key.
 - `POST /v1/webhooks` — body `{ "url": "https://...", "events": ["invoice.created"], "secret": "optional-16-plus-chars" }`.
   The URL must be public `https://` (no localhost, private IPs, or credentials
   in the URL). Events must be lowercase names like `invoice.created`, or `*`.
-  If `secret` is empty, Flow generates a 64-character hex secret. The response
+  If `secret` is empty, Xeem generates a 64-character hex secret. The response
   returns `{ "id": "...", "secret": "..." }` once. Store it safely.
 - `GET /v1/webhooks` — list webhooks (secrets are never returned).
 - `GET /v1/webhooks/deliveries` — recent deliveries with status, attempts, and last error.
@@ -26,10 +26,10 @@ the right permission. Read-only keys cannot create webhooks.
 ```http
 POST /your-endpoint HTTP/1.1
 Content-Type: application/json
-X-Flow-Event: invoice.created
-X-Flow-Delivery-Id: 7f1c...
-X-Flow-Timestamp: 1798322760
-X-Flow-Signature: sha256=...
+X-Xeem-Event: invoice.created
+X-Xeem-Delivery-Id: 7f1c...
+X-Xeem-Timestamp: 1798322760
+X-Xeem-Signature: sha256=...
 
 {"event":"invoice.created","delivery_id":"7f1c...","tenant_id":"...","data":{...}}
 ```
@@ -37,7 +37,7 @@ X-Flow-Signature: sha256=...
 ### Verify the signature
 
 1. Read the raw request body bytes.
-2. Read `X-Flow-Timestamp` and `X-Flow-Signature`.
+2. Read `X-Xeem-Timestamp` and `X-Xeem-Signature`.
 3. Reject the request when the timestamp is older than 5 minutes (replay guard).
 4. Compute `HMAC-SHA256(secret, timestamp + "." + raw_body)`.
 5. Compare in constant time with the hex value after `sha256=`.
@@ -46,7 +46,7 @@ Node example:
 
 ```js
 import crypto from "node:crypto";
-export function verifyFlowWebhook(secret, timestamp, rawBody, header) {
+export function verifyXeemWebhook(secret, timestamp, rawBody, header) {
   const age = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp));
   if (!Number.isFinite(age) || age > 300) return false;
   const expected = "sha256=" + crypto.createHmac("sha256", secret)
@@ -70,7 +70,7 @@ export function verifyFlowWebhook(secret, timestamp, rawBody, header) {
 - At dial time the host is resolved and every address must be public. Private,
   loopback, link-local, carrier-grade NAT, and benchmark ranges are refused,
   so DNS rebinding cannot reach internal services.
-- `FLOW_WEBHOOK_ALLOW_PRIVATE=1` exists only for local tests and is rejected
+- `XEEM_WEBHOOK_ALLOW_PRIVATE=1` exists only for local tests and is rejected
   when `ENV=production`.
 - Each retry signs again with a new timestamp.
 

@@ -44,7 +44,7 @@
   --radius: var(--r-md);
 }
 
-/* Flow design tokens. Light is default. Dark via [data-theme="dark"]. */
+/* Xeem design tokens. Light is default. Dark via [data-theme="dark"]. */
 :root {
   --bg: #f7f7f5;
   --surface: #ffffff;
@@ -2442,7 +2442,7 @@ html[data-theme="dark"] {
 }
 
 /* ---------- start wizard (centred overlay, one step at a time) ---------- */
-/* Agent-led start turns: Flow asks, a small card holds the choices. */
+/* Agent-led start turns: Xeem asks, a small card holds the choices. */
 .co-wrap {
   max-width: 720px;
   margin: 0 auto;

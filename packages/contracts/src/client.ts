@@ -1,8 +1,8 @@
-// Typed Flow API client. Uses API keys (Bearer flow_sk_...) or any
-// access token issued by Flow. No cookies, no local storage.
+// Typed Xeem API client. Uses API keys (Bearer xeem_sk_...) or any
+// access token issued by Xeem. No cookies, no local storage.
 import type { ApiPath, ApiRoute } from "./routes";
 
-export interface FlowClientOptions {
+export interface XeemClientOptions {
   baseUrl?: string;
   apiKey?: string;
   accessToken?: string;
@@ -17,13 +17,13 @@ export interface RequestOptions {
   idempotencyKey?: string;
 }
 
-export class FlowApiError extends Error {
+export class XeemApiError extends Error {
   status: number;
   code: string;
   body: unknown;
   constructor(status: number, code: string, message: string, body: unknown) {
     super(message);
-    this.name = "FlowApiError";
+    this.name = "XeemApiError";
     this.status = status;
     this.code = code;
     this.body = body;
@@ -43,14 +43,14 @@ export interface TrialBalance { [key: string]: unknown }
 
 const enc = encodeURIComponent;
 
-export class FlowClient {
+export class XeemClient {
   private baseUrl: string;
   private apiKey?: string;
   private accessToken?: string;
   private fetchImpl: typeof fetch;
   private extraHeaders: Record<string, string>;
 
-  constructor(options: FlowClientOptions = {}) {
+  constructor(options: XeemClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? "https://xen-flow-api.vercel.app").replace(/\/+$/, "");
     this.apiKey = options.apiKey;
     this.accessToken = options.accessToken;
@@ -93,7 +93,7 @@ export class FlowClient {
     }
     if (!res.ok) {
       const err = (parsed as { error?: { code?: string; message?: string } } | undefined)?.error;
-      throw new FlowApiError(
+      throw new XeemApiError(
         res.status,
         err?.code ?? "error",
         err?.message ?? (typeof parsed === "string" ? parsed : res.statusText || "Request failed"),

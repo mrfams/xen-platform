@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"flow/api/internal/app"
-	"flow/api/internal/httpx"
-	"flow/api/internal/refdata"
+	"xeem/api/internal/app"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/refdata"
 )
 
 // org registers the universal organization model endpoints: profile,

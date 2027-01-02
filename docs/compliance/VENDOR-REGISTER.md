@@ -1,4 +1,4 @@
-# Flow Vendor and Subprocessor Register
+# Xeem Vendor and Subprocessor Register
 
 Version: 1.0-draft. Review: yearly and on any vendor incident.
 Owner: CTO. Public subprocessor list: publish from this register after

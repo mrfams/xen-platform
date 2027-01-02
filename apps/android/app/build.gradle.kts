@@ -7,32 +7,32 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Set by CI from the GitHub repository variables FLOW_API_URL and
-// FLOW_AGENT_URL, or locally with -Pflow.apiBaseUrl=... / -Pflow.agentBaseUrl=...
-val apiBaseUrl = (project.findProperty("flow.apiBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-api.vercel.app"
-val agentBaseUrl = (project.findProperty("flow.agentBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-agent.vercel.app"
-val webBaseUrl = (project.findProperty("flow.webBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://app.flow.example"
+// Set by CI from the GitHub repository variables XEEM_API_URL and
+// XEEM_AGENT_URL, or locally with -Pxeem.apiBaseUrl=... / -Pxeem.agentBaseUrl=...
+val apiBaseUrl = (project.findProperty("xeem.apiBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-api.vercel.app"
+val agentBaseUrl = (project.findProperty("xeem.agentBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-agent.vercel.app"
+val webBaseUrl = (project.findProperty("xeem.webBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://app.xeem.example"
 
 android {
-    namespace = "com.flow.mobile"
+    namespace = "com.xeem.mobile"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.flow.mobile"
+        applicationId = "com.xeem.mobile"
         minSdk = 23
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.1.4"
+        versionCode = 9
+        versionName = "1.2.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "AGENT_BASE_URL", "\"${agentBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.replace("\"", "")}\"")
-        // Optional push (FCM). Pass -Pflow.firebaseApiKey=... -Pflow.firebaseAppId=...
-        // -Pflow.firebaseProjectId=... -Pflow.firebaseSenderId=...; empty = push off.
-        val fbApiKey = (project.findProperty("flow.firebaseApiKey") as String?) ?: ""
-        val fbAppId = (project.findProperty("flow.firebaseAppId") as String?) ?: ""
-        val fbProjectId = (project.findProperty("flow.firebaseProjectId") as String?) ?: ""
-        val fbSenderId = (project.findProperty("flow.firebaseSenderId") as String?) ?: ""
+        // Optional push (FCM). Pass -Pxeem.firebaseApiKey=... -Pxeem.firebaseAppId=...
+        // -Pxeem.firebaseProjectId=... -Pxeem.firebaseSenderId=...; empty = push off.
+        val fbApiKey = (project.findProperty("xeem.firebaseApiKey") as String?) ?: ""
+        val fbAppId = (project.findProperty("xeem.firebaseAppId") as String?) ?: ""
+        val fbProjectId = (project.findProperty("xeem.firebaseProjectId") as String?) ?: ""
+        val fbSenderId = (project.findProperty("xeem.firebaseSenderId") as String?) ?: ""
         buildConfigField("String", "FIREBASE_API_KEY", "\"${fbApiKey.replace("\"", "")}\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${fbAppId.replace("\"", "")}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${fbProjectId.replace("\"", "")}\"")
@@ -40,12 +40,12 @@ android {
     }
 
     signingConfigs {
-        if (project.hasProperty("flow.release.storeFile")) {
+        if (project.hasProperty("xeem.release.storeFile")) {
             create("release") {
-                storeFile = file(project.property("flow.release.storeFile") as String)
-                storePassword = project.property("flow.release.storePassword") as String
-                keyAlias = project.property("flow.release.keyAlias") as String
-                keyPassword = project.property("flow.release.keyPassword") as String
+                storeFile = file(project.property("xeem.release.storeFile") as String)
+                storePassword = project.property("xeem.release.storePassword") as String
+                keyAlias = project.property("xeem.release.keyAlias") as String
+                keyPassword = project.property("xeem.release.keyPassword") as String
             }
         }
     }

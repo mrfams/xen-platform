@@ -7,9 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/outbox"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/outbox"
 )
 
 // Phase 3 trust alerts. Every alert is one outbox email row, queued in the
@@ -64,7 +64,7 @@ func (s *Service) emailApprovers(ctx context.Context, tenantID, subject, body, i
 // Call AFTER Calculate's transaction has committed.
 func (s *Service) alertApprovalNeeded(ctx context.Context, tenantID, runID, label string) {
 	subject := "Pay run waiting for approval"
-	body := fmt.Sprintf("A pay run is calculated and waiting for approval.\n\nRun: %s (%s)\n\nOpen Flow to review and approve it. The assistant cannot approve pay; a person must.", label, runID)
+	body := fmt.Sprintf("A pay run is calculated and waiting for approval.\n\nRun: %s (%s)\n\nOpen Xeem to review and approve it. The assistant cannot approve pay; a person must.", label, runID)
 	s.emailApprovers(ctx, tenantID, subject, body, "payrun-approval:"+runID)
 }
 

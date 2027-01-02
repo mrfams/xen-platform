@@ -1,4 +1,4 @@
-# Flow Observability (Phase 2: items 2.3 and 2.4)
+# Xeem Observability (Phase 2: items 2.3 and 2.4)
 
 Owner: CTO. Updated: 2026-12-26.
 
@@ -8,7 +8,7 @@ Owner: CTO. Updated: 2026-12-26.
   `request_id`, `trace_id`, `method`, `path` (path only, never the query
   string), `status`, `duration_ms`. On 5xx it also logs `server error`.
 - Panic logs pass through `telemetry.Redact` (masks emails, bearer tokens,
-  `flow_sk_` keys). Unit test: `internal/telemetry/otel_test.go:TestRedact`.
+  `xeem_sk_` keys). Unit test: `internal/telemetry/otel_test.go:TestRedact`.
 - On Cloud Run, stdout/stderr go to Google Cloud Logging automatically.
   Create a log sink to a GCS bucket for long-term retention:
   - hot: Cloud Logging default 30 days (set to 90 days for production),
@@ -39,14 +39,14 @@ Owner: CTO. Updated: 2026-12-26.
 
 `GET /metrics` (Prometheus text) on the Go API exposes:
 
-- `flow_db_pool_total_conns`, `flow_db_pool_idle_conns`,
-  `flow_db_pool_acquired_conns`, `flow_up` (existing).
-- RED: `flow_http_requests_total{method,route,status}` and
-  `flow_http_request_duration_seconds` histogram per method and normalized
+- `xeem_db_pool_total_conns`, `xeem_db_pool_idle_conns`,
+  `xeem_db_pool_acquired_conns`, `xeem_up` (existing).
+- RED: `xeem_http_requests_total{method,route,status}` and
+  `xeem_http_request_duration_seconds` histogram per method and normalized
   route (IDs become `{id}` to keep labels small).
-- `flow_business_events_total{event}` (use `metrics.Inc("pay_run.posted")`
+- `xeem_business_events_total{event}` (use `metrics.Inc("pay_run.posted")`
   in handlers as they are wired).
-- `flow_metrics_uptime_seconds`.
+- `xeem_metrics_uptime_seconds`.
 
 Tests: `internal/telemetry/otel_test.go`.
 

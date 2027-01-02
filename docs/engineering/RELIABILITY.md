@@ -1,4 +1,4 @@
-# Flow Reliability, Backups, and Drills (Phase 3 docs)
+# Xeem Reliability, Backups, and Drills (Phase 3 docs)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO.
 
@@ -108,7 +108,7 @@ For a customer that needs its own database or region:
    filtered by `tenant_id` across tables with RLS set to that tenant).
 3. Load into the dedicated database (same migrations), set the API
    `DATABASE_URL` for a dedicated API deployment in the chosen region.
-4. Route the tenant's API host (for example `acme.api.flow.example`) to the
+4. Route the tenant's API host (for example `acme.api.xeem.example`) to the
    dedicated service via a gateway or separate domain. The web app sets
    `NEXT_PUBLIC_API_URL` per customer deployment or a tenant-to-URL map.
 5. Keep the shared database as system of record? No: cut over with a short

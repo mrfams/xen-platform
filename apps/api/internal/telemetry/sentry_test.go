@@ -27,7 +27,7 @@ func TestSentryCapture(t *testing.T) {
 	}))
 	defer srv.Close()
 	host := strings.TrimPrefix(srv.URL, "http://")
-	s := NewSentry("https://pub@host/42", "staging", "flow-api@1.2.3")
+	s := NewSentry("https://pub@host/42", "staging", "xeem-api@1.2.3")
 	s.Scheme = "http"
 	s.Host = host
 	s.Client = srv.Client()
@@ -45,7 +45,7 @@ func TestSentryCapture(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[2]), &ev); err != nil {
 		t.Fatalf("event json: %v", err)
 	}
-	if ev["release"] != "flow-api@1.2.3" || ev["environment"] != "staging" {
+	if ev["release"] != "xeem-api@1.2.3" || ev["environment"] != "staging" {
 		t.Fatalf("event fields: %v", ev)
 	}
 	if !strings.Contains(lines[2], "boom") || !strings.Contains(lines[2], "req-1") {

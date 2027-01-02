@@ -2,7 +2,7 @@
 // It builds a login redirect for an identity provider, publishes this
 // service's metadata, and verifies a signed SAML Response. Signature, issuer,
 // audience, destination, conditions and the request id are all checked by the
-// SAML library; this package adds the Flow rules (email from the assertion and
+// SAML library; this package adds the Xeem rules (email from the assertion and
 // a small size guard).
 package samlsp
 

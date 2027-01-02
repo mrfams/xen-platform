@@ -5,16 +5,16 @@ import (
 	"strings"
 	"time"
 
-	"flow/api/internal/httpx"
-	"flow/api/internal/oidc"
-	"flow/api/internal/samlsp"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/oidc"
+	"xeem/api/internal/samlsp"
 )
 
 // Per-tenant SAML 2.0 single sign-on. Login starts from an email address like
 // OIDC: /v1/auth/sso/start sends the browser to the tenant's IdP with a signed
 // RelayState that carries the request id. The IdP posts the signed SAML
 // Response to /v1/auth/sso/saml/acs. The ACS verifies the signature and the
-// request id, then issues the normal Flow cookies. The tenant admin copies the
+// request id, then issues the normal Xeem cookies. The tenant admin copies the
 // metadata from /v1/auth/saml/metadata?domain=<email domain> into the IdP.
 
 func (s *Server) samlBaseURL(r *http.Request) string {

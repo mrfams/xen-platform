@@ -48,7 +48,7 @@ export async function POST(req: Request) {
       platform: "javascript",
       level: "error",
       environment: process.env.NODE_ENV ?? "production",
-      release: process.env.SENTRY_RELEASE ?? "flow-web@dev",
+      release: process.env.SENTRY_RELEASE ?? "xeem-web@dev",
       tags: { path },
       exception: { values: [{ type: "Error", value: message }] },
       extra: { stack },
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers: {
         "Content-Type": "application/x-sentry-envelope",
-        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=flow-web/1.0, sentry_key=${parsed.key}`,
+        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=xeem-web/1.0, sentry_key=${parsed.key}`,
       },
       body: envelope,
       signal: AbortSignal.timeout(3000),

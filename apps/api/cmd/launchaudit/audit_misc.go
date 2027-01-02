@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"flow/api/internal/auth"
+	"xeem/api/internal/auth"
 )
 
 // auditMisc covers the last routes: MFA, SSO, password reset, contact,
@@ -155,8 +155,8 @@ func (e *env) auditMisc() error {
 
 	// OIDC: sign a token with the shared test secret for an existing user.
 	secretOIDC := "audit-oidc-secret"
-	_ = os.Setenv("FLOW_OIDC_SECRET", secretOIDC)
-	_ = os.Setenv("FLOW_OIDC_ISSUER", "")
+	_ = os.Setenv("XEEM_OIDC_SECRET", secretOIDC)
+	_ = os.Setenv("XEEM_OIDC_ISSUER", "")
 	header := b64url([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	claims, _ := json.Marshal(map[string]any{
 		"email": email, "sub": "audit", "exp": time.Now().Add(time.Hour).Unix(),

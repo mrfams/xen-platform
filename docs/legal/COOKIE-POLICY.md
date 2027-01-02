@@ -1,31 +1,31 @@
-# Flow Cookie Policy
+# Xeem Cookie Policy
 
 Version: 1.0-draft, 2026-12-26. Needs legal review before publication.
 
-Flow uses only cookies and browser storage needed to run the service. We
+Xeem uses only cookies and browser storage needed to run the service. We
 do not use advertising or analytics tracking cookies.
 
-## Cookies set by Flow (first party, required)
+## Cookies set by Xeem (first party, required)
 
 | Name | Type | Purpose | Lifetime | HttpOnly |
 | --- | --- | --- | --- | --- |
-| `flow_token` | Strictly necessary | Signed-in session | 15 minutes | Yes |
-| `flow_refresh` | Strictly necessary | Rotate the session; path `/v1/auth` | 7 days | Yes |
-| `flow_csrf` | Strictly necessary | Cross-site request forgery guard for writes | 7 days | No |
-| `flow_oidc` | Strictly necessary | Short-lived Google/OIDC sign-in state | 10 minutes | Yes |
+| `xeem_token` | Strictly necessary | Signed-in session | 15 minutes | Yes |
+| `xeem_refresh` | Strictly necessary | Rotate the session; path `/v1/auth` | 7 days | Yes |
+| `xeem_csrf` | Strictly necessary | Cross-site request forgery guard for writes | 7 days | No |
+| `xeem_oidc` | Strictly necessary | Short-lived Google/OIDC sign-in state | 10 minutes | Yes |
 
 In production all cookies are `Secure` and `SameSite=Lax`.
 
 ## Browser storage (local device only, not sent to servers)
 
-- `flow_tenant` — the active organisation ID (not a secret).
+- `xeem_tenant` — the active organisation ID (not a secret).
 - UI preferences: theme, layout width, chat drafts, last open chat, mode.
 - No session token is stored in localStorage.
 
 ## Third-party cookies
 
-- None on the Flow app or public site.
-- Sentry and other providers do not set cookies on Flow pages.
+- None on the Xeem app or public site.
+- Sentry and other providers do not set cookies on Xeem pages.
 
 ## Choices
 

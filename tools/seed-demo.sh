@@ -7,11 +7,11 @@ jget() { sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" <<< "$1"; }
 
 echo "[seed] sign up"
 SIGNUP=$(curl -s -X POST "$API/v1/auth/signup" -H 'Content-Type: application/json' \
-  -d '{"company_name":"Kanifing Trading","email":"owner@flow.test","password":"FlowDemo!2026","name":"Demo Owner","country":"GM","currency":"GMD"}')
+  -d '{"company_name":"Kanifing Trading","email":"owner@xeem.test","password":"XeemDemo!2026","name":"Demo Owner","country":"GM","currency":"GMD"}')
 TOKEN=$(jget "$SIGNUP" token)
 if [ -z "$TOKEN" ]; then
   echo "[seed] signup failed: $SIGNUP"
-  LOGIN=$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"owner@flow.test","password":"FlowDemo!2026"}')
+  LOGIN=$(curl -s -X POST "$API/v1/auth/login" -H 'Content-Type: application/json' -d '{"email":"owner@xeem.test","password":"XeemDemo!2026"}')
   TOKEN=$(jget "$LOGIN" token)
   [ -z "$TOKEN" ] && { echo "[seed] login failed: $LOGIN"; exit 1; }
 fi
@@ -34,9 +34,9 @@ make_emp() {
 }
 
 echo "[seed] employees"
-E1=$(make_emp Awa Jallow awa@flow.test 5000000)
-E2=$(make_emp Musa Ceesay musa@flow.test 3500000)
-E3=$(make_emp Fatou Bah fatou@flow.test 2800000)
+E1=$(make_emp Awa Jallow awa@xeem.test 5000000)
+E2=$(make_emp Musa Ceesay musa@xeem.test 3500000)
+E3=$(make_emp Fatou Bah fatou@xeem.test 2800000)
 echo "[seed] made 3 employees: $E1 $E2 $E3"
 
 echo "[seed] pay run"
@@ -56,4 +56,4 @@ curl -s -X POST "$API/v1/bills" -H "$AUTH" -H 'Content-Type: application/json' \
 curl -s -X POST "$API/v1/bills" -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"number":"BILL-2002","vendor_name":"Gambia Power","issue_date":"2026-01-10","due_date":"2026-01-31","lines":[{"description":"Electricity","quantity":"1","unit_cents":95500,"tax_cents":0,"account_code":"5030"}]}' | head -c 160; echo
 
-echo "[seed] done. Log in as owner@flow.test / FlowDemo!2026"
+echo "[seed] done. Log in as owner@xeem.test / XeemDemo!2026"

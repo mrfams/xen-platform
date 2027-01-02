@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"flow/api/internal/httpx"
+	"xeem/api/internal/httpx"
 )
 
 func (s *Server) notifications(mux *http.ServeMux) {

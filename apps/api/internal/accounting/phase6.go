@@ -21,9 +21,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/audit"
-	"flow/api/internal/httpx"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/payroll"
 )
 
 // ---------- Webhook HTTP delivery (called from the outbox tick) ----------
@@ -137,7 +137,7 @@ func (s *Service) ReplayDelivery(ctx context.Context, id string) error {
 }
 
 // DeliverWebhooks claims and sends due webhook deliveries over HTTP.
-// Each request carries X-Flow-Timestamp (unix seconds) and X-Flow-Signature:
+// Each request carries X-Xeem-Timestamp (unix seconds) and X-Xeem-Signature:
 // sha256=HMAC-SHA256(secret, timestamp + "." + body), so receivers can
 // verify and reject replays. Returns how many were claimed.
 func (s *Service) DeliverWebhooks(ctx context.Context, limit int) (int, error) {
@@ -186,9 +186,9 @@ func ValidateWebhookURL(raw string) error {
 
 // webhookClient blocks SSRF: it resolves the host and refuses private,
 // loopback, link-local and unspecified addresses. Tests and local delivery
-// can opt out with FLOW_WEBHOOK_ALLOW_PRIVATE=1 (rejected in production).
+// can opt out with XEEM_WEBHOOK_ALLOW_PRIVATE=1 (rejected in production).
 func webhookClient() *http.Client {
-	if os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE") == "1" {
+	if os.Getenv("XEEM_WEBHOOK_ALLOW_PRIVATE") == "1" {
 		return &http.Client{Timeout: 10 * time.Second}
 	}
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
@@ -251,11 +251,11 @@ func sendWebhook(ctx context.Context, client *http.Client, p PendingDelivery) er
 	}
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Flow-Event", p.Event)
-	req.Header.Set("X-Flow-Delivery-Id", p.ID)
-	req.Header.Set("X-Flow-Timestamp", ts)
+	req.Header.Set("X-Xeem-Event", p.Event)
+	req.Header.Set("X-Xeem-Delivery-Id", p.ID)
+	req.Header.Set("X-Xeem-Timestamp", ts)
 	if p.Secret != "" {
-		req.Header.Set("X-Flow-Signature", signWebhook(p.Secret, ts, wrapped))
+		req.Header.Set("X-Xeem-Signature", signWebhook(p.Secret, ts, wrapped))
 	}
 	resp, err := client.Do(req)
 	if err != nil {

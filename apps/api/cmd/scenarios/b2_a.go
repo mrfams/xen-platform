@@ -3,9 +3,9 @@ package main
 import (
 	"fmt"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 func b2Attr(h *H, tid, uid, emp, key, val, from string) string {
@@ -624,7 +624,7 @@ func pay074(h *H) Res {
 	}
 	hasCol := h.b2Col(tid, uid, "pay_runs", "cycle_id")
 	r.note("pay_runs.cycle_id column exists=%v", hasCol)
-	r.note("Irregular pay dates are not scheduled by Flow: cycles can be defined for reference only and pay runs are created with free dates; no cycle-to-run linkage assigns payments to contractual dates")
+	r.note("Irregular pay dates are not scheduled by Xeem: cycles can be defined for reference only and pay runs are created with free dates; no cycle-to-run linkage assigns payments to contractual dates")
 	_ = e
 	return r
 }

@@ -19,7 +19,7 @@ import {
 const productLinks = [
   {
     href: "/product/agents",
-    label: "Flow agents",
+    label: "Xeem agents",
     blurb: "Draft the work. Bring it to you for a call.",
     icon: <IconBot width={18} height={18} />,
   },
@@ -44,7 +44,7 @@ const productLinks = [
 ];
 
 const companyLinks = [
-  { href: "/about", label: "About Flow", blurb: "Why we build a different kind of ERP." },
+  { href: "/about", label: "About Xeem", blurb: "Why we build a different kind of ERP." },
   { href: "/contact", label: "Contact", blurb: "Talk to us about your organisation." },
 ];
 
@@ -98,7 +98,7 @@ export default function SiteNav() {
   return (
     <header ref={headerRef} className={`s-header${scrolled ? " is-scrolled" : ""}`}>
       <div className="s-header-inner">
-        <Link href="/" className="s-logo" aria-label="Flow home" onClick={() => setOpen(null)}>
+        <Link href="/" className="s-logo" aria-label="Xeem home" onClick={() => setOpen(null)}>
           <span className="s-logo-mark" aria-hidden>
             <svg viewBox="0 0 32 32" width="28" height="28">
               <rect width="32" height="32" rx="9" fill="currentColor" />
@@ -110,7 +110,7 @@ export default function SiteNav() {
               />
             </svg>
           </span>
-          <span className="s-logo-word">Flow</span>
+          <span className="s-logo-word">Xeem</span>
         </Link>
 
         <nav className="s-nav" aria-label="Main">
@@ -257,7 +257,7 @@ export default function SiteNav() {
               Security
             </Link>
             <Link href="/about" className="s-drawer-link">
-              About Flow
+              About Xeem
             </Link>
             <Link href="/contact" className="s-drawer-link">
               Contact

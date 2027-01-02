@@ -4,8 +4,8 @@ import { PageHero, SectionHead, CtaBand } from "../_components/ui";
 import Reveal from "../_components/Reveal";
 
 export const metadata: Metadata = {
-  title: "Careers at Flow",
-  description: "Join Flow. We are building an agentic ERP for people, payroll, and accounting.",
+  title: "Careers at Xeem",
+  description: "Join Xeem. We are building an agentic ERP for people, payroll, and accounting.",
 };
 
 export default function CareersPage() {
@@ -14,7 +14,7 @@ export default function CareersPage() {
       <PageHero
         eyebrow="Careers"
         title={<>Build the system that runs the organisation.</>}
-        lede="Flow is a small team building an agentic ERP. We hire people who care about correctness, who like hard problems, and who want their work to ship."
+        lede="Xeem is a small team building an agentic ERP. We hire people who care about correctness, who like hard problems, and who want their work to ship."
       >
         <Link href="/contact" className="s-btn s-btn-ink s-btn-lg">
           Get in touch <span aria-hidden>→</span>
@@ -37,7 +37,7 @@ export default function CareersPage() {
               build next.
             </p>
             <p>
-              Email <a href="mailto:careers@flow.app">careers@flow.app</a> with a short note and a
+              Email <a href="mailto:careers@xeem.app">careers@xeem.app</a> with a short note and a
               link to your work.
             </p>
           </Reveal>

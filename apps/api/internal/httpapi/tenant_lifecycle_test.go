@@ -13,15 +13,15 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/meta"
-	"flow/api/internal/migrations"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/migrations"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 // TestTenantLifecycleHTTP proves company pause, close, and restore through the
@@ -34,14 +34,14 @@ import (
 //     can be restored;
 //   - each change writes its audit row.
 //
-// Skipped when FLOW_TEST_DATABASE_URL is unset.
+// Skipped when XEEM_TEST_DATABASE_URL is unset.
 func TestTenantLifecycleHTTP(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run company lifecycle HTTP test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run company lifecycle HTTP test")
 	}
-	if os.Getenv("FLOW_FIELD_KEY") == "" {
-		_ = os.Setenv("FLOW_FIELD_KEY", strings.Repeat("ab", 32))
+	if os.Getenv("XEEM_FIELD_KEY") == "" {
+		_ = os.Setenv("XEEM_FIELD_KEY", strings.Repeat("ab", 32))
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)

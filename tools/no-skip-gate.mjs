@@ -48,5 +48,5 @@ for (const key of allowed) {
 }
 if (stale > 0) process.exitCode = 1;
 if (!process.exitCode) {
-  console.log(`no-skip gate: OK (${found.length} approved skips, all FLOW_TEST_DATABASE_URL guards)`);
+  console.log(`no-skip gate: OK (${found.length} approved skips, all XEEM_TEST_DATABASE_URL guards)`);
 }

@@ -7,17 +7,17 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_PASSWORD: flow
-          POSTGRES_DB: flow
+          POSTGRES_PASSWORD: xeem
+          POSTGRES_DB: xeem
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
-      DATABASE_URL_UNPOOLED: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
-      FLOW_TEST_DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
-      FLOW_SCENARIO_DATABASE_URL: postgres://postgres:flow@localhost:5432/flow?sslmode=disable
+      DATABASE_URL: postgres://postgres:xeem@localhost:5432/xeem?sslmode=disable
+      DATABASE_URL_UNPOOLED: postgres://postgres:xeem@localhost:5432/xeem?sslmode=disable
+      XEEM_TEST_DATABASE_URL: postgres://postgres:xeem@localhost:5432/xeem?sslmode=disable
+      XEEM_SCENARIO_DATABASE_URL: postgres://postgres:xeem@localhost:5432/xeem?sslmode=disable
       JWT_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       ENV: development
       RUN_MIGRATIONS: "false"
@@ -86,7 +86,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p artifacts
-          cd apps/api && go run ./cmd/flowtest-e2e 2>&1 | tee ../../artifacts/flowtest-e2e.log
+          cd apps/api && go run ./cmd/xeemtest-e2e 2>&1 | tee ../../artifacts/xeemtest-e2e.log
       - name: Build web
         run: npm run build:web
       - name: Build agent service
@@ -111,6 +111,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: flow-artifacts
+          name: xeem-artifacts
           path: artifacts/
           if-no-files-found: ignore

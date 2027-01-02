@@ -1,5 +1,5 @@
-# Flow agent container. Build from the repo root:
-#   docker build -f apps/agent/Dockerfile -t flow-agent .
+# Xeem agent container. Build from the repo root:
+#   docker build -f apps/agent/Dockerfile -t xeem-agent .
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY apps/agent/package.json apps/agent/package-lock.json ./

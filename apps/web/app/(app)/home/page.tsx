@@ -49,7 +49,7 @@ const MODES: { id: Mode; label: string; hint: string; icon: any }[] = [
     icon: IconShield,
   },
   { id: "autonomous", label: "Auto", hint: "Acts when clear. Asks when not.", icon: IconScale },
-  { id: "full", label: "Full access", hint: "No questions. Flow just does it.", icon: IconUnlock },
+  { id: "full", label: "Full access", hint: "No questions. Xeem just does it.", icon: IconUnlock },
 ];
 
 // A company counts as settled when setup is marked done, all steps are
@@ -150,7 +150,7 @@ export default function HomePage() {
 
   useEffect(() => {
     try {
-      const m = localStorage.getItem("flow_mode");
+      const m = localStorage.getItem("xeem_mode");
       if (m === "ask" || m === "autonomous" || m === "full") setMode(m as Mode);
     } catch {}
   }, []);
@@ -169,12 +169,12 @@ export default function HomePage() {
     const onChanged = () => void load();
     const onFocus = () => void load();
     window.addEventListener(WAITING_EVENT, onChanged);
-    window.addEventListener("flow-chats-changed", onChanged);
+    window.addEventListener("xeem-chats-changed", onChanged);
     window.addEventListener("focus", onFocus);
     const t = setInterval(onFocus, 60000);
     return () => {
       window.removeEventListener(WAITING_EVENT, onChanged);
-      window.removeEventListener("flow-chats-changed", onChanged);
+      window.removeEventListener("xeem-chats-changed", onChanged);
       window.removeEventListener("focus", onFocus);
       clearInterval(t);
     };
@@ -200,7 +200,7 @@ export default function HomePage() {
 
   function persistLocal(m: Mode) {
     try {
-      localStorage.setItem("flow_mode", m);
+      localStorage.setItem("xeem_mode", m);
     } catch {}
   }
 
@@ -242,7 +242,7 @@ export default function HomePage() {
           );
         }
       }
-      localStorage.setItem("flow_active_chat", chatId);
+      localStorage.setItem("xeem_active_chat", chatId);
       // navigate to chat with this chat
       const q = text.trim()
         ? `?c=${chatId}&draft=${encodeURIComponent(text.trim())}&send=1`
@@ -275,8 +275,8 @@ export default function HomePage() {
         <h1>{hour === null ? "Hello" : `${greetingFor(hour)}${name ? `, ${name}` : ""}`}</h1>
         <p>
           {setupDone
-            ? "Ask Flow to do something. Or check what waits for your decision."
-            : "New company. Flow will help you set up first, step by step."}
+            ? "Ask Xeem to do something. Or check what waits for your decision."
+            : "New company. Xeem will help you set up first, step by step."}
         </p>
       </header>
 
@@ -292,8 +292,8 @@ export default function HomePage() {
               void startTask();
             }
           }}
-          placeholder="Tell Flow what to do…"
-          aria-label="Tell Flow what to do"
+          placeholder="Tell Xeem what to do…"
+          aria-label="Tell Xeem what to do"
         />
         <div className="composer-bar">
           <input
@@ -506,7 +506,7 @@ export default function HomePage() {
             <IconSpark width={16} height={16} />
           </span>
           <span className="home-setup-main">
-            <b>Finish setting up Flow</b>
+            <b>Finish setting up Xeem</b>
             <span>Add your company details, country, and the parts you need.</span>
           </span>
           <IconChevron width={15} height={15} />

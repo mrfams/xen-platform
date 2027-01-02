@@ -470,7 +470,7 @@ function WaitingDetailInner() {
               </button>
             )}
             <button type="button" className="ghost" onClick={askToChange}>
-              Ask Flow to change this
+              Ask Xeem to change this
             </button>
           </div>
         )}
@@ -649,7 +649,7 @@ function WaitingDetailInner() {
                   <span className="agent-ava">
                     <IconList width={13} height={13} />
                   </span>
-                  <span>Flow agent</span>
+                  <span>Xeem agent</span>
                 </div>
                 <div className="brief">
                   <span className="brief-title">
@@ -678,7 +678,7 @@ function WaitingDetailInner() {
                   <span className="agent-ava">
                     <IconAlert width={13} height={13} />
                   </span>
-                  <span>Flow watch</span>
+                  <span>Xeem watch</span>
                 </div>
                 <p className="agent-body" style={{ margin: 0 }}>
                   {alertDesc}
@@ -708,7 +708,7 @@ function WaitingDetailInner() {
                           <span className="agent-ava">
                             <IconBot width={13} height={13} />
                           </span>
-                          <span>Flow agent</span>
+                          <span>Xeem agent</span>
                         </div>
                         {m.body && <div className="agent-body">{m.body}</div>}
                         {Array.isArray(m.tool_calls) && m.tool_calls.length > 0 && (
@@ -724,7 +724,7 @@ function WaitingDetailInner() {
                   )}
                   {thread.pending && (
                     <div className="result-banner info">
-                      Flow waits for your OK. Review the change in the panel
+                      Xeem waits for your OK. Review the change in the panel
                       {panelOpen ? "." : ", then open it again."}
                     </div>
                   )}
@@ -757,10 +757,10 @@ function WaitingDetailInner() {
                 }}
                 placeholder={
                   kind === "approval" && chatId
-                    ? "Message Flow about this…"
-                    : "Ask Flow about this…"
+                    ? "Message Xeem about this…"
+                    : "Ask Xeem about this…"
                 }
-                aria-label="Ask Flow about this"
+                aria-label="Ask Xeem about this"
               />
               <div className="composer-bar">
                 <span className="composer-hint" style={{ display: "block" }}>
@@ -778,7 +778,7 @@ function WaitingDetailInner() {
               </div>
             </form>
             <p className="thread-note">
-              Flow never approves its own work. Every approval is kept in the audit log.
+              Xeem never approves its own work. Every approval is kept in the audit log.
             </p>
           </div>
         </div>

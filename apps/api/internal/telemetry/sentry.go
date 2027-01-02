@@ -98,7 +98,7 @@ func (s *Sentry) Capture(ctx context.Context, err error, tags map[string]string)
 		return
 	}
 	req.Header.Set("Content-Type", "application/x-sentry-envelope")
-	req.Header.Set("X-Sentry-Auth", fmt.Sprintf("Sentry sentry_version=7, sentry_client=flow-api/1.0, sentry_key=%s", s.PublicKey))
+	req.Header.Set("X-Sentry-Auth", fmt.Sprintf("Sentry sentry_version=7, sentry_client=xeem-api/1.0, sentry_key=%s", s.PublicKey))
 	res, derr := s.Client.Do(req)
 	if derr == nil && res != nil {
 		_ = res.Body.Close()

@@ -40,7 +40,7 @@ export default function OnboardingPage() {
       <header className="onboarding-top">
         <Link href="/home" className="brand-lockup onboarding-brand">
           <span className="brand-mark">F</span>
-          <span className="brand-name">Flow</span>
+          <span className="brand-name">Xeem</span>
         </Link>
         <Link href="/home" className="ghost btn-sm onboarding-back">
           Back to Home <IconChevron width={13} height={13} />
@@ -50,9 +50,9 @@ export default function OnboardingPage() {
       <main className="onboarding-main">
         <div className="onboarding-intro">
           <span className="eyebrow">Company setup</span>
-          <h1>Let&apos;s set up Flow for your company</h1>
+          <h1>Let&apos;s set up Xeem for your company</h1>
           <p>
-            Answer a few short questions. Flow only asks about the parts you need. Nothing is added
+            Answer a few short questions. Xeem only asks about the parts you need. Nothing is added
             until you say so. You can change any answer, or come back here later.
           </p>
         </div>
@@ -60,7 +60,7 @@ export default function OnboardingPage() {
       </main>
 
       <footer className="onboarding-foot">
-        Flow never approves its own work. Money and changes wait for a person to sign off.
+        Xeem never approves its own work. Money and changes wait for a person to sign off.
       </footer>
     </div>
   );

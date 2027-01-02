@@ -13,11 +13,11 @@ variable "image_tag" {
 }
 variable "web_url" {
   type        = string
-  description = "Public URL of the web app, e.g. https://app.flow.example"
+  description = "Public URL of the web app, e.g. https://app.xeem.example"
 }
 variable "api_url" {
   type        = string
-  description = "Public URL of the API, e.g. https://api.flow.example"
+  description = "Public URL of the API, e.g. https://api.xeem.example"
 }
 variable "otlp_endpoint" {
   type        = string

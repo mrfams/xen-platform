@@ -67,7 +67,7 @@ func testServiceAccountKey(t *testing.T) (string, *rsa.PrivateKey) {
 	}
 	pemStr := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
 	raw, _ := json.Marshal(map[string]string{
-		"type": "service_account", "client_email": "flow-sync@proj.iam.gserviceaccount.com",
+		"type": "service_account", "client_email": "xeem-sync@proj.iam.gserviceaccount.com",
 		"private_key": pemStr, "token_uri": "https://oauth2.googleapis.com/token",
 	})
 	return string(raw), key

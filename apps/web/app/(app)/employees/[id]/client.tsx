@@ -1,6 +1,6 @@
 "use client";
 
-// Employee profile: one person, everything Flow knows, in one screen.
+// Employee profile: one person, everything Xeem knows, in one screen.
 // Reads GET /v1/employees/{id}/profile (one call, tenant-guarded).
 
 import { useCallback, useEffect, useState } from "react";

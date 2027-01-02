@@ -11,20 +11,20 @@ import (
 	"strings"
 	"time"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/audit"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
-	"flow/api/internal/money"
-	"flow/api/internal/outbox"
-	"flow/api/internal/pack"
-	"flow/api/internal/payroll"
-	"flow/api/internal/push"
-	"flow/api/internal/rulcalc"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/audit"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/money"
+	"xeem/api/internal/outbox"
+	"xeem/api/internal/pack"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/push"
+	"xeem/api/internal/rulcalc"
+	"xeem/api/internal/rules"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -221,7 +221,7 @@ func (s *Server) app(mux *http.ServeMux) {
 			httpx.WriteError(w, err)
 			return
 		}
-		httpx.WriteJSON(w, 200, map[string]string{"secret": secret, "otp_auth_url": "otpauth://totp/Flow?secret=" + secret})
+		httpx.WriteJSON(w, 200, map[string]string{"secret": secret, "otp_auth_url": "otpauth://totp/Xeem?secret=" + secret})
 	})
 	mux.HandleFunc("POST /v1/auth/mfa/confirm", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -531,7 +531,7 @@ func (s *Server) hr(mux *http.ServeMux) {
 		if in.AccountNumber != "" {
 			v, serr := payroll.SealFieldValue(in.AccountNumber)
 			if serr != nil {
-				httpx.WriteError(w, httpx.BadRequest("account number could not be stored securely (FLOW_FIELD_KEY not configured)"))
+				httpx.WriteError(w, httpx.BadRequest("account number could not be stored securely (XEEM_FIELD_KEY not configured)"))
 				return
 			}
 			sealedAcc = v
@@ -542,7 +542,7 @@ func (s *Server) hr(mux *http.ServeMux) {
 		if in.RoutingNumber != "" {
 			v, serr := payroll.SealFieldValue(in.RoutingNumber)
 			if serr != nil {
-				httpx.WriteError(w, httpx.BadRequest("routing number could not be stored securely (FLOW_FIELD_KEY not configured)"))
+				httpx.WriteError(w, httpx.BadRequest("routing number could not be stored securely (XEEM_FIELD_KEY not configured)"))
 				return
 			}
 			sealedRou = v
@@ -4613,13 +4613,13 @@ func OpenAPI() map[string]any {
 			paths[path] = item
 		}
 		item[method] = map[string]any{
-			"summary":   "Flow API",
+			"summary":   "Xeem API",
 			"responses": map[string]any{"200": map[string]any{"description": "OK"}},
 		}
 	}
 	return map[string]any{
 		"openapi": "3.1.0",
-		"info":    map[string]any{"title": "Flow API", "version": "1.0.0"},
+		"info":    map[string]any{"title": "Xeem API", "version": "1.0.0"},
 		"paths":   paths,
 	}
 }

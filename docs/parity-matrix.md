@@ -1,4 +1,4 @@
-# Flow parity matrix (web vs Android)
+# Xeem parity matrix (web vs Android)
 
 Date: 2027-01-02. Status: draft.
 
@@ -95,8 +95,8 @@ rules authoring, workflows/docs, packs, hiring, cases, policies, growth, learnin
 
 ## Shared foundations status
 - Money input: web MoneyInput exists; mobile MoneyField exists (thousand separators, numeric-only) and is used on invoice/bill create, pay sheets, bank accounts, employees pay terms, tax profile.
-- Date input: web DatePicker exists; mobile FlowDatePicker exists and is used on invoice/bill create and pay sheets.
-- Pickers: mobile FlowSelect exists and is used for currency, country, and ref data; NumberField filters numeric inputs.
+- Date input: web DatePicker exists; mobile XeemDatePicker exists and is used on invoice/bill create and pay sheets.
+- Pickers: mobile XeemSelect exists and is used for currency, country, and ref data; NumberField filters numeric inputs.
 - Empty/loading states: mobile EmptyState/LoadingState/SkeletonList exist and are used on most list screens.
 - Error banner: exists both sides.
 - Web-only admin screens: mobile MeScreen now links out to the web app via BuildConfig.WEB_BASE_URL.

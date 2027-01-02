@@ -5,11 +5,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/payroll"
 )
 
 func orgScenarios() []scenario {

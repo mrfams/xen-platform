@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"flow/api/internal/auth"
+	"xeem/api/internal/auth"
 )
 
 func (e *env) auditRouteCoverage() error {
-	os.Setenv("FLOW_WEBHOOK_ALLOW_PRIVATE", "1")
-	os.Setenv("FLOW_FIELD_KEY", strings.Repeat("ab", 32))
+	os.Setenv("XEEM_WEBHOOK_ALLOW_PRIVATE", "1")
+	os.Setenv("XEEM_FIELD_KEY", strings.Repeat("ab", 32))
 	tid, owner, token, err := e.newOrgLogin("RouteCoverage", "GM", "GMD")
 	if err != nil {
 		return fmt.Errorf("org: %w", err)

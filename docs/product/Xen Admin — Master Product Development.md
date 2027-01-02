@@ -1,21 +1,21 @@
 Xen Admin — Master Product Development
-1. XEN Admin manages the entire XEN company and ecosystem, not just Flow (Xen is the Company behind Flow, flow is a products of it, but they're building more.).
-2. Design it to support multiple XEN products, so Flow is simply the first product managed there. (many more to come)
+1. XEN Admin manages the entire XEN company and ecosystem, not just Xeem (Xen is the Company behind Xeem, Xeem is a products of it, but they're building more.).
+2. Design it to support multiple XEN products, so Xeem is simply the first product managed there. (many more to come)
 
 ## 1. Product Identity
 
-Build **Xen Admin**, the internal company operating and platform administration system for Flow.
+Build **Xen Admin**, the internal company operating and platform administration system for Xeem.
 
-Xen Admin is a private platform used by the people responsible for building, operating, managing, maintaining and growing Flow.
+Xen Admin is a private platform used by the people responsible for building, operating, managing, maintaining and growing Xeem.
 
 It serves two major purposes:
 
 1. **Company Operations:** Running the internal company, managing staff, teams, responsibilities, finances, internal work and business operations.
-2. **Platform Administration:** Managing the Flow customer platform, organizations, users, subscriptions, AI infrastructure, services, security and customer operations.
+2. **Platform Administration:** Managing the Xeem customer platform, organizations, users, subscriptions, AI infrastructure, services, security and customer operations.
 
 These are two distinct responsibilities within one unified internal platform.
 
-Xen Admin is not a public-facing product and must remain separate from the customer-facing Flow application.
+Xen Admin is not a public-facing product and must remain separate from the customer-facing Xeem application.
 
 ## 2. Product Principles
 
@@ -123,7 +123,7 @@ Sensitive operations should support approval requirements and record who initiat
 
 ## 5. Customer and Organization Administration
 
-Manage every organization using Flow.
+Manage every organization using Xeem.
 
 Requirements:
 - Organization directory.
@@ -148,7 +148,7 @@ Support different organizational structures and requirements.
 
 ## 6. User Account Administration
 
-Manage individual Flow users.
+Manage individual Xeem users.
 
 Requirements:
 - User directory.
@@ -165,7 +165,7 @@ Requirements:
 - Security events.
 - Support history.
 
-Maintain the distinction between an individual Flow account and the organizations that individual belongs to.
+Maintain the distinction between an individual Xeem account and the organizations that individual belongs to.
 
 ## 7. Subscriptions, Billing and Commercial Operations
 
@@ -236,7 +236,7 @@ Support staff must only access customer information permitted by their assigned 
 
 ## 9. AI and Agent Operations
 
-This is a critical part of Xen Admin because Flow is an agentic ERP.
+This is a critical part of Xen Admin because Xeem is an agentic ERP.
 
 ### AI Infrastructure
 - AI provider management.
@@ -286,7 +286,7 @@ Internal administrators must not automatically have unrestricted access to priva
 
 ## 10. Platform Configuration and Management
 
-Manage the Flow customer platform centrally.
+Manage the Xeem customer platform centrally.
 
 Requirements:
 - Module management.
@@ -393,7 +393,7 @@ Support targeting by relevant customer groups, subscription plans and other auth
 
 ## 15. Analytics and Business Intelligence
 
-Provide unified reporting across internal company operations and the Flow platform.
+Provide unified reporting across internal company operations and the Xeem platform.
 
 ### Business Analytics
 - Revenue.
@@ -534,7 +534,7 @@ The overview should provide actionable information rather than simply displaying
 Build the platform as a secure, independently operable internal application.
 
 Requirements:
-- Separate internal application boundaries from the customer-facing Flow platform.
+- Separate internal application boundaries from the customer-facing Xeem platform.
 - Reuse shared infrastructure and domain services where appropriate.
 - Maintain clear internal and customer data boundaries.
 - Centralized authorization.
@@ -550,7 +550,7 @@ Requirements:
 - Secure secrets management.
 - Data backup and recovery.
 - Versioned configuration.
-- Reliable integration with the existing Flow application.
+- Reliable integration with the existing Xeem application.
 
 Do not duplicate existing customer platform functionality unnecessarily. Internal tools should manage and operate existing platform capabilities through controlled interfaces and services.
 
@@ -578,7 +578,7 @@ Prioritize security, correctness, maintainability and operational usefulness.
 
 ## 23. Final Product Goal
 
-Xen Admin must become the single place where the Flow team can:
+Xen Admin must become the single place where the Xeem team can:
 
 - Run the company.
 - Manage its people.
@@ -588,7 +588,7 @@ Xen Admin must become the single place where the Flow team can:
 - Manage subscriptions and billing.
 - Handle customer success and support.
 - Operate AI models and agents.
-- Configure the Flow platform.
+- Configure the Xeem platform.
 - Monitor infrastructure.
 - Manage engineering operations.
 - Maintain security and governance.

@@ -1,4 +1,4 @@
-# Flow Status Page and Incident Communication (item 2.6)
+# Xeem Status Page and Incident Communication (item 2.6)
 
 Version: 1.0-draft, 2026-12-26. Owner: CTO.
 

@@ -1,6 +1,6 @@
 # Per-tenant single sign-on (OIDC)
 
-Flow supports OpenID Connect (Authorization Code + PKCE) per organization.
+Xeem supports OpenID Connect (Authorization Code + PKCE) per organization.
 SAML 2.0 is not supported yet. Use an identity provider that speaks OIDC
 (Google Workspace, Microsoft Entra ID, Okta, Auth0, Keycloak and others).
 
@@ -15,7 +15,7 @@ SAML 2.0 is not supported yet. Use an identity provider that speaks OIDC
 5. Turn on **Enable SSO**. Turn on **Require SSO for members** if password
    sign-in must stop for non-owner members.
 
-The client secret is sealed with `FLOW_FIELD_KEY` (AES-GCM) and is never
+The client secret is sealed with `XEEM_FIELD_KEY` (AES-GCM) and is never
 returned by the API. Saving the config needs an admin session and, when
 `MFARequiredForPrivileged` is on (production default), a fresh TOTP code in
 `X-MFA-Code`.
@@ -30,7 +30,7 @@ returned by the API. Saving the config needs an admin session and, when
 4. The API checks the state and cookie, exchanges the code, verifies the RS256
    ID token (issuer, audience, nonce, expiry, `email_verified`), and then
    requires an **active membership in that exact tenant**.
-5. Flow sets the normal httpOnly session cookies and writes an
+5. Xeem sets the normal httpOnly session cookies and writes an
    `auth.login_sso` audit row with the tenant ID.
 
 `GET /v1/auth/sso/resolve?email=...` is a public read that says only whether

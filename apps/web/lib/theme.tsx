@@ -4,8 +4,8 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 export type ThemeMode = "light" | "dark" | "system" | "custom";
 
-const KEY = "flow_theme";
-const CUSTOM_KEY = "flow_theme_custom";
+const KEY = "xeem_theme";
+const CUSTOM_KEY = "xeem_theme_custom";
 
 type CtxT = {
   mode: ThemeMode;

@@ -9,19 +9,19 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/auth"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
-	"flow/api/internal/pack"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/pack"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 // Seed creates a demo company:
-// demo@flow.test / DemoPass123! with 2 employees and one calculated pay run.
+// demo@xeem.test / DemoPass123! with 2 employees and one calculated pay run.
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	url := os.Getenv("DATABASE_URL")
@@ -45,7 +45,7 @@ func main() {
 	hash, _ := auth.HashPassword(seedPassword)
 	email := os.Getenv("SEED_EMAIL")
 	if email == "" {
-		email = "demo@flow.test"
+		email = "demo@xeem.test"
 	}
 	var userID, tenantID string
 	err = store.WithUser(ctx, "", func(tx pgx.Tx) error {

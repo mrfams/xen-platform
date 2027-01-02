@@ -1,11 +1,11 @@
-# Flow API reference
+# Xeem API reference
 
 Generated from the Go router (606 routes). Do not edit by hand: run
 `node tools/gen-api-reference.mjs` after `node tools/gen-openapi-routes.mjs`.
 
 The live OpenAPI document is at `GET /openapi.json`. Auth, scopes, errors and the
 typed TypeScript client are described in `docs/engineering/API-CLIENT.md`.
-All routes under `/v1` need a session cookie or `Authorization: Bearer flow_sk_...`
+All routes under `/v1` need a session cookie or `Authorization: Bearer xeem_sk_...`
 unless the group says Public. Agent API keys cannot post, approve or pay money.
 
 ## Route index

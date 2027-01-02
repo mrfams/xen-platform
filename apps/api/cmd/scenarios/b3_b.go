@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"flow/api/internal/hr"
+	"xeem/api/internal/hr"
 )
 
 func lifeScenariosB() []scenario {

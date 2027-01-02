@@ -16,9 +16,9 @@ import {
 } from "../../../lib/icons";
 
 export const metadata: Metadata = {
-  title: "About Flow — A new shape for the system that runs the organisation",
+  title: "About Xeem — A new shape for the system that runs the organisation",
   description:
-    "Flow is building an agentic ERP: proactive software that does the work inside limits, keeps every action auditable, and leaves decisions with people.",
+    "Xeem is building an agentic ERP: proactive software that does the work inside limits, keeps every action auditable, and leaves decisions with people.",
 };
 
 const beliefs = [
@@ -76,7 +76,7 @@ export default function AboutPage() {
   return (
     <>
       <PageHero
-        eyebrow="About Flow"
+        eyebrow="About Xeem"
         title={
           <>
             The system that runs the organisation
@@ -84,7 +84,7 @@ export default function AboutPage() {
             should help run it.
           </>
         }
-        lede="Flow is an AI-native, agentic ERP. We are building software that is proactive, does real tasks inside real limits, keeps every action in the record, and leaves money and people decisions with people."
+        lede="Xeem is an AI-native, agentic ERP. We are building software that is proactive, does real tasks inside real limits, keeps every action in the record, and leaves money and people decisions with people."
       >
         <Link href="/product" className="s-btn s-btn-ink s-btn-lg">
           See what we built <span aria-hidden>→</span>
@@ -98,7 +98,7 @@ export default function AboutPage() {
         <div className="s-wrap s-about-intro">
           <Reveal className="s-about-lead">
             <SectionHead
-              eyebrow="Why Flow exists"
+              eyebrow="Why Xeem exists"
               title={<>ERP was built for a world where software waits.</>}
             />
           </Reveal>
@@ -117,7 +117,7 @@ export default function AboutPage() {
                 prompt. It needs limits, permissions, deterministic math, and a record.
               </p>
               <p>
-                Flow is the system around the agent. People, payroll, and accounting share one
+                Xeem is the system around the agent. People, payroll, and accounting share one
                 person record, one company tree, one ledger, and one audit trail. Agents work inside
                 that structure with the same tools as your team. They bring the result to you, with
                 the detail attached.
@@ -260,22 +260,22 @@ export default function AboutPage() {
               light
               eyebrow="What we do not do"
               title={<>Saying no is part of the product.</>}
-              text="A system that tries to be everything is usually shallow at the things that matter. These are outside Flow's scope at launch."
+              text="A system that tries to be everything is usually shallow at the things that matter. These are outside Xeem's scope at launch."
             />
           </Reveal>
           <div className="s-nope-grid">
             {[
               [
                 "We do not move money.",
-                "Flow records payments, prepares runs and files, and posts to the ledger. Your bank releases funds.",
+                "Xeem records payments, prepares runs and files, and posts to the ledger. Your bank releases funds.",
               ],
               [
                 "We do not employ people for you.",
-                "No employer-of-record service. Flow gives you the system to run people where you employ them.",
+                "No employer-of-record service. Xeem gives you the system to run people where you employ them.",
               ],
               [
                 "We do not file for you at scale.",
-                "Flow computes and reports. Submitting returns stays with you and your advisers.",
+                "Xeem computes and reports. Submitting returns stays with you and your advisers.",
               ],
               [
                 "We do not claim badges we have not earned.",
@@ -314,7 +314,7 @@ export default function AboutPage() {
               <blockquote>
                 Work done by agents. Approved by people. Every action on the record.
               </blockquote>
-              <span className="s-quote-by">The shortest description of Flow we know</span>
+              <span className="s-quote-by">The shortest description of Xeem we know</span>
             </div>
           </Reveal>
           <Reveal delay={70} className="s-about-links">

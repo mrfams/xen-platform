@@ -46,7 +46,7 @@ type Alert = {
   created_at?: string;
 };
 
-export const WAITING_EVENT = "flow-waiting-changed";
+export const WAITING_EVENT = "xeem-waiting-changed";
 
 export function notifyWaitingChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(WAITING_EVENT));
@@ -151,7 +151,7 @@ export async function fetchWaiting(): Promise<WaitingItem[]> {
       kind: "alert",
       alertId: a.id,
       title: humanKey(String(a.kind ?? "alert").replace(/[._]/g, " ")),
-      desc: a.message ?? "Flow found something you should look at.",
+      desc: a.message ?? "Xeem found something you should look at.",
       when: a.created_at,
     });
   }
@@ -175,7 +175,7 @@ export async function fetchWaiting(): Promise<WaitingItem[]> {
         chatId: c.id,
         pending: p,
         title: c.title || "Agent approval",
-        desc: p.description || "Flow wants to change something and needs your OK.",
+        desc: p.description || "Xeem wants to change something and needs your OK.",
         when: c.updated_at ?? c.created_at,
       });
     }

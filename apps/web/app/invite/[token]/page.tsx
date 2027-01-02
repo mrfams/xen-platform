@@ -5,7 +5,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Join an organization",
-  description: "Accept your Flow invitation and join your organization.",
+  description: "Accept your Xeem invitation and join your organization.",
   robots: { index: false, follow: false },
 };
 

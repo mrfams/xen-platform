@@ -23,7 +23,7 @@ func (s *Store) Migrate(ctx context.Context, fsys fs.FS, dir string) error {
 	// migration runner without hitting the short DB lock timeout set on the pool.
 	for {
 		var got bool
-		if err := conn.QueryRow(ctx, "select pg_try_advisory_lock(hashtext('flow:migrations'))").Scan(&got); err != nil {
+		if err := conn.QueryRow(ctx, "select pg_try_advisory_lock(hashtext('xeem:migrations'))").Scan(&got); err != nil {
 			return fmt.Errorf("acquire migration lock: %w", err)
 		}
 		if got {
@@ -36,7 +36,7 @@ func (s *Store) Migrate(ctx context.Context, fsys fs.FS, dir string) error {
 		}
 	}
 	defer func() {
-		_, _ = conn.Exec(context.Background(), "select pg_advisory_unlock(hashtext('flow:migrations'))")
+		_, _ = conn.Exec(context.Background(), "select pg_advisory_unlock(hashtext('xeem:migrations'))")
 	}()
 
 	if _, err := conn.Exec(ctx, `

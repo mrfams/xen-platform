@@ -16,18 +16,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/accounting"
-	"flow/api/internal/app"
-	"flow/api/internal/auth"
-	"flow/api/internal/config"
-	"flow/api/internal/db"
-	"flow/api/internal/hr"
-	"flow/api/internal/httpapi"
-	"flow/api/internal/httpx"
-	"flow/api/internal/meta"
-	"flow/api/internal/pack"
-	"flow/api/internal/payroll"
-	"flow/api/internal/rules"
+	"xeem/api/internal/accounting"
+	"xeem/api/internal/app"
+	"xeem/api/internal/auth"
+	"xeem/api/internal/config"
+	"xeem/api/internal/db"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/httpapi"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/meta"
+	"xeem/api/internal/pack"
+	"xeem/api/internal/payroll"
+	"xeem/api/internal/rules"
 )
 
 type env struct {
@@ -46,9 +46,9 @@ type env struct {
 }
 
 func main() {
-	url := os.Getenv("FLOW_SCENARIO_DATABASE_URL")
+	url := os.Getenv("XEEM_SCENARIO_DATABASE_URL")
 	if url == "" {
-		url = "postgres://flow@127.0.0.1:5434/postgres?sslmode=disable"
+		url = "postgres://xeem@127.0.0.1:5434/postgres?sslmode=disable"
 	}
 	ctx := context.Background()
 	store, err := db.New(ctx, url)

@@ -93,7 +93,7 @@ save(img, "02_hook.png")
 img = new(OFFWHITE)
 d = ImageDraw.Draw(img)
 f_t = ImageFont.truetype(F_TITLE_B, 120)
-draw_centered(d, "Flow.", H//2 - 120, f_t, DARKTEXT)
+draw_centered(d, "Xeem.", H//2 - 120, f_t, DARKTEXT)
 f_t2 = ImageFont.truetype(F_TITLE, 64)
 draw_centered(d, "The agentic ERP.", H//2 + 20, f_t2, GRAY)
 f_cap = ImageFont.truetype(F_BODY, 34)
@@ -113,7 +113,7 @@ def product_shot(filename, caption, card_lines, accent=None):
     d.rounded_rectangle((cx, cy, cx+cw, cy+56), radius=16, fill=(245,245,248))
     d.rectangle((cx, cy+40, cx+cw, cy+56), fill=(245,245,248))
     f_hdr = ImageFont.truetype(F_BODY_B, 26)
-    d.text((cx+24, cy+16), "Flow  /  Waiting inbox", font=f_hdr, fill=GRAY)
+    d.text((cx+24, cy+16), "Xeem  /  Waiting inbox", font=f_hdr, fill=GRAY)
     # lines
     f_line = ImageFont.truetype(F_BODY, 30)
     f_lineb = ImageFont.truetype(F_BODY_B, 30)
@@ -153,7 +153,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Agent", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Agent", font=f_hdr, fill=GRAY)
 f_line = ImageFont.truetype(F_BODY, 30)
 f_lineb = ImageFont.truetype(F_BODY_B, 30)
 # user message bubble
@@ -170,7 +170,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Agent", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Agent", font=f_hdr, fill=GRAY)
 f_line = ImageFont.truetype(F_BODY, 30)
 steps = [
     "1. Read people (18)",
@@ -183,7 +183,7 @@ for s in steps:
     d.text((cx+48, y), s, font=f_line, fill=DARKTEXT)
     y += 50
 f_cap = ImageFont.truetype(F_BODY, 34)
-draw_centered(d, "Flow reads the record.", H - 120, f_cap, GRAY)
+draw_centered(d, "Xeem reads the record.", H - 120, f_cap, GRAY)
 save(img, "07_agent_reply.png")
 
 # ---- Shot 8: review card ----
@@ -193,7 +193,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Review pay run", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Review pay run", font=f_hdr, fill=GRAY)
 f_line = ImageFont.truetype(F_BODY, 30)
 f_lineb = ImageFont.truetype(F_BODY_B, 30)
 d.text((cx+48, cy+80), "Draft pay run  |  18 people", font=f_line, fill=DARKTEXT)
@@ -214,7 +214,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Posted", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Posted", font=f_hdr, fill=GRAY)
 f_big = ImageFont.truetype(F_TITLE_B, 52)
 draw_centered(d, "Approved. Posted.", cy + 120, f_big, (34,139,34))
 f_line = ImageFont.truetype(F_BODY, 30)
@@ -230,7 +230,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Rule", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Rule", font=f_hdr, fill=GRAY)
 f_mono = ImageFont.truetype(F_MONO, 28)
 d.text((cx+48, cy+90), "Overtime after 9 pm on weekdays.", font=f_mono, fill=DARKTEXT)
 d.text((cx+48, cy+135), "1.5 x base rate.", font=f_mono, fill=DARKTEXT)
@@ -246,7 +246,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Country packs", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Country packs", font=f_hdr, fill=GRAY)
 packs = ["US", "UK", "Gambia", "Kenya", "Nigeria", "Tanzania"]
 f_p = ImageFont.truetype(F_BODY_B, 40)
 x = cx + 48
@@ -283,7 +283,7 @@ cw, ch = 900, 420
 cx = (W-cw)//2; cy = (H-ch)//2 - 40
 draw_card(d, cx, cy, cw, ch, fill=CARD, border=(220,220,225))
 f_hdr = ImageFont.truetype(F_BODY_B, 26)
-d.text((cx+24, cy+16), "Flow  /  Audit trail", font=f_hdr, fill=GRAY)
+d.text((cx+24, cy+16), "Xeem  /  Audit trail", font=f_hdr, fill=GRAY)
 f_mono = ImageFont.truetype(F_MONO, 24)
 rows = [
     "actor: human  |  action: approve  |  time: 09:14",
@@ -307,17 +307,17 @@ draw_centered(d, "Start free.", H//2 - 60, f_big, DARKTEXT)
 f_sub = ImageFont.truetype(F_BODY, 40)
 draw_centered(d, "No card needed.", H//2 + 40, f_sub, GRAY)
 f_cap = ImageFont.truetype(F_BODY, 30)
-draw_centered(d, "flow.example.com", H - 120, f_cap, INDIGO)
+draw_centered(d, "xeem.example.com", H - 120, f_cap, INDIGO)
 save(img, "14_cta.png")
 
 # ---- Shot 15: end card ----
 img = new(OFFWHITE)
 d = ImageDraw.Draw(img)
 f_logo = ImageFont.truetype(F_TITLE_B, 96)
-draw_centered(d, "Flow", H//2 - 80, f_logo, DARKTEXT)
+draw_centered(d, "Xeem", H//2 - 80, f_logo, DARKTEXT)
 f_tag = ImageFont.truetype(F_BODY, 36)
 draw_centered(d, "Work done by agents. Approved by people.", H//2 + 20, f_tag, GRAY)
 f_url = ImageFont.truetype(F_BODY, 30)
-draw_centered(d, "flow.example.com", H - 120, f_url, INDIGO)
+draw_centered(d, "xeem.example.com", H - 120, f_url, INDIGO)
 save(img, "15_end.png")
 print("ALL FRAMES DONE")

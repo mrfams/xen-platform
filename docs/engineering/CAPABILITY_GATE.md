@@ -85,8 +85,8 @@ to `tools/` only when every case passes:
 | `app.TestPermissionCatalogEvidence` | Every permission key is valid, unique, in the owner bundle, and role bundles are safe. | `permission-gate-evidence.json` |
 | `pack.TestPackEvidence` | Every pack line passes its own test cases in the independent rule calculator; accounts and pay elements are complete and unique; line account codes exist. | `pack-rule-evidence.json` |
 | `config.TestConfigEvidence` | Every runtime setting reads from the environment, applies overrides, and rejects unsafe production values. | `config-gate-evidence.json` |
-| `migrations.TestSchemaEvidence` | Every migration table exists in PostgreSQL; every tenant table has forced RLS and a policy. Needs `FLOW_TEST_DATABASE_URL`. | `table-gate-evidence.json` |
-| `xenadmin.TestAdminSchemaEvidence` | Every Xen Admin table exists in the `xen_admin` schema. Needs `FLOW_TEST_DATABASE_URL`. | `admin-table-gate-evidence.json` |
+| `migrations.TestSchemaEvidence` | Every migration table exists in PostgreSQL; every tenant table has forced RLS and a policy. Needs `XEEM_TEST_DATABASE_URL`. | `table-gate-evidence.json` |
+| `xenadmin.TestAdminSchemaEvidence` | Every Xen Admin table exists in the `xen_admin` schema. Needs `XEEM_TEST_DATABASE_URL`. | `admin-table-gate-evidence.json` |
 | `tools/screen-check.mjs` | Every web page route responds over real HTTP (2xx/3xx). | `screen-gate-evidence.json` |
 
 ## Current result (2026-12-25)

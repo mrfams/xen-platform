@@ -8,7 +8,7 @@ terraform {
   }
   # Use a versioned GCS bucket for shared state. Create it once, then uncomment.
   # backend "gcs" {
-  #   bucket = "flow-tfstate-prod"
+  #   bucket = "xeem-tfstate-prod"
   #   prefix = "prod"
   # }
 }
@@ -31,31 +31,31 @@ resource "google_artifact_registry_repository" "flow" {
   location      = var.region
   repository_id = "flow"
   format        = "DOCKER"
-  description   = "Flow container images"
+  description   = "Xeem container images"
 }
 
 # ---- Service accounts ----
 
 resource "google_service_account" "api" {
-  account_id   = "flow-api"
-  display_name = "Flow API"
+  account_id   = "xeem-api"
+  display_name = "Xeem API"
 }
 resource "google_service_account" "agent" {
-  account_id   = "flow-agent"
-  display_name = "Flow agent"
+  account_id   = "xeem-agent"
+  display_name = "Xeem agent"
 }
 resource "google_service_account" "web" {
-  account_id   = "flow-web"
-  display_name = "Flow web"
+  account_id   = "xeem-web"
+  display_name = "Xeem web"
 }
 
 # ---- Secrets: containers only. Add versions with gcloud (see SECRETS.md). ----
 
 locals {
   api_secrets = [
-    "DATABASE_URL", "JWT_SECRET", "FLOW_INTERNAL_SECRET", "RESEND_API_KEY",
+    "DATABASE_URL", "JWT_SECRET", "XEEM_INTERNAL_SECRET", "RESEND_API_KEY",
     "TRIGGER_SECRET_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN",
-    "SENTRY_DSN", "FLOW_OIDC_SECRET",
+    "SENTRY_DSN", "XEEM_OIDC_SECRET",
   ]
   agent_secrets = [
     "DATABASE_URL", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY",
@@ -65,12 +65,12 @@ locals {
 }
 resource "google_secret_manager_secret" "api" {
   for_each  = toset(local.api_secrets)
-  secret_id = "flow-${lower(replace(each.value, "_", "-"))}"
+  secret_id = "xeem-${lower(replace(each.value, "_", "-"))}"
   replication { auto {} }
 }
 resource "google_secret_manager_secret" "agent" {
   for_each  = toset(local.agent_secrets)
-  secret_id = "flow-${lower(replace(each.value, "_", "-"))}"
+  secret_id = "xeem-${lower(replace(each.value, "_", "-"))}"
   replication { auto {} }
 }
 resource "google_secret_manager_secret_iam_member" "api_reader" {
@@ -95,9 +95,9 @@ locals {
 
 module "api" {
   source          = "../../modules/cloudrun"
-  name            = "flow-api"
+  name            = "xeem-api"
   location        = var.region
-  image           = "${var.region}-docker.pkg.dev/${var.project_id}/flow/flow-api:${var.image_tag}"
+  image           = "${var.region}-docker.pkg.dev/${var.project_id}/xeem/xeem-api:${var.image_tag}"
   service_account = google_service_account.api.email
   ports           = local.services.api.port
   min_instances   = local.services.api.min
@@ -113,8 +113,8 @@ module "api" {
     RUN_MIGRATIONS        = "false"
     SENTRY_RELEASE        = var.image_tag
     OTEL_EXPORTER_OTLP_ENDPOINT = var.otlp_endpoint
-    FLOW_FILING_ENABLED   = "false"
-    FLOW_MFA_REQUIRED_FOR_PRIVILEGED = "true"
+    XEEM_FILING_ENABLED   = "false"
+    XEEM_MFA_REQUIRED_FOR_PRIVILEGED = "true"
   }
   secrets = local.api_secret_map
   depends_on = [google_secret_manager_secret_iam_member.api_reader]
@@ -122,9 +122,9 @@ module "api" {
 
 module "agent" {
   source          = "../../modules/cloudrun"
-  name            = "flow-agent"
+  name            = "xeem-agent"
   location        = var.region
-  image           = "${var.region}-docker.pkg.dev/${var.project_id}/flow/flow-agent:${var.image_tag}"
+  image           = "${var.region}-docker.pkg.dev/${var.project_id}/xeem/xeem-agent:${var.image_tag}"
   service_account = google_service_account.agent.email
   ports           = local.services.agent.port
   min_instances   = local.services.agent.min
@@ -134,7 +134,7 @@ module "agent" {
   env = {
     ENV              = "production"
     AGENT_PORT       = "8199"
-    FLOW_API_URL     = var.api_url
+    XEEM_API_URL     = var.api_url
     WEB_ORIGIN       = var.web_url
     LANGFUSE_HOST    = "https://cloud.langfuse.com"
     SENTRY_RELEASE   = var.image_tag
@@ -145,9 +145,9 @@ module "agent" {
 
 module "web" {
   source          = "../../modules/cloudrun"
-  name            = "flow-web"
+  name            = "xeem-web"
   location        = var.region
-  image           = "${var.region}-docker.pkg.dev/${var.project_id}/flow/flow-web:${var.image_tag}"
+  image           = "${var.region}-docker.pkg.dev/${var.project_id}/xeem/xeem-web:${var.image_tag}"
   service_account = google_service_account.web.email
   ports           = local.services.web.port
   min_instances   = local.services.web.min
@@ -159,9 +159,9 @@ module "web" {
 
 module "admin" {
   source          = "../../modules/cloudrun"
-  name            = "flow-admin"
+  name            = "xeem-admin"
   location        = var.region
-  image           = "${var.region}-docker.pkg.dev/${var.project_id}/flow/flow-admin:${var.image_tag}"
+  image           = "${var.region}-docker.pkg.dev/${var.project_id}/xeem/xeem-admin:${var.image_tag}"
   service_account = google_service_account.web.email
   ports           = local.services.admin.port
   min_instances   = local.services.admin.min
@@ -171,6 +171,6 @@ module "admin" {
   health_path     = local.services.admin.health
 }
 
-# Custom domains: map app.example.com -> flow-web, api.example.com -> flow-api,
-# agent.example.com -> flow-agent with `gcloud run domain-mappings create` or a
+# Custom domains: map app.example.com -> xeem-web, api.example.com -> xeem-api,
+# agent.example.com -> xeem-agent with `gcloud run domain-mappings create` or a
 # global HTTPS load balancer. TLS is automatic on Cloud Run domains.

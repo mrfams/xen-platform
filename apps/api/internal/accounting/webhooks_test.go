@@ -17,14 +17,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"flow/api/internal/db"
-	"flow/api/internal/httpx"
-	"flow/api/internal/migrations"
+	"xeem/api/internal/db"
+	"xeem/api/internal/httpx"
+	"xeem/api/internal/migrations"
 )
 
 func TestValidateWebhookURL(t *testing.T) {
 	good := []string{
-		"https://hooks.example.com/flow",
+		"https://hooks.example.com/xeem",
 		"https://8.8.8.8/hook",
 	}
 	for _, u := range good {
@@ -33,7 +33,7 @@ func TestValidateWebhookURL(t *testing.T) {
 		}
 	}
 	bad := []string{
-		"http://hooks.example.com/flow",
+		"http://hooks.example.com/xeem",
 		"https://localhost/hook",
 		"https://app.localhost/hook",
 		"https://db.internal/hook",
@@ -100,11 +100,11 @@ func TestWebhookBackoff(t *testing.T) {
 // create (auto secret), enqueue, signed HTTP send, failure backoff, failed
 // state after 5 tries, replay, and success. Skipped without a test database.
 func TestWebhookDeliveryDB(t *testing.T) {
-	dbURL := os.Getenv("FLOW_TEST_DATABASE_URL")
+	dbURL := os.Getenv("XEEM_TEST_DATABASE_URL")
 	if dbURL == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to run webhook delivery DB test")
+		t.Skip("set XEEM_TEST_DATABASE_URL to run webhook delivery DB test")
 	}
-	t.Setenv("FLOW_WEBHOOK_ALLOW_PRIVATE", "1")
+	t.Setenv("XEEM_WEBHOOK_ALLOW_PRIVATE", "1")
 	ctx := context.Background()
 	store, err := db.New(ctx, dbURL)
 	if err != nil {
@@ -130,9 +130,9 @@ func TestWebhookDeliveryDB(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		gotBody = string(b)
-		gotSig = r.Header.Get("X-Flow-Signature")
-		gotTS = r.Header.Get("X-Flow-Timestamp")
-		gotEvent = r.Header.Get("X-Flow-Event")
+		gotSig = r.Header.Get("X-Xeem-Signature")
+		gotTS = r.Header.Get("X-Xeem-Timestamp")
+		gotEvent = r.Header.Get("X-Xeem-Event")
 		if fail.Load() {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
@@ -146,7 +146,7 @@ func TestWebhookDeliveryDB(t *testing.T) {
 		t.Fatal("http webhook URL was accepted")
 	}
 	secret := "local-test-secret-123456"
-	whID, retSecret, err := svc.CreateWebhook(tctx, WebhookInput{URL: "https://hooks.example.com/flow", Events: []string{"other.event"}})
+	whID, retSecret, err := svc.CreateWebhook(tctx, WebhookInput{URL: "https://hooks.example.com/xeem", Events: []string{"other.event"}})
 	if err != nil || whID == "" || len(retSecret) != 64 {
 		t.Fatalf("create webhook: id=%q secretLen=%d err=%v", whID, len(retSecret), err)
 	}

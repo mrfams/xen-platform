@@ -705,7 +705,7 @@ function JobsPanel({ ctx }: { ctx: AppCtx }) {
         </div>
       </div>
       <div className="notice">
-        This view reads the real Flow outbox queue. Retry and recovery stay with the Flow worker to
+        This view reads the real Xeem outbox queue. Retry and recovery stay with the Xeem worker to
         keep one owner for delivery.
       </div>
     </div>
@@ -1192,7 +1192,7 @@ export function AnalyticsPage({ ctx }: { ctx: AppCtx }) {
       <>
         <PageHeader
           title="Analytics"
-          subtitle="Reports across company operations and the Flow platform."
+          subtitle="Reports across company operations and the Xeem platform."
         />
         <Locked perm="analytics.read" />
       </>

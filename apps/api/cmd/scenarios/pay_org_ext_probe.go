@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"flow/api/internal/hr"
-	"flow/api/internal/payroll"
+	"xeem/api/internal/hr"
+	"xeem/api/internal/payroll"
 )
 
 // pay_org_ext_probe.go runs real backend payroll operations for the

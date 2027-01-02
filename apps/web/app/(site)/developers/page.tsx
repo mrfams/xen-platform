@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Developers — Flow API, webhooks and MCP",
+  title: "Developers — Xeem API, webhooks and MCP",
   description:
-    "Connect Flow to your own tools with API keys, OAuth2 client credentials, signed webhooks and read-only MCP tools.",
+    "Connect Xeem to your own tools with API keys, OAuth2 client credentials, signed webhooks and read-only MCP tools.",
 };
 
 const webhookEvents = [
@@ -17,15 +17,15 @@ const webhookEvents = [
 const steps = [
   {
     title: "1. Make an API key",
-    body: "In Settings, open API keys and create one with step-up MFA. Use a read-only key for reports. The key starts with flow_sk_ and is shown once.",
+    body: "In Settings, open API keys and create one with step-up MFA. Use a read-only key for reports. The key starts with xeem_sk_ and is shown once.",
   },
   {
     title: "2. Call the API",
-    body: "Send the key as Authorization: Bearer flow_sk_.... Or swap the key id and secret for a short-lived token with POST /v1/oauth/token (client_credentials).",
+    body: "Send the key as Authorization: Bearer xeem_sk_.... Or swap the key id and secret for a short-lived token with POST /v1/oauth/token (client_credentials).",
   },
   {
     title: "3. Subscribe to webhooks",
-    body: "Add an https endpoint in Settings. Flow signs each delivery with HMAC-SHA256 in X-Flow-Signature and retries with backoff. A failed delivery can be replayed.",
+    body: "Add an https endpoint in Settings. Xeem signs each delivery with HMAC-SHA256 in X-Xeem-Signature and retries with backoff. A failed delivery can be replayed.",
   },
   {
     title: "4. Connect an agent with MCP",
@@ -42,9 +42,9 @@ export default function DevelopersPage() {
             <i aria-hidden />
             Developers
           </span>
-          <h1 className="s-legal-title">Build on Flow</h1>
+          <h1 className="s-legal-title">Build on Xeem</h1>
           <p className="s-lede">
-            The Flow API covers people, payroll, accounting and reports. Use API keys, OAuth2 client
+            The Xeem API covers people, payroll, accounting and reports. Use API keys, OAuth2 client
             credentials, signed webhooks, a typed TypeScript client and read-only MCP tools.
           </p>
         </div>
@@ -102,8 +102,8 @@ export default function DevelopersPage() {
                 </tbody>
               </table>
               <p>
-                Headers: <code>X-Flow-Timestamp</code>, <code>X-Flow-Signature</code> and{" "}
-                <code>X-Flow-Event</code>. Verify the signature as{" "}
+                Headers: <code>X-Xeem-Timestamp</code>, <code>X-Xeem-Signature</code> and{" "}
+                <code>X-Xeem-Event</code>. Verify the signature as{" "}
                 <code>sha256=HMAC(secret, timestamp + &quot;.&quot; + body)</code> and refuse
                 timestamps older than five minutes. Endpoints must be public https; private,
                 loopback and link-local addresses are refused at dial time.

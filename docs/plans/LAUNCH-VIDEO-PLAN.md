@@ -1,4 +1,4 @@
-# Flow launch video plan
+# Xeem launch video plan
 
 Date: 26 December 2026
 Status: proposal for approval. No code changed.
@@ -13,15 +13,15 @@ The Launch Protocol, BestLaunchVideos). Links and numbers are cited in section 3
 
 Make one launch video that does three jobs at once:
 
-1. Tell a person who has never heard of Flow what it is in under five seconds.
+1. Tell a person who has never heard of Xeem what it is in under five seconds.
 2. Show that it works, with proof on screen, not claims in copy.
 3. Make them want to start a workspace or reply to the post.
 
 Success is not views alone. Success is signups and conversations in the first 48 hours.
 
-## 2. What Flow is, in one sentence
+## 2. What Xeem is, in one sentence
 
-Flow is an agentic ERP: agents do the work on people, payroll, and books, and people approve it.
+Xeem is an agentic ERP: agents do the work on people, payroll, and books, and people approve it.
 
 Shorter: "Work done by agents. Approved by people."
 
@@ -72,7 +72,7 @@ Steal-list from specific launches:
   Steal: if your product makes something, make the launch video with it.
 - ElevenLabs Expressive Mode (11M views): a card saying the demo is unedited, then one unbroken call for three minutes.
   Steal: say up front that the demo is real, then do not cut.
-- Wispr Flow Notetaker (19.7M views): a live-action skit with children in business clothes, cut with product UI.
+- Wispr Xeem Notetaker (19.7M views): a live-action skit with children in business clothes, cut with product UI.
   Steal: entertainment first. The skit is why people shared it.
 - Mozilla Firefox (9.5M views, highest like rate): a familiar face and a question, 60 seconds, captions.
   Steal: a familiar face and a question can beat a bigger budget.
@@ -100,8 +100,8 @@ Format: a 60 to 75 second hybrid.
 
 Why this format:
 
-- Flow is a B2B ERP. The audience is owners, finance, and people teams. A skit with children would be off-brand and would not land with them.
-- The Perplexity pattern works because it shows the agent answering a real question with a real id. That is exactly what Flow does.
+- Xeem is a B2B ERP. The audience is owners, finance, and people teams. A skit with children would be off-brand and would not land with them.
+- The Perplexity pattern works because it shows the agent answering a real question with a real id. That is exactly what Xeem does.
 - Floating cards with real UI are the SaaS standard (23 of 53 videos) and they work muted.
 - 60 to 75 seconds is inside the "short won" band (30-75s) and under the two-minute line.
 
@@ -127,11 +127,11 @@ Time | Shot | On screen | Caption
 --- | --- | --- | ---
 0:00-0:03 | Typed prompt on off-white | "Why did payroll cost rise this month?" | (typed, no voice)
 0:03-0:08 | Answer types itself | "December run: 18 people. Two new hires. One overtime line above range. Pay run PR-2026-12." | (typed)
-0:08-0:10 | Title card | "Flow. The agentic ERP." | Flow
+0:08-0:10 | Title card | "Xeem. The agentic ERP." | Xeem
 0:10-0:14 | Waiting inbox | Bill card: Meridian Print, INV-2041, $4,830.00, due 28 Dec | "The work comes to you."
 0:14-0:18 | Same inbox | Payroll December: 18 people, draft ready, 2 flags | "Nothing is waiting in a menu."
 0:18-0:22 | Agent chat | "Prepare December payroll. Check for anything odd." | "Ask in plain words."
-0:22-0:26 | Agent reply | Steps: read people, applied Kenya 2026 pack, two flags | "Flow reads the record."
+0:22-0:26 | Agent reply | Steps: read people, applied Kenya 2026 pack, two flags | "Xeem reads the record."
 0:26-0:30 | Review card | Draft pay run, 18 people, gross $86,420.00, "Review pay run" | "You make the call."
 0:30-0:34 | Approve action | "Approved. Posted. Audit row written." | "One click. One record."
 0:34-0:38 | Rule card | "Overtime after 9 pm on weekdays. 1.5 x base rate. Tested." | "Rules are data."
@@ -183,7 +183,7 @@ Timeline: four weeks.
 
 Week 1: story and script.
 
-- Write the one sentence and the hook. Test the hook sentence on five people who do not know Flow. If they cannot repeat it, rewrite.
+- Write the one sentence and the hook. Test the hook sentence on five people who do not know Xeem. If they cannot repeat it, rewrite.
 - Lock the storyboard (section 6).
 - Get sign-off before anyone opens an editor.
 
@@ -254,7 +254,7 @@ Post copy (draft):
 
 > Your ERP should bring you the work. Not the other way around.
 >
-> Flow is the agentic ERP. Agents read the record, draft the work, and bring it to you. You approve, post, and pay.
+> Xeem is the agentic ERP. Agents read the record, draft the work, and bring it to you. You approve, post, and pay.
 >
 > Nothing is approved, posted, or paid without a person.
 >
@@ -282,8 +282,8 @@ Do not chase views alone. A launch with 500,000 views and 5 signups is worse tha
 - The product must be stable enough to record in week 2. If it is not, move the launch date. Do not fake screens.
 - The first three seconds must be tested on strangers before the edit is locked. A weak hook cannot be fixed in post.
 - The guardrail claim must match the product exactly. "The agent cannot approve, post, or pay money" is enforced in the service layer. If any of those can happen, the claim is false and the video is a liability.
-- Do not claim certifications, integrations, or countries that are not live. Flow's country packs today are US, UK, Gambia, Kenya, Nigeria, Tanzania. Say those six. Do not imply more.
-- Do not claim that Flow moves money or files taxes. It does not. Say so plainly, as the site does.
+- Do not claim certifications, integrations, or countries that are not live. Xeem's country packs today are US, UK, Gambia, Kenya, Nigeria, Tanzania. Say those six. Do not imply more.
+- Do not claim that Xeem moves money or files taxes. It does not. Say so plainly, as the site does.
 - Posting from the brand account instead of the founder account will cut reach.
 - Launching on the same day as a bigger launch will bury the post.
 
@@ -316,4 +316,4 @@ If you approve, I start with week 1: the hook sentence, tested on strangers, and
 - ScoringFactory, per-video breakdowns (scoringfactory.ai), checked Dec 2026.
 - Directors Gallery, per-video breakdowns (directors.gallery), checked Dec 2026.
 - AdaL, per-video breakdowns (adalagent.ai), checked Dec 2026.
-- Flow product site, apps/web/app/(site), 26 Dec 2026.
+- Xeem product site, apps/web/app/(site), 26 Dec 2026.

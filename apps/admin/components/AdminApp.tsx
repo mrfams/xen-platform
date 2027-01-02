@@ -551,7 +551,7 @@ export default function AdminApp() {
           <div className="brand-mark">X</div>
           <div>
             <div className="brand-name">Xen Admin</div>
-            <div className="brand-sub">Company OS · Flow platform</div>
+            <div className="brand-sub">Company OS · Xeem platform</div>
           </div>
         </div>
         <div className="nav-scroll">

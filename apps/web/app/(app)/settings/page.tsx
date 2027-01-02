@@ -208,7 +208,7 @@ export default function Settings() {
       }
       const ts = await api.tenants().catch(() => []);
       const cur =
-        (ts as any[]).find((x) => x.tenant_id === localStorage.getItem("flow_tenant")) ??
+        (ts as any[]).find((x) => x.tenant_id === localStorage.getItem("xeem_tenant")) ??
         (ts as any[]).find((x) => x.active) ??
         (ts as any[])[0];
       if (cur) {
@@ -275,7 +275,7 @@ export default function Settings() {
       await agentApi.createMemory(body);
       setRulesText("");
       await loadMemories();
-    }, "Rule saved. Flow reads it in every chat.");
+    }, "Rule saved. Xeem reads it in every chat.");
   }
 
   async function addBank(ev: React.FormEvent) {
@@ -360,12 +360,12 @@ export default function Settings() {
     loadKnowledge();
     loadMemories();
     try {
-      setOpenChatOnLogin(localStorage.getItem("flow_open_chat") === "1");
-      const s = localStorage.getItem("flow_send_while_busy");
+      setOpenChatOnLogin(localStorage.getItem("xeem_open_chat") === "1");
+      const s = localStorage.getItem("xeem_send_while_busy");
       if (s === "steer" || s === "queue") setSendWhileBusy(s);
-      const tn = localStorage.getItem("flow_theme_name");
+      const tn = localStorage.getItem("xeem_theme_name");
       if (tn) setThemeName(tn);
-      const dm = localStorage.getItem("flow_mode");
+      const dm = localStorage.getItem("xeem_mode");
       if (dm === "ask" || dm === "autonomous" || dm === "full") setDefaultMode(dm);
     } catch {
       /* storage unavailable */
@@ -416,7 +416,7 @@ export default function Settings() {
         );
       setCustom(vars);
       setThemeName(f.name.replace(/\.[^.]+$/, ""));
-      localStorage.setItem("flow_theme_name", f.name.replace(/\.[^.]+$/, ""));
+      localStorage.setItem("xeem_theme_name", f.name.replace(/\.[^.]+$/, ""));
     }, "Theme imported. Colors updated on this device.");
     e.target.value = "";
   }
@@ -424,7 +424,7 @@ export default function Settings() {
   function clearCustom() {
     setCustom(null);
     setThemeName("");
-    localStorage.removeItem("flow_theme_name");
+    localStorage.removeItem("xeem_theme_name");
     setMode("light");
     setMsg("Custom theme cleared. Back to Light.");
   }
@@ -488,7 +488,7 @@ export default function Settings() {
       <span className="eyebrow">Settings</span>
       <h1 style={{ marginTop: 0 }}>Rules &amp; connections</h1>
       <p className="muted">
-        Connect your bank and tools. Teach Flow rules in plain English. Every switch here saves to
+        Connect your bank and tools. Teach Xeem rules in plain English. Every switch here saves to
         your company.
       </p>
       {error && (
@@ -523,7 +523,7 @@ export default function Settings() {
             <section className="card settings-section" id="connections">
               <h3 style={{ marginTop: 0 }}>Connections</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                Where Flow gets money and work data. Every list below reads real records.
+                Where Xeem gets money and work data. Every list below reads real records.
               </p>
 
               <div className="settings-row" style={{ alignItems: "flex-start" }}>
@@ -681,7 +681,7 @@ export default function Settings() {
                       type="url"
                       value={whForm.url}
                       onChange={(e) => setWhForm({ ...whForm, url: e.target.value })}
-                      placeholder="https://example.com/flow"
+                      placeholder="https://example.com/xeem"
                     />
                   </div>
                   <div>
@@ -707,19 +707,19 @@ export default function Settings() {
                 <div className="settings-row-text">
                   <b>Bank feeds and payroll providers</b>
                   <p>
-                    Flow has no live bank feed yet. Ask Flow in chat to import a statement file. Pay
+                    Xeem has no live bank feed yet. Ask Xeem in chat to import a statement file. Pay
                     files come from pay runs.
                   </p>
                 </div>
                 <Link className="ghost btn-sm" href="/chat">
-                  Ask Flow
+                  Ask Xeem
                 </Link>
               </div>
 
               <h3 style={{ marginTop: 26 }}>Rules in plain English</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                Write a company rule the way you would tell a person. Flow reads these in every
-                chat. A rule never lets Flow approve, post, or pay money.
+                Write a company rule the way you would tell a person. Xeem reads these in every
+                chat. A rule never lets Xeem approve, post, or pay money.
               </p>
               <form
                 onSubmit={addPlainRule}
@@ -745,7 +745,7 @@ export default function Settings() {
               </form>
               {memories.length === 0 ? (
                 <p className="muted" style={{ marginTop: 12 }}>
-                  No rules yet. Add one above, or teach Flow in chat.
+                  No rules yet. Add one above, or teach Xeem in chat.
                 </p>
               ) : (
                 <div style={{ marginTop: 10 }}>
@@ -914,7 +914,7 @@ export default function Settings() {
               <div className="settings-row">
                 <div className="settings-row-text">
                   <b>Open Chat on login</b>
-                  <p>Where Flow takes you after sign-in. Saved on this device.</p>
+                  <p>Where Xeem takes you after sign-in. Saved on this device.</p>
                 </div>
                 <div className="settings-choice" role="group" aria-label="Open on login">
                   <button
@@ -922,7 +922,7 @@ export default function Settings() {
                     className={openChatOnLogin ? "on" : ""}
                     onClick={() => {
                       setOpenChatOnLogin(true);
-                      localStorage.setItem("flow_open_chat", "1");
+                      localStorage.setItem("xeem_open_chat", "1");
                       setMsg("Chat will open on login.");
                     }}
                   >
@@ -933,7 +933,7 @@ export default function Settings() {
                     className={!openChatOnLogin ? "on" : ""}
                     onClick={() => {
                       setOpenChatOnLogin(false);
-                      localStorage.setItem("flow_open_chat", "0");
+                      localStorage.setItem("xeem_open_chat", "0");
                       setMsg("Home will open on login.");
                     }}
                   >
@@ -955,7 +955,7 @@ export default function Settings() {
                     className={sendWhileBusy === "queue" ? "on" : ""}
                     onClick={() => {
                       setSendWhileBusy("queue");
-                      localStorage.setItem("flow_send_while_busy", "queue");
+                      localStorage.setItem("xeem_send_while_busy", "queue");
                     }}
                   >
                     Queue
@@ -965,7 +965,7 @@ export default function Settings() {
                     className={sendWhileBusy === "steer" ? "on" : ""}
                     onClick={() => {
                       setSendWhileBusy("steer");
-                      localStorage.setItem("flow_send_while_busy", "steer");
+                      localStorage.setItem("xeem_send_while_busy", "steer");
                       setMsg("Steer saved. Chat still queues until the agent supports steering.");
                     }}
                   >
@@ -992,7 +992,7 @@ export default function Settings() {
                   <p>
                     {profile?.email_verified === false
                       ? "Not checked yet. Open the link we sent you, or send a new one."
-                      : "Checked. Flow can send you sign-in and security mail."}
+                      : "Checked. Xeem can send you sign-in and security mail."}
                   </p>
                 </div>
                 {profile?.email_verified === false ? (
@@ -1080,7 +1080,7 @@ export default function Settings() {
                     {mfaEnabled === null
                       ? "Status could not be loaded."
                       : mfaEnabled
-                        ? "On. Flow asks for a 6-digit code after your password."
+                        ? "On. Xeem asks for a 6-digit code after your password."
                         : "Off. Turn it on to protect pay and bank data."}
                   </p>
                 </div>
@@ -1200,7 +1200,7 @@ export default function Settings() {
                 <>
                   <h3 style={{ marginTop: 20 }}>API keys</h3>
                   <p className="muted" style={{ marginTop: 0 }}>
-                    Keys call Flow as code. Scopes: read = view only, write = read + draft/pay
+                    Keys call Xeem as code. Scopes: read = view only, write = read + draft/pay
                     actions still need policy, admin = everything. The secret is shown once.
                   </p>
                   {newKey && (
@@ -1372,7 +1372,7 @@ export default function Settings() {
                     {!lifecycle && !lifecycleErr
                       ? "Reading the current state."
                       : lifecycleErr
-                        ? "Flow could not read the company state. Refresh to try again."
+                        ? "Xeem could not read the company state. Refresh to try again."
                         : lifecycle?.status === "suspended"
                           ? "Nobody can sign in to this company. You can open it again from the restore page."
                           : lifecycle?.status === "deleted" || lifecycle?.status === "closed"
@@ -1410,7 +1410,7 @@ export default function Settings() {
               <ConfirmDialog
                 open={companyDialog === "pause"}
                 title="Pause this company?"
-                text="Nobody can sign in or use Flow until an owner restores it. Every record is kept."
+                text="Nobody can sign in or use Xeem until an owner restores it. Every record is kept."
                 confirmLabel="Pause company"
                 busy={busy}
                 onCancel={() => setCompanyDialog(null)}
@@ -1793,7 +1793,7 @@ export default function Settings() {
             <section className="card settings-section" id="agent">
               <h3 style={{ marginTop: 0 }}>Agent rules</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                Flow may read freely and prepare drafts. These limits always hold, whatever anyone
+                Xeem may read freely and prepare drafts. These limits always hold, whatever anyone
                 sets here.
               </p>
               <div className="rule-fixed">
@@ -1828,8 +1828,8 @@ export default function Settings() {
                     {defaultMode === "ask"
                       ? "Reads run. Every change shows a card first. This is the safe choice."
                       : defaultMode === "autonomous"
-                        ? "Flow acts when the step is clear and asks when it is not."
-                        : "Flow acts with no card. Use it only for a short, clear job."}
+                        ? "Xeem acts when the step is clear and asks when it is not."
+                        : "Xeem acts with no card. Use it only for a short, clear job."}
                   </p>
                 </div>
                 <div className="settings-choice" role="group" aria-label="Starting access level">
@@ -1841,7 +1841,7 @@ export default function Settings() {
                       onClick={() => {
                         setDefaultMode(m);
                         try {
-                          localStorage.setItem("flow_mode", m);
+                          localStorage.setItem("xeem_mode", m);
                         } catch {}
                         setMsg("Starting access level saved on this device.");
                       }}
@@ -2073,7 +2073,7 @@ export default function Settings() {
             <section className="card settings-section" id="filing">
               <h3 style={{ marginTop: 0 }}>Payroll tax filing</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                Flow prepares a payroll tax filing from pay that is already posted. It sends nothing
+                Xeem prepares a payroll tax filing from pay that is already posted. It sends nothing
                 to a tax office: this build keeps filings on your server. VAT returns are on the VAT
                 page.
               </p>
@@ -2198,7 +2198,7 @@ export default function Settings() {
             <section className="card settings-section" id="golive">
               <h3 style={{ marginTop: 0 }}>Go live checks</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                The same checks a person runs before a company starts to use Flow for real pay.
+                The same checks a person runs before a company starts to use Xeem for real pay.
               </p>
               <div className="row" style={{ marginBottom: 12 }}>
                 <button
@@ -2372,7 +2372,7 @@ export default function Settings() {
               </div>
               <h3>Webhooks</h3>
               <p className="muted" style={{ marginTop: 0 }}>
-                Flow sends a signed POST to your URL when an event happens. Common events:
+                Xeem sends a signed POST to your URL when an event happens. Common events:
                 payroll.posted, journal.posted, invoice.sent, bill.approved.
               </p>
               {webhooks.length === 0 ? (
@@ -2416,7 +2416,7 @@ export default function Settings() {
                       required
                       value={whForm.url}
                       onChange={(e) => setWhForm({ ...whForm, url: e.target.value })}
-                      placeholder="https://example.com/flow"
+                      placeholder="https://example.com/xeem"
                     />
                   </div>
                   <div>
@@ -2441,7 +2441,7 @@ export default function Settings() {
                   <b>
                     <IconChat width={14} height={14} /> Agent rules
                   </b>
-                  <p>What Flow may do alone, what it must ask, and what it can never do.</p>
+                  <p>What Xeem may do alone, what it must ask, and what it can never do.</p>
                 </div>
                 <button className="ghost btn-sm" type="button" onClick={() => setActive("agent")}>
                   Open agent rules
