@@ -1,6 +1,6 @@
 # Xeem agent container. Build from the repo root:
 #   docker build -f apps/agent/Dockerfile -t xeem-agent .
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY apps/agent/package.json apps/agent/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -8,7 +8,7 @@ COPY apps/agent/tsconfig.json ./
 COPY apps/agent/src ./src
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY apps/agent/package.json apps/agent/package-lock.json ./
