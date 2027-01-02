@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.flow.mobile.data.AgentChat
 import com.flow.mobile.data.AppContainer
+import com.flow.mobile.ui.Formats
 import com.flow.mobile.data.Formats
 import com.flow.mobile.ui.EmptyState
 import com.flow.mobile.ui.ErrorBanner
@@ -135,7 +137,7 @@ fun ChatTabScreen(app: AppContainer) {
         ) {
             if (activeChatId != null) {
                 IconButton(onClick = { activeChatId = null }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                    Icon(ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
             IconButton(onClick = { showSheet = true }) {
