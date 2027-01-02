@@ -3,8 +3,8 @@ package accounting
 import (
 	"context"
 
-	"xeem/api/internal/httpx"
 	"github.com/jackc/pgx/v5"
+	"xeem/api/internal/httpx"
 )
 
 // PaymentView is one money movement recorded against an invoice or bill.

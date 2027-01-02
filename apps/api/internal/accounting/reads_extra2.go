@@ -3,8 +3,8 @@ package accounting
 import (
 	"context"
 
-	"xeem/api/internal/httpx"
 	"github.com/jackc/pgx/v5"
+	"xeem/api/internal/httpx"
 )
 
 // mapRows runs a tenant-scoped select and returns each row as a map keyed by
