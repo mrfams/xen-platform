@@ -40,7 +40,8 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    const api = process.env.API_UPSTREAM_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+    const api =
+      process.env.API_UPSTREAM_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
     const agent = process.env.NEXT_PUBLIC_AGENT_URL ?? "http://localhost:8199";
     return [
       { source: "/v1/agent/:path*", destination: `${agent.replace(/\/$/, "")}/v1/agent/:path*` },

@@ -42,7 +42,12 @@ const SETUP_STARTERS = ["Help me set up my company", "What should I do first?", 
 
 type Mode = "ask" | "autonomous" | "full";
 const MODES: { id: Mode; label: string; hint: string; icon: any }[] = [
-  { id: "ask", label: "Ask before changes", hint: "Reads are free. Every change shows you a card first.", icon: IconShield },
+  {
+    id: "ask",
+    label: "Ask before changes",
+    hint: "Reads are free. Every change shows you a card first.",
+    icon: IconShield,
+  },
   { id: "autonomous", label: "Auto", hint: "Acts when clear. Asks when not.", icon: IconScale },
   { id: "full", label: "Full access", hint: "No questions. Flow just does it.", icon: IconUnlock },
 ];
@@ -97,7 +102,9 @@ export default function HomePage() {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>("ask");
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
-  const [attached, setAttached] = useState<{ id: string; name: string; size: number; uploading?: boolean; error?: string }[]>([]);
+  const [attached, setAttached] = useState<
+    { id: string; name: string; size: number; uploading?: boolean; error?: string }[]
+  >([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const modeMenuRef = useRef<HTMLDivElement>(null);
   const [hour, setHour] = useState<number | null>(null);
@@ -216,17 +223,30 @@ export default function HomePage() {
       setAttached((prev) => [...prev]);
       for (const f of list) {
         const tmpId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        setAttached((prev) => [...prev, { id: tmpId, name: f.name, size: f.size, uploading: true }]);
+        setAttached((prev) => [
+          ...prev,
+          { id: tmpId, name: f.name, size: f.size, uploading: true },
+        ]);
         try {
           const saved = await agentApi.uploadFile(chatId, f);
-          setAttached((prev) => prev.map((x) => (x.id === tmpId ? { id: saved.id, name: saved.name, size: saved.size } : x)));
+          setAttached((prev) =>
+            prev.map((x) =>
+              x.id === tmpId ? { id: saved.id, name: saved.name, size: saved.size } : x,
+            ),
+          );
         } catch {
-          setAttached((prev) => prev.map((x) => (x.id === tmpId ? { ...x, uploading: false, error: "Upload failed" } : x)));
+          setAttached((prev) =>
+            prev.map((x) =>
+              x.id === tmpId ? { ...x, uploading: false, error: "Upload failed" } : x,
+            ),
+          );
         }
       }
       localStorage.setItem("flow_active_chat", chatId);
       // navigate to chat with this chat
-      const q = text.trim() ? `?c=${chatId}&draft=${encodeURIComponent(text.trim())}&send=1` : `?c=${chatId}`;
+      const q = text.trim()
+        ? `?c=${chatId}&draft=${encodeURIComponent(text.trim())}&send=1`
+        : `?c=${chatId}`;
       router.push(`/chat${q}`);
     } catch {
       // ignore
