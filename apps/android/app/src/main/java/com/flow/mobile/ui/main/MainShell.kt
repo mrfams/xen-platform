@@ -59,7 +59,6 @@ import com.flow.mobile.data.AppContainer
 import com.flow.mobile.ui.chat.ChatTabScreen
 import com.flow.mobile.ui.screens.MeScreen
 import com.flow.mobile.ui.screens.MoreEntry
-import com.flow.mobile.ui.screens.MoreScreen
 import com.flow.mobile.ui.screens.PayScreen
 import com.flow.mobile.ui.screens.TimeScreen
 import com.flow.mobile.ui.screens.TodayScreen
@@ -106,12 +105,10 @@ fun MainShell(
     )
     val state by vm.state.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var showMore by rememberSaveable { mutableStateOf(false) }
     var showTime by rememberSaveable { mutableStateOf(false) }
     var showPay by rememberSaveable { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    BackHandler(enabled = showMore) { showMore = false }
     BackHandler(enabled = showTime) { showTime = false }
     BackHandler(enabled = showPay) { showPay = false }
 
@@ -154,9 +151,8 @@ fun MainShell(
         )
         return
     }
-    if (showMore) {
-        val canManage = state.isManager || state.isAdmin
-        val people = if (canManage) listOf(
+    val canManage = state.isManager || state.isAdmin
+    val people = if (canManage) listOf(
             MoreEntry("People", "Members, invitations, employees, terms, and job details") { onOpenEmployees() },
             MoreEntry("Departments & locations", "Structure for this organization") { onOpenStructure() },
         ) else emptyList()
@@ -173,43 +169,39 @@ fun MainShell(
             MoreEntry("Unmatched lines", "Bank lines to reconcile") { onOpenUnmatched() },
             MoreEntry("Aging", "Unpaid invoices and bills by age") { onOpenAging() },
         ) else emptyList()
-        val ops = buildList {
-            add(MoreEntry("Time", "Clock in, hours and timesheets") { showMore = false; showTime = true })
-            add(MoreEntry("Pay", "Payslips and pay details") { showMore = false; showPay = true })
-            if (canManage) {
-                add(MoreEntry("Team leave", "Approve or reject requests") { onOpenLeaveTeam() })
-                add(MoreEntry("Timesheets", "Review and approve") { onOpenTimesheets() })
-                add(MoreEntry("Documents", "Records and expiry") { onOpenDocuments() })
-                add(MoreEntry("Onboarding", "New-hire checklists and steps") { onOpenOnboarding() })
-            }
+    val ops = buildList {
+        add(MoreEntry("Time", "Clock in, hours and timesheets") { showTime = true })
+        add(MoreEntry("Pay", "Payslips and pay details") { showPay = true })
+        if (canManage) {
+            add(MoreEntry("Team leave", "Approve or reject requests") { onOpenLeaveTeam() })
+            add(MoreEntry("Timesheets", "Review and approve") { onOpenTimesheets() })
+            add(MoreEntry("Documents", "Records and expiry") { onOpenDocuments() })
+            add(MoreEntry("Onboarding", "New-hire checklists and steps") { onOpenOnboarding() })
         }
-        val settings = buildList {
-            if (canManage) {
-                add(MoreEntry("Settings", "Company, appearance, keys and connections") { onOpenSettings() })
-            }
-            if (state.isAdmin) {
-                add(MoreEntry("Organization settings", "Company name, legal details, country and currency") { onOpenOrganization() })
-                add(MoreEntry("Hiring (web)", "Job postings and candidates") { openWeb("hiring") })
-                add(MoreEntry("Cases (web)", "Employee cases and discipline") { openWeb("cases") })
-                add(MoreEntry("Policies (web)", "Company policies") { openWeb("policies") })
-                add(MoreEntry("Growth (web)", "Goals and reviews") { openWeb("growth") })
-                add(MoreEntry("Learning (web)", "Courses and training") { openWeb("learning") })
-                add(MoreEntry("Settlement (web)", "Final pay and settlements") { openWeb("settlement") })
-                add(MoreEntry("Statements (web)", "Financial statements") { openWeb("statements") })
-                add(MoreEntry("Payments (web)", "Payment runs") { openWeb("payments") })
-                add(MoreEntry("Access admin (web)", "Roles and permissions") { openWeb("access") })
-                add(MoreEntry("Rules (web)", "Business rules") { openWeb("rules") })
-                add(MoreEntry("Workflows (web)", "Approval workflows") { openWeb("workflows") })
-                add(MoreEntry("Packs (web)", "Template packs") { openWeb("packs") })
-                add(MoreEntry("Agents (web)", "AI agents") { openWeb("agents") })
-                add(MoreEntry("Import (web)", "Data import") { openWeb("settings/import") })
-                add(MoreEntry("SSO (web)", "Single sign-on") { openWeb("settings/sso") })
-                add(MoreEntry("Restore (web)", "Restore data") { openWeb("restore") })
-            }
-            add(MoreEntry("Create organization", "A new separate company owned by you") { onOpenNewOrg() })
+    }
+    val settings = buildList {
+        if (canManage) {
+            add(MoreEntry("Settings", "Company, appearance, keys and connections") { onOpenSettings() })
         }
-        MoreScreen(onBack = { showMore = false }, people = people, money = money, ops = ops, settings = settings)
-        return
+        if (state.isAdmin) {
+            add(MoreEntry("Organization settings", "Company name, legal details, country and currency") { onOpenOrganization() })
+            add(MoreEntry("Hiring (web)", "Job postings and candidates") { openWeb("hiring") })
+            add(MoreEntry("Cases (web)", "Employee cases and discipline") { openWeb("cases") })
+            add(MoreEntry("Policies (web)", "Company policies") { openWeb("policies") })
+            add(MoreEntry("Growth (web)", "Goals and reviews") { openWeb("growth") })
+            add(MoreEntry("Learning (web)", "Courses and training") { openWeb("learning") })
+            add(MoreEntry("Settlement (web)", "Final pay and settlements") { openWeb("settlement") })
+            add(MoreEntry("Statements (web)", "Financial statements") { openWeb("statements") })
+            add(MoreEntry("Payments (web)", "Payment runs") { openWeb("payments") })
+            add(MoreEntry("Access admin (web)", "Roles and permissions") { openWeb("access") })
+            add(MoreEntry("Rules (web)", "Business rules") { openWeb("rules") })
+            add(MoreEntry("Workflows (web)", "Approval workflows") { openWeb("workflows") })
+            add(MoreEntry("Packs (web)", "Template packs") { openWeb("packs") })
+            add(MoreEntry("Agents (web)", "AI agents") { openWeb("agents") })
+            add(MoreEntry("Import (web)", "Data import") { openWeb("settings/import") })
+            add(MoreEntry("SSO (web)", "Single sign-on") { openWeb("settings/sso") })
+            add(MoreEntry("Restore (web)", "Restore data") { openWeb("restore") })
+        }
     }
 
     Scaffold(
@@ -293,8 +285,11 @@ fun MainShell(
                 vm = vm,
                 state = state,
                 modifier = contentModifier,
-                onOpenMore = { showMore = true },
                 onOpenNewOrg = onOpenNewOrg,
+                people = people,
+                money = money,
+                ops = ops,
+                settings = settings,
             )
         }
     }
