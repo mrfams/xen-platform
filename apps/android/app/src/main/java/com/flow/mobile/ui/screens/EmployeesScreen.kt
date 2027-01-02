@@ -603,7 +603,7 @@ fun EmployeeDetailScreen(
                     SectionHeader("Pay terms", actionLabel = "Add", onAction = {
                         termError = ""
                         termKind = "salary"
-                        termAmount = ""
+                        termAmountCents = 0L
                         termFreq = "monthly"
                         termCustomFreq = ""
                         termFrom = LocalDate.now().toString()
