@@ -11,6 +11,7 @@ import { askConfirm } from "../../../lib/dialog";
 import { formatMoney } from "../../../lib/money";
 import { badgeClass } from "../../../lib/ui";
 import { MoneyInput } from "../../../components/MoneyInput";
+import { DatePicker } from "../../../components/DatePicker";
 
 type TabId =
   | "invoices"
@@ -709,21 +710,11 @@ export default function AccountingPage() {
                 </label>
                 <label>
                   Issue date
-                  <input
-                    className="input"
-                    type="date"
-                    value={invIssue}
-                    onChange={(e) => setInvIssue(e.target.value)}
-                  />
+                  <DatePicker className="input" value={invIssue} onChange={setInvIssue} />
                 </label>
                 <label>
                   Due date
-                  <input
-                    className="input"
-                    type="date"
-                    value={invDue}
-                    onChange={(e) => setInvDue(e.target.value)}
-                  />
+                  <DatePicker className="input" value={invDue} onChange={setInvDue} />
                 </label>
               </div>
               <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
@@ -808,21 +799,11 @@ export default function AccountingPage() {
                 </label>
                 <label>
                   Issue date
-                  <input
-                    className="input"
-                    type="date"
-                    value={billIssue}
-                    onChange={(e) => setBillIssue(e.target.value)}
-                  />
+                  <DatePicker className="input" value={billIssue} onChange={setBillIssue} />
                 </label>
                 <label>
                   Due date
-                  <input
-                    className="input"
-                    type="date"
-                    value={billDue}
-                    onChange={(e) => setBillDue(e.target.value)}
-                  />
+                  <DatePicker className="input" value={billDue} onChange={setBillDue} />
                 </label>
               </div>
               <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
@@ -881,12 +862,7 @@ export default function AccountingPage() {
               <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
                 <label>
                   Date
-                  <input
-                    className="input"
-                    type="date"
-                    value={jDate}
-                    onChange={(e) => setJDate(e.target.value)}
-                  />
+                  <DatePicker className="input" value={jDate} onChange={setJDate} />
                 </label>
                 <label>
                   Memo
@@ -1155,12 +1131,7 @@ export default function AccountingPage() {
                   </label>
                   <label>
                     Date
-                    <input
-                      className="input"
-                      type="date"
-                      value={payDate}
-                      onChange={(e) => setPayDate(e.target.value)}
-                    />
+                    <DatePicker className="input" value={payDate} onChange={setPayDate} />
                   </label>
                   <label>
                     Method

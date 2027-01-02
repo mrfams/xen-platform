@@ -2,6 +2,7 @@
 
 // Sensitive HR cases: restricted access, events, and an access log on every read.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { badgeClass } from "../../../lib/ui";
 
@@ -149,12 +150,7 @@ export default function CasesPage() {
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
               <label>
                 Due
-                <input
-                  className="input"
-                  type="date"
-                  value={dueOn}
-                  onChange={(e) => setDueOn(e.target.value)}
-                />
+                <DatePicker className="input" value={dueOn} onChange={setDueOn} />
               </label>
               <label>
                 Priority

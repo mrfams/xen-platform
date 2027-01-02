@@ -46,6 +46,8 @@ import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSelect
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.MoneyField
+import com.flow.mobile.ui.NumberField
 import com.flow.mobile.ui.Formats
 import com.flow.mobile.ui.SelectOption
 import com.flow.mobile.ui.SectionHeader
@@ -83,13 +85,13 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
     var futaExempt by rememberSaveable { mutableStateOf(false) }
     var filingStatus by rememberSaveable { mutableStateOf("single") }
     var allowances by rememberSaveable { mutableStateOf("0") }
-    var extraWithholding by rememberSaveable { mutableStateOf("") }
+    var extraWithholdingCents by rememberSaveable { mutableStateOf(0L) }
     var stateCode by rememberSaveable { mutableStateOf("") }
-    var guaranteedNet by rememberSaveable { mutableStateOf("") }
+    var guaranteedNetCents by rememberSaveable { mutableStateOf(0L) }
     var taxCode by rememberSaveable { mutableStateOf("") }
     var studentLoanPlan by rememberSaveable { mutableStateOf("") }
-    var studentLoanThreshold by rememberSaveable { mutableStateOf("") }
-    var taxThreshold by rememberSaveable { mutableStateOf("") }
+    var studentLoanThresholdCents by rememberSaveable { mutableStateOf(0L) }
+    var taxThresholdCents by rememberSaveable { mutableStateOf(0L) }
 
     fun apply(t: TaxProfile) {
         tp = t
@@ -99,13 +101,13 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
         futaExempt = t.futa_exempt
         filingStatus = t.filing_status.ifBlank { "single" }
         allowances = t.allowances.toString()
-        extraWithholding = if (t.extra_withholding_cents != 0L) Formats.plainAmount(t.extra_withholding_cents, currency.ifBlank { null }) else ""
+        extraWithholdingCents = t.extra_withholding_cents
         stateCode = t.state_code
-        guaranteedNet = if (t.guaranteed_net_cents != 0L) Formats.plainAmount(t.guaranteed_net_cents, currency.ifBlank { null }) else ""
+        guaranteedNetCents = t.guaranteed_net_cents
         taxCode = t.tax_code
         studentLoanPlan = t.student_loan_plan
-        studentLoanThreshold = if (t.student_loan_threshold_cents != 0L) Formats.plainAmount(t.student_loan_threshold_cents, currency.ifBlank { null }) else ""
-        taxThreshold = if (t.tax_threshold_cents != 0L) Formats.plainAmount(t.tax_threshold_cents, currency.ifBlank { null }) else ""
+        studentLoanThresholdCents = t.student_loan_threshold_cents
+        taxThresholdCents = t.tax_threshold_cents
     }
 
     fun load() {
@@ -182,13 +184,13 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
                 Spacer(Modifier.height(4.dp))
                 Text("The code your tax office gives this person. Leave blank for the standard code.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(
-                    value = taxThreshold,
-                    onValueChange = { taxThreshold = it; error = "" },
+                MoneyField(
+                    valueCents = taxThresholdCents,
+                    onValueChangeCents = { taxThresholdCents = it; error = "" },
+                    currencyCode = currency.ifBlank { null },
                     label = "Annual tax-free amount $amountLabel",
                     placeholder = "Optional",
                     enabled = !saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text("Income below this amount is not taxed. Use it only when the country has a personal allowance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -196,34 +198,34 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
                 FlowSelect(label = "Student loan plan", value = studentLoanPlan, options = loanOptions, onPick = { studentLoanPlan = it; error = "" }, enabled = !saving)
                 if (studentLoanPlan.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
-                    FlowTextField(
-                        value = studentLoanThreshold,
-                        onValueChange = { studentLoanThreshold = it; error = "" },
+                    MoneyField(
+                        valueCents = studentLoanThresholdCents,
+                        onValueChangeCents = { studentLoanThresholdCents = it; error = "" },
+                        currencyCode = currency.ifBlank { null },
                         label = "Student loan threshold $amountLabel",
                         placeholder = "Optional yearly amount",
                         enabled = !saving,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(
-                    value = extraWithholding,
-                    onValueChange = { extraWithholding = it; error = "" },
+                MoneyField(
+                    valueCents = extraWithholdingCents,
+                    onValueChangeCents = { extraWithholdingCents = it; error = "" },
+                    currencyCode = currency.ifBlank { null },
                     label = "Extra tax per pay period $amountLabel",
                     placeholder = "0.00",
                     enabled = !saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text("Adds extra tax on top of the normal amount on every pay run.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(
-                    value = guaranteedNet,
-                    onValueChange = { guaranteedNet = it; error = "" },
+                MoneyField(
+                    valueCents = guaranteedNetCents,
+                    onValueChangeCents = { guaranteedNetCents = it; error = "" },
+                    currencyCode = currency.ifBlank { null },
                     label = "Guaranteed net pay per pay period $amountLabel",
                     placeholder = "Optional",
                     enabled = !saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text("Use only for a protected take-home amount agreed with this person.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -235,13 +237,12 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
                 FlowCard {
                     FlowSelect(label = "Filing status", value = filingStatus, options = filingOptions, onPick = { filingStatus = it; error = "" }, enabled = !saving)
                     Spacer(Modifier.height(12.dp))
-                    FlowTextField(
+                    NumberField(
                         value = allowances,
                         onValueChange = { allowances = it; error = "" },
                         label = "Allowances",
                         placeholder = "0",
                         enabled = !saving,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text("How many withholding allowances this person claims. Most people use 0.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -269,10 +270,10 @@ fun TaxProfileScreen(app: AppContainer, employeeId: String, onBack: () -> Unit) 
                         error = "Allowances must be a whole number between 0 and 20."
                         return@FlowButton
                     }
-                    val extra = if (extraWithholding.isBlank()) 0L else Formats.minorFromMajor(extraWithholding, currency.ifBlank { null })
-                    val guaranteed = if (guaranteedNet.isBlank()) 0L else Formats.minorFromMajor(guaranteedNet, currency.ifBlank { null })
-                    val threshold = if (taxThreshold.isBlank()) 0L else Formats.minorFromMajor(taxThreshold, currency.ifBlank { null })
-                    val loanThreshold = if (studentLoanThreshold.isBlank()) 0L else Formats.minorFromMajor(studentLoanThreshold, currency.ifBlank { null })
+                    val extra = extraWithholdingCents
+                    val guaranteed = guaranteedNetCents
+                    val threshold = taxThresholdCents
+                    val loanThreshold = studentLoanThresholdCents
                     if (extra < 0 || guaranteed < 0 || threshold < 0 || loanThreshold < 0) {
                         error = "Amounts cannot be negative."
                         return@FlowButton

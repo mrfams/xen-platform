@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -2327,20 +2328,10 @@ export default function Settings() {
                   </p>
                   <div className="row">
                     <label>
-                      From{" "}
-                      <input
-                        type="date"
-                        value={auditFrom}
-                        onChange={(e) => setAuditFrom(e.target.value)}
-                      />
+                      From <DatePicker value={auditFrom} onChange={setAuditFrom} />
                     </label>
                     <label>
-                      To{" "}
-                      <input
-                        type="date"
-                        value={auditTo}
-                        onChange={(e) => setAuditTo(e.target.value)}
-                      />
+                      To <DatePicker value={auditTo} onChange={setAuditTo} />
                     </label>
                     <button
                       className="btn-sm"

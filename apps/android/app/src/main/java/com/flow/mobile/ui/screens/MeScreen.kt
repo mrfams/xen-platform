@@ -56,6 +56,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.flow.mobile.BuildConfig
 import com.flow.mobile.data.ApiException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import com.flow.mobile.data.AppContainer
 import com.flow.mobile.data.OrgMembership
 import com.flow.mobile.ui.DividerLine
@@ -264,6 +267,41 @@ fun MeScreen(
                 }
                 if (state.isAdmin) {
                     MenuRow("Organization settings", "Company name, legal details, country and currency") { onOpenOrganization() }
+                    DividerLine()
+                    val ctx = LocalContext.current
+                    val wb = BuildConfig.WEB_BASE_URL.trimEnd('/')
+                    fun openWeb(path: String) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$wb/$path"))) }
+                    MenuRow("Hiring (web)", "Job postings and candidates") { openWeb("hiring") }
+                    DividerLine()
+                    MenuRow("Cases (web)", "Employee cases and discipline") { openWeb("cases") }
+                    DividerLine()
+                    MenuRow("Policies (web)", "Company policies") { openWeb("policies") }
+                    DividerLine()
+                    MenuRow("Growth (web)", "Goals and reviews") { openWeb("growth") }
+                    DividerLine()
+                    MenuRow("Learning (web)", "Courses and training") { openWeb("learning") }
+                    DividerLine()
+                    MenuRow("Settlement (web)", "Final pay and settlements") { openWeb("settlement") }
+                    DividerLine()
+                    MenuRow("Statements (web)", "Financial statements") { openWeb("statements") }
+                    DividerLine()
+                    MenuRow("Payments (web)", "Payment runs") { openWeb("payments") }
+                    DividerLine()
+                    MenuRow("Access admin (web)", "Roles and permissions") { openWeb("access") }
+                    DividerLine()
+                    MenuRow("Rules (web)", "Business rules") { openWeb("rules") }
+                    DividerLine()
+                    MenuRow("Workflows (web)", "Approval workflows") { openWeb("workflows") }
+                    DividerLine()
+                    MenuRow("Packs (web)", "Template packs") { openWeb("packs") }
+                    DividerLine()
+                    MenuRow("Agents (web)", "AI agents") { openWeb("agents") }
+                    DividerLine()
+                    MenuRow("Import (web)", "Data import") { openWeb("settings/import") }
+                    DividerLine()
+                    MenuRow("SSO (web)", "Single sign-on") { openWeb("settings/sso") }
+                    DividerLine()
+                    MenuRow("Restore (web)", "Restore data") { openWeb("restore") }
                     DividerLine()
                 }
                 MenuRow("Create organization", "A new separate company owned by you") { onOpenNewOrg() }

@@ -5,6 +5,7 @@ import { formatMoney as money } from "../../../lib/money";
 import Link from "next/link";
 import { api, userActionFor, type CloseChecklist } from "../../../lib/api";
 import ConfirmDialog from "../../../lib/dialog";
+import { DatePicker } from "../../../components/DatePicker";
 
 function pct(v: number | null | undefined): string {
   if (v === null || v === undefined) return "new";
@@ -158,7 +159,7 @@ export default function ClosePage() {
 
       <div className="row" style={{ gap: 10, alignItems: "end", marginBottom: 12 }}>
         <label htmlFor="close-date">Close as of</label>
-        <input id="close-date" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        <DatePicker id="close-date" value={asOf} onChange={setAsOf} />
         <button className="ghost btn-sm" onClick={() => void load()} disabled={loading}>
           Refresh
         </button>
@@ -231,19 +232,9 @@ export default function ClosePage() {
           <h3 style={{ marginTop: 24 }}>This period against the one before</h3>
           <div className="row" style={{ gap: 10, alignItems: "end", marginBottom: 8 }}>
             <label htmlFor="cmp-from">From</label>
-            <input
-              id="cmp-from"
-              type="date"
-              value={cmpFrom}
-              onChange={(e) => setCmpFrom(e.target.value)}
-            />
+            <DatePicker id="cmp-from" value={cmpFrom} onChange={setCmpFrom} />
             <label htmlFor="cmp-to">To</label>
-            <input
-              id="cmp-to"
-              type="date"
-              value={cmpTo}
-              onChange={(e) => setCmpTo(e.target.value)}
-            />
+            <DatePicker id="cmp-to" value={cmpTo} onChange={setCmpTo} />
             <button
               className="ghost btn-sm"
               onClick={() => void showCompare()}
@@ -373,12 +364,7 @@ export default function ClosePage() {
           </p>
           <div className="row" style={{ gap: 10, alignItems: "end" }}>
             <label htmlFor="gen-start">First month starts</label>
-            <input
-              id="gen-start"
-              type="date"
-              value={genStart}
-              onChange={(e) => setGenStart(e.target.value)}
-            />
+            <DatePicker id="gen-start" value={genStart} onChange={setGenStart} />
             <button className="ghost btn-sm" disabled={busy !== ""} onClick={() => void addYear()}>
               Add 12 monthly periods
             </button>

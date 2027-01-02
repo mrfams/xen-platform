@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import { formatMoney as money } from "../../../lib/money";
 import { api, userActionFor, type PartyStatement } from "../../../lib/api";
 
@@ -94,9 +95,9 @@ export default function StatementsPage() {
           ))}
         </select>
         <label htmlFor="stmt-from">From</label>
-        <input id="stmt-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DatePicker id="stmt-from" value={from} onChange={setFrom} />
         <label htmlFor="stmt-to">To</label>
-        <input id="stmt-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DatePicker id="stmt-to" value={to} onChange={setTo} />
         <button className="primary btn-sm" onClick={() => void build()} disabled={busy || !partyId}>
           {busy ? "Building…" : "Show statement"}
         </button>

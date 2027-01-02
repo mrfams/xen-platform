@@ -2,6 +2,7 @@
 
 // Learning: courses, enrolments, required-by-role, and skills with expiry.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { badgeClass } from "../../../lib/ui";
 
@@ -405,12 +406,7 @@ export default function LearningPage() {
             </label>
             <label>
               Expires
-              <input
-                className="input"
-                type="date"
-                value={skillExpiry}
-                onChange={(e) => setSkillExpiry(e.target.value)}
-              />
+              <DatePicker className="input" value={skillExpiry} onChange={setSkillExpiry} />
             </label>
             <button className="primary btn-sm" type="submit" disabled={busy !== ""}>
               Save skill

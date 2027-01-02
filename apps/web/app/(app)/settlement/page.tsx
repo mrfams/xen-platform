@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import { formatMoney as money, numberToMinor, minorToNumber } from "../../../lib/money";
 import { api, userActionFor, type FinalSettlementOutput } from "../../../lib/api";
 
@@ -124,16 +125,11 @@ export default function SettlementPage() {
           placeholder="e.g. 3100.00"
         />
         <label htmlFor="fs-start">Period start</label>
-        <input id="fs-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        <DatePicker id="fs-start" value={start} onChange={setStart} />
         <label htmlFor="fs-end">Period end</label>
-        <input id="fs-end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+        <DatePicker id="fs-end" value={end} onChange={setEnd} />
         <label htmlFor="fs-last">Last working day</label>
-        <input
-          id="fs-last"
-          type="date"
-          value={lastDay}
-          onChange={(e) => setLastDay(e.target.value)}
-        />
+        <DatePicker id="fs-last" value={lastDay} onChange={setLastDay} />
         <label htmlFor="fs-leave">Unused leave (days)</label>
         <input
           id="fs-leave"

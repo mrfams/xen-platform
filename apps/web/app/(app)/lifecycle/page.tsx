@@ -3,6 +3,7 @@
 // Onboarding checklist and offboarding exit plans for HR and managers.
 // Offboarding cannot complete while a required task is still open.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import Link from "next/link";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { askConfirm, askReason } from "../../../lib/dialog";
@@ -257,7 +258,7 @@ export default function LifecyclePage() {
                 </div>
                 <div>
                   <label>Due date</label>
-                  <input type="date" value={stepDue} onChange={(e) => setStepDue(e.target.value)} />
+                  <DatePicker value={stepDue} onChange={setStepDue} />
                 </div>
                 <div>
                   <label>Step label</label>
@@ -374,12 +375,7 @@ export default function LifecyclePage() {
                 </div>
                 <div>
                   <label>Last working day</label>
-                  <input
-                    type="date"
-                    value={exitDate}
-                    onChange={(e) => setExitDate(e.target.value)}
-                    required
-                  />
+                  <DatePicker value={exitDate} onChange={setExitDate} required />
                 </div>
                 <div>
                   <label>Reason</label>

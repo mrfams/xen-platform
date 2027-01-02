@@ -2,6 +2,7 @@
 
 // Policy versions, applicability, and acknowledgement.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { badgeClass } from "../../../lib/ui";
 
@@ -192,21 +193,19 @@ export default function PoliciesPage() {
                 <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   <label>
                     Effective from
-                    <input
+                    <DatePicker
                       className="input"
-                      type="date"
                       value={effectiveFrom}
-                      onChange={(e) => setEffectiveFrom(e.target.value)}
+                      onChange={setEffectiveFrom}
                       required
                     />
                   </label>
                   <label>
                     Review on
-                    <input
+                    <DatePicker
                       className="input"
-                      type="date"
                       value={reviewOn}
-                      onChange={(e) => setReviewOn(e.target.value)}
+                      onChange={setReviewOn}
                       required
                     />
                   </label>

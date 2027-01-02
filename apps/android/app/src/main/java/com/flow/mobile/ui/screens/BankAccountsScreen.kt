@@ -51,6 +51,7 @@ import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
 import com.flow.mobile.ui.FlowSelect
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.MoneyField
 import com.flow.mobile.ui.Formats
 import com.flow.mobile.ui.SelectOption
 import com.flow.mobile.data.RefCurrency
@@ -70,7 +71,7 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("") }
     var accountCode by remember { mutableStateOf("") }
-    var opening by remember { mutableStateOf("") }
+    var openingCents by remember { mutableStateOf(0L) }
     var busy by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf("") }
     var currencies by remember { mutableStateOf<List<RefCurrency>>(emptyList()) }
@@ -166,7 +167,7 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 FlowTextField(value = accountCode, onValueChange = { accountCode = it; addError = "" }, label = "Account code", enabled = !busy)
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(value = opening, onValueChange = { opening = it; addError = "" }, label = "Opening balance (major units)", enabled = !busy)
+                MoneyField(valueCents = openingCents, onValueChangeCents = { openingCents = it; addError = "" }, currencyCode = currency.ifBlank { null }, label = "Opening balance", enabled = !busy)
                 Spacer(Modifier.height(16.dp))
                 FlowButton(
                     text = if (busy) "Saving…" else "Create account",
@@ -179,7 +180,7 @@ fun BankAccountsScreen(app: AppContainer, onBack: () -> Unit) {
                         addError = ""
                         scope.launch {
                             try {
-                                val minor = Formats.minorFromMajor(opening.ifBlank { "0" }, currency)
+                                val minor = openingCents
                                 repo.createBankAccount(code, name, currency, accountCode, minor)
                                 addSheet = false
                                 load()

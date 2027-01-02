@@ -68,6 +68,8 @@ import com.flow.mobile.ui.FlowDateField
 import com.flow.mobile.ui.FlowSecondaryButton
 import com.flow.mobile.ui.FlowSelect
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.MoneyField
+import com.flow.mobile.ui.NumberField
 import com.flow.mobile.ui.Formats
 import com.flow.mobile.ui.InitialsAvatar
 import com.flow.mobile.ui.KeyValueRow
@@ -483,7 +485,7 @@ fun EmployeeDetailScreen(
     // Add pay term
     var termSheet by remember { mutableStateOf(false) }
     var termKind by remember { mutableStateOf("salary") }
-    var termAmount by remember { mutableStateOf("") }
+    var termAmountCents by remember { mutableStateOf(0L) }
     var termFreq by remember { mutableStateOf("monthly") }
     var termCustomFreq by remember { mutableStateOf("") }
     var termFrom by remember { mutableStateOf(LocalDate.now().toString()) }
@@ -753,13 +755,13 @@ fun EmployeeDetailScreen(
                 if (termError.isNotBlank()) { ErrorBanner(termError); Spacer(Modifier.height(10.dp)) }
                 FlowSelect(label = "Pay type", value = termKind, options = kindOptions, onPick = { termKind = it; termError = "" }, enabled = !termBusy)
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(
-                    value = termAmount,
-                    onValueChange = { termAmount = it; termError = "" },
+                MoneyField(
+                    valueCents = termAmountCents,
+                    onValueChangeCents = { termAmountCents = it; termError = "" },
+                    currencyCode = currency.ifBlank { null },
                     label = "Amount${if (currency.isNotBlank()) " ($currency)" else ""}",
                     placeholder = "0.00",
                     enabled = !termBusy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 Spacer(Modifier.height(12.dp))
                 FlowSelect(label = "Pay frequency", value = termFreq, options = freqOptions, onPick = { termFreq = it; termError = "" }, enabled = !termBusy)
@@ -773,19 +775,18 @@ fun EmployeeDetailScreen(
                 FlowDateField(label = "Effective from", value = termFrom, onClick = { showTermFrom = true }, enabled = !termBusy)
                 if (termKind == "hourly") {
                     Spacer(Modifier.height(12.dp))
-                    FlowTextField(value = termHours, onValueChange = { termHours = it }, label = "Hours per period (optional)", enabled = !termBusy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    NumberField(value = termHours, onValueChange = { termHours = it }, label = "Hours per period (optional)", enabled = !termBusy, decimal = true)
                 }
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(value = termFte, onValueChange = { termFte = it }, label = "FTE (optional, default 1)", enabled = !termBusy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                NumberField(value = termFte, onValueChange = { termFte = it }, label = "FTE (optional, default 1)", enabled = !termBusy, decimal = true)
                 Spacer(Modifier.height(16.dp))
                 FlowButton(
                     text = if (termBusy) "Saving…" else "Save pay term",
                     loading = termBusy,
                     enabled = !termBusy,
                     onClick = {
-                        if (termAmount.trim().isBlank() || termAmount.toDoubleOrNull() == null) { termError = "Enter a valid amount."; return@FlowButton }
-                        val minor = Formats.minorFromMajor(termAmount, currency.ifBlank { null })
-                        if (minor < 0) { termError = "Enter a valid amount."; return@FlowButton }
+                        if (termAmountCents <= 0L) { termError = "Enter a valid amount."; return@FlowButton }
+                        val minor = termAmountCents
                         termBusy = true
                         termError = ""
                         scope.launch {

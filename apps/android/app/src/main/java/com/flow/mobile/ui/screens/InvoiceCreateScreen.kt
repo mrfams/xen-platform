@@ -35,7 +35,10 @@ import com.flow.mobile.data.AppContainer
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowCard
+import com.flow.mobile.ui.FlowDatePicker
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.NumberField
+import com.flow.mobile.ui.MoneyField
 import kotlinx.coroutines.launch
 
 @Composable
@@ -47,10 +50,11 @@ fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> 
     var email by rememberSaveable { mutableStateOf("") }
     var issue by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toString()) }
     var due by rememberSaveable { mutableStateOf(java.time.LocalDate.now().plusDays(30).toString()) }
+    var unitCents by rememberSaveable { mutableStateOf(0L) }
+    val currency = app.session.cachedMe()?.organization?.currency
     var memo by rememberSaveable { mutableStateOf("") }
     var desc by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("1") }
-    var unit by rememberSaveable { mutableStateOf("") }
     var send by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -77,9 +81,9 @@ fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> 
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = email, onValueChange = { email = it }, label = "Customer email")
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = issue, onValueChange = { issue = it }, label = "Issue date (YYYY-MM-DD)")
+            FlowDatePicker(label = "Issue date", value = issue, onPick = { issue = it })
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = due, onValueChange = { due = it }, label = "Due date (YYYY-MM-DD)")
+            FlowDatePicker(label = "Due date", value = due, onPick = { due = it })
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = memo, onValueChange = { memo = it }, label = "Memo")
         }
@@ -89,15 +93,15 @@ fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> 
             Spacer(Modifier.height(8.dp))
             FlowTextField(value = desc, onValueChange = { desc = it }, label = "Description")
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = qty, onValueChange = { qty = it }, label = "Quantity")
+            NumberField(value = qty, onValueChange = { qty = it }, label = "Quantity", decimal = true)
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = unit, onValueChange = { unit = it }, label = "Unit price (minor units)")
+            MoneyField(valueCents = unitCents, onValueChangeCents = { unitCents = it }, currencyCode = currency, label = "Unit price")
         }
         Spacer(Modifier.height(18.dp))
         FlowButton(
             text = if (saving) "Saving…" else if (send) "Create and send" else "Create invoice",
             loading = saving,
-            enabled = !saving && customer.isNotBlank() && unit.isNotBlank(),
+            enabled = !saving && customer.isNotBlank() && unitCents > 0,
             onClick = {
                 saving = true
                 error = ""
@@ -106,7 +110,7 @@ fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> 
                         val line = org.json.JSONObject().apply {
                             put("description", desc)
                             put("quantity", qty)
-                            put("unit_cents", unit.toLongOrNull() ?: 0L)
+                            put("unit_cents", unitCents)
                         }
                         val body = org.json.JSONObject().apply {
                             put("number", number)

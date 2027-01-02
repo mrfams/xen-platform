@@ -3,6 +3,7 @@
 // CSV import wizard with per-row errors, plus tenant exports.
 // Import runs on the API; a failed row never hides the rest of the batch.
 import { useRef, useState } from "react";
+import { DatePicker } from "../../../../components/DatePicker";
 import Link from "next/link";
 import { API_URL, api } from "../../../../lib/api";
 
@@ -279,13 +280,7 @@ export default function ImportExportPage() {
         <label htmlFor="asof">
           <strong>Trial balance date</strong>
         </label>{" "}
-        <input
-          id="asof"
-          className="input"
-          type="date"
-          value={asOf}
-          onChange={(e) => setAsOf(e.target.value)}
-        />
+        <DatePicker id="asof" className="input" value={asOf} onChange={setAsOf} />
         <div style={{ marginTop: 12 }}>
           <strong>Tenant JSON filters</strong>
           <p className="muted">
@@ -321,22 +316,10 @@ export default function ImportExportPage() {
           </div>
           <div style={{ display: "flex", gap: 12, marginTop: 8, flexWrap: "wrap" }}>
             <label>
-              Audit from{" "}
-              <input
-                className="input"
-                type="date"
-                value={expFrom}
-                onChange={(e) => setExpFrom(e.target.value)}
-              />
+              Audit from <DatePicker className="input" value={expFrom} onChange={setExpFrom} />
             </label>
             <label>
-              Audit to{" "}
-              <input
-                className="input"
-                type="date"
-                value={expTo}
-                onChange={(e) => setExpTo(e.target.value)}
-              />
+              Audit to <DatePicker className="input" value={expTo} onChange={setExpTo} />
             </label>
           </div>
         </div>

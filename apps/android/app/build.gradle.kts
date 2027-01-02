@@ -11,6 +11,7 @@ plugins {
 // FLOW_AGENT_URL, or locally with -Pflow.apiBaseUrl=... / -Pflow.agentBaseUrl=...
 val apiBaseUrl = (project.findProperty("flow.apiBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-api.vercel.app"
 val agentBaseUrl = (project.findProperty("flow.agentBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://xen-flow-agent.vercel.app"
+val webBaseUrl = (project.findProperty("flow.webBaseUrl") as String?)?.takeIf { it.isNotBlank() } ?: "https://app.flow.example"
 
 android {
     namespace = "com.flow.mobile"
@@ -25,6 +26,7 @@ android {
 
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "AGENT_BASE_URL", "\"${agentBaseUrl.replace("\"", "")}\"")
+        buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.replace("\"", "")}\"")
         // Optional push (FCM). Pass -Pflow.firebaseApiKey=... -Pflow.firebaseAppId=...
         // -Pflow.firebaseProjectId=... -Pflow.firebaseSenderId=...; empty = push off.
         val fbApiKey = (project.findProperty("flow.firebaseApiKey") as String?) ?: ""

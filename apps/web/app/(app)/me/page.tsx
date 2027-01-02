@@ -4,6 +4,7 @@
 // documents, team, and bank change request. Changes go through HR approval
 // where the API requires it.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import Link from "next/link";
 import { API_URL, userActionFor, api } from "../../../lib/api";
 import { badgeClass, moneyFmt } from "../../../lib/ui";
@@ -280,19 +281,9 @@ export default function MePage() {
                   <option value="other">Other</option>
                 </select>
                 <label>Start date</label>
-                <input
-                  type="date"
-                  value={leaveStart}
-                  onChange={(e) => setLeaveStart(e.target.value)}
-                  required
-                />
+                <DatePicker value={leaveStart} onChange={setLeaveStart} required />
                 <label>End date</label>
-                <input
-                  type="date"
-                  value={leaveEnd}
-                  onChange={(e) => setLeaveEnd(e.target.value)}
-                  required
-                />
+                <DatePicker value={leaveEnd} onChange={setLeaveEnd} required />
                 <button className="primary btn-sm" disabled={busy} style={{ marginTop: 12 }}>
                   Request leave
                 </button>
@@ -335,12 +326,7 @@ export default function MePage() {
                 <div className="grid cols2">
                   <div>
                     <label>Date</label>
-                    <input
-                      type="date"
-                      value={workDate}
-                      onChange={(e) => setWorkDate(e.target.value)}
-                      required
-                    />
+                    <DatePicker value={workDate} onChange={setWorkDate} required />
                   </div>
                   <div>
                     <label>Hours</label>

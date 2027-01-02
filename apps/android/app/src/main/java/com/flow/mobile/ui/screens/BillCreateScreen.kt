@@ -35,7 +35,10 @@ import com.flow.mobile.data.AppContainer
 import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowCard
+import com.flow.mobile.ui.FlowDatePicker
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.NumberField
+import com.flow.mobile.ui.MoneyField
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,10 +49,11 @@ fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Uni
     var vendor by rememberSaveable { mutableStateOf("") }
     var issue by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toString()) }
     var due by rememberSaveable { mutableStateOf(java.time.LocalDate.now().plusDays(30).toString()) }
+    var unitCents by rememberSaveable { mutableStateOf(0L) }
+    val currency = app.session.cachedMe()?.organization?.currency
     var memo by rememberSaveable { mutableStateOf("") }
     var desc by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("1") }
-    var unit by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -73,9 +77,9 @@ fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Uni
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = vendor, onValueChange = { vendor = it }, label = "Vendor name")
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = issue, onValueChange = { issue = it }, label = "Issue date (YYYY-MM-DD)")
+            FlowDatePicker(label = "Issue date", value = issue, onPick = { issue = it })
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = due, onValueChange = { due = it }, label = "Due date (YYYY-MM-DD)")
+            FlowDatePicker(label = "Due date", value = due, onPick = { due = it })
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = memo, onValueChange = { memo = it }, label = "Memo")
         }
@@ -85,15 +89,15 @@ fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Uni
             Spacer(Modifier.height(8.dp))
             FlowTextField(value = desc, onValueChange = { desc = it }, label = "Description")
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = qty, onValueChange = { qty = it }, label = "Quantity")
+            NumberField(value = qty, onValueChange = { qty = it }, label = "Quantity", decimal = true)
             Spacer(Modifier.height(12.dp))
-            FlowTextField(value = unit, onValueChange = { unit = it }, label = "Unit price (minor units)")
+            MoneyField(valueCents = unitCents, onValueChangeCents = { unitCents = it }, currencyCode = currency, label = "Unit price")
         }
         Spacer(Modifier.height(18.dp))
         FlowButton(
             text = if (saving) "Saving…" else "Create bill",
             loading = saving,
-            enabled = !saving && vendor.isNotBlank() && unit.isNotBlank(),
+            enabled = !saving && vendor.isNotBlank() && unitCents > 0,
             onClick = {
                 saving = true
                 error = ""
@@ -102,7 +106,7 @@ fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Uni
                         val line = org.json.JSONObject().apply {
                             put("description", desc)
                             put("quantity", qty)
-                            put("unit_cents", unit.toLongOrNull() ?: 0L)
+                            put("unit_cents", unitCents)
                         }
                         val body = org.json.JSONObject().apply {
                             put("number", number)

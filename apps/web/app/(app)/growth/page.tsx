@@ -3,6 +3,7 @@
 // Performance, goals, and pay. Reviews follow submitted -> calibrated ->
 // acknowledged -> closed. Raises are proposed by a manager, then applied.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import Link from "next/link";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { askText } from "../../../lib/dialog";
@@ -289,21 +290,11 @@ export default function GrowthPage() {
                 <div />
                 <div>
                   <label>Period starts</label>
-                  <input
-                    type="date"
-                    value={cyStart}
-                    onChange={(e) => setCyStart(e.target.value)}
-                    required
-                  />
+                  <DatePicker value={cyStart} onChange={setCyStart} required />
                 </div>
                 <div>
                   <label>Period ends</label>
-                  <input
-                    type="date"
-                    value={cyEnd}
-                    onChange={(e) => setCyEnd(e.target.value)}
-                    required
-                  />
+                  <DatePicker value={cyEnd} onChange={setCyEnd} required />
                 </div>
               </div>
               <button
@@ -657,7 +648,7 @@ export default function GrowthPage() {
                 </div>
                 <div>
                   <label>Due date (optional)</label>
-                  <input type="date" value={glDue} onChange={(e) => setGlDue(e.target.value)} />
+                  <DatePicker value={glDue} onChange={setGlDue} />
                 </div>
               </div>
               <button
@@ -861,12 +852,7 @@ export default function GrowthPage() {
                 </div>
                 <div>
                   <label>Effective from</label>
-                  <input
-                    type="date"
-                    value={rsFrom}
-                    onChange={(e) => setRsFrom(e.target.value)}
-                    required
-                  />
+                  <DatePicker value={rsFrom} onChange={setRsFrom} required />
                 </div>
               </div>
               <button

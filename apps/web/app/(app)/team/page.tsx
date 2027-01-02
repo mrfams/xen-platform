@@ -4,6 +4,7 @@
 // timesheets. The API limits managers to their own reporting line; admins
 // see the whole company.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import Link from "next/link";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { askReason } from "../../../lib/dialog";
@@ -177,22 +178,10 @@ export default function TeamPage() {
         <h3 style={{ marginTop: 0 }}>Team and pay cost</h3>
         <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
           <label>
-            From{" "}
-            <input
-              className="input"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
+            From <DatePicker className="input" value={from} onChange={setFrom} />
           </label>
           <label>
-            To{" "}
-            <input
-              className="input"
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
+            To <DatePicker className="input" value={to} onChange={setTo} />
           </label>
           <button type="button" className="ghost btn-sm" onClick={() => void load()}>
             Refresh
@@ -354,12 +343,7 @@ export default function TeamPage() {
           </label>
           <label>
             Work date
-            <input
-              className="input"
-              type="date"
-              value={corrDate}
-              onChange={(e) => setCorrDate(e.target.value)}
-            />
+            <DatePicker className="input" value={corrDate} onChange={setCorrDate} />
           </label>
           <label>
             Kind
@@ -496,21 +480,11 @@ export default function TeamPage() {
           <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
             <label>
               From
-              <input
-                className="input"
-                type="date"
-                value={covFrom}
-                onChange={(e) => setCovFrom(e.target.value)}
-              />
+              <DatePicker className="input" value={covFrom} onChange={setCovFrom} />
             </label>
             <label>
               To
-              <input
-                className="input"
-                type="date"
-                value={covTo}
-                onChange={(e) => setCovTo(e.target.value)}
-              />
+              <DatePicker className="input" value={covTo} onChange={setCovTo} />
             </label>
             <button type="button" className="primary btn-sm" onClick={() => void loadCoverage()}>
               Check coverage

@@ -60,7 +60,9 @@ import com.flow.mobile.ui.ErrorBanner
 import com.flow.mobile.ui.FlowButton
 import com.flow.mobile.ui.FlowCard
 import com.flow.mobile.ui.FlowSecondaryButton
+import com.flow.mobile.ui.FlowDatePicker
 import com.flow.mobile.ui.FlowTextField
+import com.flow.mobile.ui.MoneyField
 import com.flow.mobile.ui.KeyValueRow
 import com.flow.mobile.ui.DividerLine
 import com.flow.mobile.ui.Formats
@@ -83,7 +85,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
     var selected by remember { mutableStateOf<Invoice?>(null) }
 
     var paySheet by remember { mutableStateOf<Invoice?>(null) }
-    var payAmount by remember { mutableStateOf("") }
+    var payAmountCents by remember { mutableStateOf(0L) }
     var payDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var payMethod by remember { mutableStateOf("bank") }
     var payBusy by remember { mutableStateOf(false) }
@@ -165,7 +167,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                         if (inv.status != "paid" && inv.status != "void") {
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FlowSecondaryButton(text = "Record payment", onClick = { paySheet = inv; payAmount = Formats.plainAmount(inv.remaining_cents, inv.currency); payError = "" }, modifier = Modifier.weight(1f))
+                                FlowSecondaryButton(text = "Record payment", onClick = { paySheet = inv; payAmountCents = inv.remaining_cents; payError = "" }, modifier = Modifier.weight(1f))
                                 if (inv.status == "open") {
                                     FlowSecondaryButton(text = "Void", onClick = {
                                         scope.launch { try { repo.voidInvoice(inv.id); load() } catch (e: ApiException) { error = e.message } }
@@ -186,9 +188,9 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                 Text(inv.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 if (payError.isNotBlank()) { ErrorBanner(payError); Spacer(Modifier.height(10.dp)) }
-                FlowTextField(value = payAmount, onValueChange = { payAmount = it; payError = "" }, label = "Amount", enabled = !payBusy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                MoneyField(valueCents = payAmountCents, onValueChangeCents = { payAmountCents = it; payError = "" }, currencyCode = paySheet?.currency, label = "Amount", enabled = !payBusy)
                 Spacer(Modifier.height(12.dp))
-                FlowTextField(value = payDate, onValueChange = { payDate = it }, label = "Date (YYYY-MM-DD)", enabled = !payBusy)
+                FlowDatePicker(label = "Date", value = payDate, onPick = { payDate = it }, enabled = !payBusy)
                 Spacer(Modifier.height(12.dp))
                 FlowTextField(value = payMethod, onValueChange = { payMethod = it }, label = "Method", enabled = !payBusy, placeholder = "bank, card, cash")
                 Spacer(Modifier.height(16.dp))
@@ -197,8 +199,8 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                     loading = payBusy,
                     enabled = !payBusy,
                     onClick = {
-                        if (payAmount.toDoubleOrNull() == null) { payError = "Enter a valid amount."; return@FlowButton }
-                        val minor = Formats.minorFromMajor(payAmount, inv.currency)
+                        if (payAmountCents <= 0L) { payError = "Enter a valid amount."; return@FlowButton }
+                        val minor = payAmountCents
                         payBusy = true
                         payError = ""
                         scope.launch {
@@ -234,7 +236,7 @@ fun InvoicesScreen(app: AppContainer, onBack: () -> Unit, onNew: () -> Unit = {}
                 KeyValueRow("Due", Formats.date(inv.due_date))
                 if (inv.status != "paid" && inv.status != "void") {
                     Spacer(Modifier.height(12.dp))
-                    FlowSecondaryButton(text = "Record payment", onClick = { selected = null; paySheet = inv; payAmount = Formats.plainAmount(inv.remaining_cents, inv.currency); payError = "" }, modifier = Modifier.fillMaxWidth())
+                    FlowSecondaryButton(text = "Record payment", onClick = { selected = null; paySheet = inv; payAmountCents = inv.remaining_cents; payError = "" }, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }

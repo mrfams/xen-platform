@@ -3,6 +3,7 @@
 // Recruiting: jobs, candidates, interviews, and offers. An offer moves
 // draft -> pending approval -> approved -> sent -> accepted/declined -> hired.
 import { useEffect, useState } from "react";
+import { DatePicker } from "../../../components/DatePicker";
 import Link from "next/link";
 import { api, hrApi, userActionFor } from "../../../lib/api";
 import { currencyLabel, useReference } from "../../../lib/reference";
@@ -497,12 +498,7 @@ export default function HiringPage() {
                 </div>
                 <div>
                   <label>Start date</label>
-                  <input
-                    type="date"
-                    value={offerStart}
-                    onChange={(e) => setOfferStart(e.target.value)}
-                    required
-                  />
+                  <DatePicker value={offerStart} onChange={setOfferStart} required />
                 </div>
                 <div>
                   <label>Contract type</label>

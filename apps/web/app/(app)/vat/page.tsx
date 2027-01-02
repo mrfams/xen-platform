@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { formatMoney as money } from "../../../lib/money";
 import { api, userActionFor, type VatFiling } from "../../../lib/api";
 import { askConfirm, askReason } from "../../../lib/dialog";
+import { DatePicker } from "../../../components/DatePicker";
 
 // VAT returns: save a draft from the VAT report for a range, then file it with
 // the tax office reference. A filed return keeps its numbers for good.
@@ -109,9 +110,9 @@ export default function VatPage() {
         style={{ gap: 10, alignItems: "end", flexWrap: "wrap", marginBottom: 12 }}
       >
         <label htmlFor="vat-from">From</label>
-        <input id="vat-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DatePicker id="vat-from" value={from} onChange={setFrom} />
         <label htmlFor="vat-to">To</label>
-        <input id="vat-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DatePicker id="vat-to" value={to} onChange={setTo} />
         <label htmlFor="vat-note">Note</label>
         <input
           id="vat-note"
