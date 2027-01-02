@@ -2,7 +2,7 @@
 #   docker build -f apps/web/Dockerfile \
 #     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
 #     --build-arg NEXT_PUBLIC_AGENT_URL=https://agent.example.com -t xeem-web .
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=""
 ARG NEXT_PUBLIC_AGENT_URL=""
@@ -16,7 +16,7 @@ RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 COPY apps/web/ ./
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 WORKDIR /app
 COPY --from=build /app/package.json ./package.json
