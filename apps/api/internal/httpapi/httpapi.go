@@ -564,8 +564,8 @@ func (s *Server) hr(mux *http.ServeMux) {
 			EmployeeID string `json:"employee_id"`
 			WorkDate   string `json:"work_date"`
 			Kind       string `json:"kind"`
-			Hours string `json:"hours"`
-			Note  string `json:"note"`
+			Hours      string `json:"hours"`
+			Note       string `json:"note"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
@@ -1586,8 +1586,8 @@ func (s *Server) hr(mux *http.ServeMux) {
 			EmployeeID string `json:"employee_id"`
 			StepKey    string `json:"step_key"`
 			Label      string `json:"label"`
-			DueDate string `json:"due_date"`
-			Note    string `json:"note"`
+			DueDate    string `json:"due_date"`
+			Note       string `json:"note"`
 		}
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			httpx.WriteError(w, err)
