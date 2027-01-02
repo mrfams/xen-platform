@@ -192,7 +192,6 @@ export default function AccountingPage() {
   const [showCreate, setShowCreate] = useState(false);
 
   // New invoice form
-  const [invNumber, setInvNumber] = useState("");
   const [invCustomer, setInvCustomer] = useState("");
   const [invEmail, setInvEmail] = useState("");
   const [invIssue, setInvIssue] = useState(today());
@@ -205,7 +204,6 @@ export default function AccountingPage() {
   const [invSend, setInvSend] = useState(false);
 
   // New bill form
-  const [billNumber, setBillNumber] = useState("");
   const [billVendor, setBillVendor] = useState("");
   const [billIssue, setBillIssue] = useState(today());
   const [billDue, setBillDue] = useState(plusDays(30));
@@ -382,13 +380,12 @@ export default function AccountingPage() {
   }
 
   async function createInvoice() {
-    if (!invNumber.trim() || !invCustomer.trim() || !invDesc.trim()) {
-      setError("Number, customer, and a line description are required.");
+    if (!invCustomer.trim() || !invDesc.trim()) {
+      setError("Customer and a line description are required.");
       return;
     }
     await withBusy(async () => {
       const res: any = await api.createInvoice({
-        number: invNumber.trim(),
         customer_name: invCustomer.trim(),
         customer_email: invEmail.trim(),
         issue_date: invIssue,
@@ -405,9 +402,8 @@ export default function AccountingPage() {
           },
         ],
       });
-      setMsg(`Invoice ${invNumber.trim()} created.`);
+      setMsg(`Invoice created.`);
       setShowCreate(false);
-      setInvNumber("");
       setInvCustomer("");
       setInvEmail("");
       setInvMemo("");
@@ -421,13 +417,12 @@ export default function AccountingPage() {
   }
 
   async function createBill() {
-    if (!billNumber.trim() || !billVendor.trim() || !billDesc.trim()) {
-      setError("Number, vendor, and a line description are required.");
+    if (!billVendor.trim() || !billDesc.trim()) {
+      setError("Vendor and a line description are required.");
       return;
     }
     await withBusy(async () => {
       const res: any = await api.createBill({
-        number: billNumber.trim(),
         vendor_name: billVendor.trim(),
         issue_date: billIssue,
         due_date: billDue,
@@ -442,9 +437,8 @@ export default function AccountingPage() {
           },
         ],
       });
-      setMsg(`Bill ${billNumber.trim()} created.`);
+      setMsg(`Bill created.`);
       setShowCreate(false);
-      setBillNumber("");
       setBillVendor("");
       setBillMemo("");
       setBillDesc("");
@@ -681,15 +675,6 @@ export default function AccountingPage() {
               <h2 style={{ marginTop: 0 }}>New invoice</h2>
               <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
                 <label>
-                  Number
-                  <input
-                    className="input"
-                    value={invNumber}
-                    onChange={(e) => setInvNumber(e.target.value)}
-                    placeholder="INV-0001"
-                  />
-                </label>
-                <label>
                   Customer
                   <input
                     className="input"
@@ -779,15 +764,6 @@ export default function AccountingPage() {
             <>
               <h2 style={{ marginTop: 0 }}>New bill</h2>
               <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 10 }}>
-                <label>
-                  Number
-                  <input
-                    className="input"
-                    value={billNumber}
-                    onChange={(e) => setBillNumber(e.target.value)}
-                    placeholder="BILL-0001"
-                  />
-                </label>
                 <label>
                   Vendor
                   <input

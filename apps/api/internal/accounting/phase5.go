@@ -639,8 +639,11 @@ type ExpenseInput struct {
 }
 
 func (s *Service) CreateExpense(ctx context.Context, in ExpenseInput) (string, int64, int64, error) {
-	if in.Number == "" || len(in.Lines) == 0 {
-		return "", 0, 0, httpx.BadRequest("number and lines required")
+	if len(in.Lines) == 0 {
+		return "", 0, 0, httpx.BadRequest("lines required")
+	}
+	if in.Number == "" {
+		in.Number = ""
 	}
 	if in.ClaimDate == "" {
 		in.ClaimDate = todayStr()
@@ -668,6 +671,13 @@ func (s *Service) CreateExpense(ctx context.Context, in ExpenseInput) (string, i
 			comps = append(comps, computed{l, tax})
 			netTotal += l.NetCents
 			taxTotal += tax
+		}
+		if in.Number == "" {
+			var gen string
+			_ = tx.QueryRow(ctx, `select 'EXP-' || lpad((count(*)+1)::text, 6, '0') from expense_claims where tenant_id=$1`, tid).Scan(&gen)
+			if gen != "" {
+				in.Number = gen
+			}
 		}
 		qerr := tx.QueryRow(ctx, `
 			insert into expense_claims (tenant_id, number, employee_id, claimant_name, claim_date, status, net_cents, tax_cents, total_cents, created_by)

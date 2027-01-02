@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Unit = {}) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
-    var number by rememberSaveable { mutableStateOf("") }
     var vendor by rememberSaveable { mutableStateOf("") }
     var issue by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toString()) }
     var due by rememberSaveable { mutableStateOf(java.time.LocalDate.now().plusDays(30).toString()) }
@@ -73,8 +72,6 @@ fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Uni
         Spacer(Modifier.height(8.dp))
         if (error.isNotBlank()) { ErrorBanner(error); Spacer(Modifier.height(12.dp)) }
         FlowCard {
-            FlowTextField(value = number, onValueChange = { number = it }, label = "Number")
-            Spacer(Modifier.height(12.dp))
             FlowTextField(value = vendor, onValueChange = { vendor = it }, label = "Vendor name")
             Spacer(Modifier.height(12.dp))
             FlowDatePicker(label = "Issue date", value = issue, onPick = { issue = it })
@@ -109,7 +106,6 @@ fun BillCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Uni
                             put("unit_cents", unitCents)
                         }
                         val body = org.json.JSONObject().apply {
-                            put("number", number)
                             put("vendor_name", vendor)
                             put("issue_date", issue)
                             put("due_date", due)

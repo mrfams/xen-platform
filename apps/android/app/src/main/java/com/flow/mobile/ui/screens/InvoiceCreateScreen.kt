@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> Unit = {}) {
     val repo = app.repository
     val scope = rememberCoroutineScope()
-    var number by rememberSaveable { mutableStateOf("") }
     var customer by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var issue by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toString()) }
@@ -75,8 +74,6 @@ fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> 
         Spacer(Modifier.height(8.dp))
         if (error.isNotBlank()) { ErrorBanner(error); Spacer(Modifier.height(12.dp)) }
         FlowCard {
-            FlowTextField(value = number, onValueChange = { number = it }, label = "Number")
-            Spacer(Modifier.height(12.dp))
             FlowTextField(value = customer, onValueChange = { customer = it }, label = "Customer name")
             Spacer(Modifier.height(12.dp))
             FlowTextField(value = email, onValueChange = { email = it }, label = "Customer email")
@@ -113,7 +110,6 @@ fun InvoiceCreateScreen(app: AppContainer, onBack: () -> Unit, onCreated: () -> 
                             put("unit_cents", unitCents)
                         }
                         val body = org.json.JSONObject().apply {
-                            put("number", number)
                             put("customer_name", customer)
                             put("customer_email", email)
                             put("issue_date", issue)

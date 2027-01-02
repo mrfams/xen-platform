@@ -530,6 +530,13 @@ func (s *Service) CreateInvoiceParty(ctx context.Context, number, customer, emai
 			}
 		}
 		invCur := orgCurrency(ctx, tx)
+		if number == "" {
+			var gen string
+			_ = tx.QueryRow(ctx, `select 'INV-' || lpad((count(*)+1)::text, 6, '0') from invoices where tenant_id=$1`, tenantID).Scan(&gen)
+			if gen != "" {
+				number = gen
+			}
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into invoices (tenant_id, number, customer_name, customer_email, party_id, issue_date, due_date, memo, status, currency)
 			values ($1,$2,$3,nullif($4,''),nullif($5,'')::uuid,$6,$7,nullif($8,''),$9,$10) returning id`,
@@ -631,6 +638,13 @@ func (s *Service) CreateBillPO(ctx context.Context, number, vendor, purchaseOrde
 	var billID string
 	err := s.tenant(ctx, func(tx pgx.Tx) error {
 		cur := orgCurrency(ctx, tx)
+		if number == "" {
+			var gen string
+			_ = tx.QueryRow(ctx, `select 'BILL-' || lpad((count(*)+1)::text, 6, '0') from bills where tenant_id=$1`, tenantID).Scan(&gen)
+			if gen != "" {
+				number = gen
+			}
+		}
 		qerr := tx.QueryRow(ctx, `
 			insert into bills (tenant_id, number, vendor_name, issue_date, due_date, memo, created_by, purchase_order_id, currency)
 			values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,'')::uuid,nullif($8,'')::uuid,$9) returning id`,
