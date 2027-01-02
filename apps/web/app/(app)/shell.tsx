@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { userActionFor, agentApi, api, clearSession, redirectToSignIn, token } from "../../lib/api";
+import { userActionFor, agentApi, api, clearSession, redirectToSignIn } from "../../lib/api";
 import { setMoneyCurrency } from "../../lib/money";
 import { loadReference, setCurrencyMinorUnits } from "../../lib/reference";
 import { useTheme, type ThemeMode } from "../../lib/theme";
@@ -24,7 +24,6 @@ import {
   IconPencil,
   IconPlus,
   IconSearch,
-  IconShield,
   IconTrash,
   IconUser,
   IconUsers,

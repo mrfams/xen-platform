@@ -121,7 +121,7 @@ function ChatInner() {
 
   const [mode, setMode] = useState<Mode>("ask");
   const [plan, setPlan] = useState(false);
-  const [anyReady, setAnyReady] = useState(true);
+  const [_anyReady, setAnyReady] = useState(true);
   const [setupDone, setSetupDone] = useState(true);
   const [pending, setPending] = useState<AgentPending | null>(null);
   const [editMode, setEditMode] = useState(false);

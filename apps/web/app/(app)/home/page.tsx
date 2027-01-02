@@ -212,7 +212,7 @@ export default function HomePage() {
     // Create a chat first, then upload.
     try {
       const c = await agentApi.createChat({ title: "New conversation", mode, plan: false });
-      let chatId = c.id;
+      const chatId = c.id;
       setAttached((prev) => [...prev]);
       for (const f of list) {
         const tmpId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -220,7 +220,7 @@ export default function HomePage() {
         try {
           const saved = await agentApi.uploadFile(chatId, f);
           setAttached((prev) => prev.map((x) => (x.id === tmpId ? { id: saved.id, name: saved.name, size: saved.size } : x)));
-        } catch (e: any) {
+        } catch {
           setAttached((prev) => prev.map((x) => (x.id === tmpId ? { ...x, uploading: false, error: "Upload failed" } : x)));
         }
       }
@@ -228,7 +228,7 @@ export default function HomePage() {
       // navigate to chat with this chat
       const q = text.trim() ? `?c=${chatId}&draft=${encodeURIComponent(text.trim())}&send=1` : `?c=${chatId}`;
       router.push(`/chat${q}`);
-    } catch (e: any) {
+    } catch {
       // ignore
     }
   }

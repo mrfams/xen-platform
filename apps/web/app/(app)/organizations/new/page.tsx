@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, redirectToSignIn, token, userActionFor } from "../../../../lib/api";
+import { api, redirectToSignIn, userActionFor } from "../../../../lib/api";
 import { currencyLabel, defaultCurrencyFor, useReference } from "../../../../lib/reference";
 import Combobox from "../../../../lib/combobox";
 
