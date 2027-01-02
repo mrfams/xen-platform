@@ -634,7 +634,7 @@ func (s *Service) AddTimeEntry(ctx context.Context, employeeID, workDate, kind s
 		kind = "regular"
 	}
 	explicitStatus := len(statuses) > 0 && statuses[0] != ""
-	status := "approved"
+	status := "pending"
 	if explicitStatus {
 		status = statuses[0]
 	}
